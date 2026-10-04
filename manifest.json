@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Snap to Google Calendar",
+  "version": "0.1.0",
+  "description": "Press Ctrl+Shift+4, drag a box around an event on any page, and get a pre-filled Google Calendar event.",
+  "minimum_chrome_version": "102",
+  "permissions": ["activeTab", "scripting"],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_title": "Snap an event to Google Calendar",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "start-snap": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+4",
+        "mac": "MacCtrl+Shift+4"
+      },
+      "description": "Drag a box around an event to add it to Google Calendar"
+    }
+  }
+}
