@@ -14,6 +14,11 @@
 
   const { selectionGeometry: geometry, dateParser, eventParser } = global.SnapCal;
 
+  // This file runs again for every snap. Close the overlay a previous run left open,
+  // so a new snap always starts cleanly (and the old one can't keep listening).
+  global.SnapCal.selectionOverlay?.cancel?.();
+  let cancelActive = null;
+
   const HOST_ID = "snapcal-selection-overlay";
   const DRAG_THRESHOLD_PX = 5;
   const TARGET_PADDING_PX = 8;
@@ -146,6 +151,8 @@
    * @returns {Promise<Box|null>}
    */
   function selectRegion(doc = document) {
+    cancelActive?.();
+    doc.getElementById(HOST_ID)?.remove(); // one left behind by an older version of the extension
     return new Promise((resolve) => {
       const view = doc.defaultView ?? window;
       const host = make(doc, "div");
@@ -342,6 +349,7 @@
       // ---------- Finishing ----------
 
       function finish(result) {
+        if (cancelActive === cancel) cancelActive = null;
         if (frame) view.cancelAnimationFrame(frame);
         doc.removeEventListener("keydown", onKeyDown, true);
         view.removeEventListener("scroll", onScroll, true);
@@ -462,11 +470,13 @@
         if (mode === "hover" && lastPoint) scheduleHover(lastPoint);
       }
 
+      const cancel = () => finish(null);
+      cancelActive = cancel;
       doc.addEventListener("keydown", onKeyDown, true);
       view.addEventListener("scroll", onScroll, true);
       render();
     });
   }
 
-  (global.SnapCal ??= {}).selectionOverlay = { selectRegion };
+  (global.SnapCal ??= {}).selectionOverlay = { selectRegion, cancel: () => cancelActive?.() };
 })(globalThis);

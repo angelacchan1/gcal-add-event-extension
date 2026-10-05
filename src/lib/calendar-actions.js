@@ -11,6 +11,25 @@
 
   const { categories, calendarUrl, settings } = global.SnapCal;
 
+  // After the extension is reloaded or updated, pages opened before can't reach it any more.
+  const UPDATED_MESSAGE = "GCal Add Event was just updated. Refresh this page (⌘R or Ctrl+R) and try again.";
+
+  /**
+   * Sends a message to the background, turning Chrome's "Extension context
+   * invalidated" into something a person can act on.
+   * @param {object} message
+   */
+  async function send(message) {
+    if (!chrome.runtime?.id) throw new Error(UPDATED_MESSAGE);
+    try {
+      return await chrome.runtime.sendMessage(message);
+    } catch (error) {
+      if (/context invalidated|receiving end does not exist/i.test(String(error?.message)))
+        throw new Error(UPDATED_MESSAGE);
+      throw error;
+    }
+  }
+
   /**
    * Suggests a category for each draft: the user's learned choice first, then
    * the built-in rules. Learned suggestions are marked so the card can say so.
@@ -21,7 +40,7 @@
   async function withCategories(drafts) {
     let learned = [];
     try {
-      const response = await chrome.runtime.sendMessage({
+      const response = await send({
         type: "SUGGEST_CATEGORIES",
         titles: drafts.map((draft) => draft.title),
       });
@@ -44,7 +63,7 @@
   async function findEarlierCopy(event) {
     if (!event.title?.trim() || !event.date) return null;
     try {
-      const response = await chrome.runtime.sendMessage({
+      const response = await send({
         type: "CHECK_DUPLICATE",
         title: event.title,
         date: event.date,
@@ -66,7 +85,7 @@
     // Build every link first, so one bad event can't leave the others half-added.
     const urls = events.map((event) => calendarUrl.buildCalendarUrl(event));
     for (const [position, event] of events.entries()) {
-      const response = await chrome.runtime.sendMessage({
+      const response = await send({
         type: "OPEN_CALENDAR",
         url: urls[position],
         event,
@@ -95,7 +114,7 @@
    * @returns {Promise<string>} "" when nothing legible was found
    */
   async function readTextInImage(imageDataUrl, minConfidence = 35) {
-    const response = await chrome.runtime.sendMessage({ type: "OCR_IMAGE", dataUrl: imageDataUrl });
+    const response = await send({ type: "OCR_IMAGE", dataUrl: imageDataUrl });
     if (!response?.ok) throw new Error(response?.error ?? "OCR failed.");
     return response.confidence >= minConfidence ? String(response.text ?? "").trim() : "";
   }

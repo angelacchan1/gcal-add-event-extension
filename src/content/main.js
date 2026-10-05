@@ -32,9 +32,10 @@
   const PICTURE_COVERAGE_FOR_OCR = 0.4;
   const LOG_PREFIX = "[GCal Add Event]";
 
-  // The shortcut can fire while a snap is already on screen; ignore repeats.
-  if (SnapCal.isRunning) return;
-  SnapCal.isRunning = true;
+  // Each snap gets a number. Starting a new one (say, pressing the shortcut again) closes the
+  // old overlay or card, and an older snap still reading an image won't open its card late.
+  const runId = (SnapCal.runCount = (SnapCal.runCount ?? 0) + 1);
+  const isLatestRun = () => SnapCal.runCount === runId;
 
   const request = SnapCal.pendingRequest ?? { mode: "screenshot" };
   delete SnapCal.pendingRequest;
@@ -71,6 +72,7 @@
    * @param {{ source: "screenshot"|"highlight"|"image", imageDataUrl?: string|null, readFromImage?: boolean, box?: Box|null }} options
    */
   async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null }) {
+    if (!isLatestRun()) return;
     const page = readPageEvents(box);
     const { drafts: found, usedPageData } = structuredData.applyPageEvents(eventParser.parseEvents(text), page.all, {
       capturedText: text,
@@ -84,6 +86,7 @@
       calendarActions.loadTheme(),
     ]);
 
+    if (!isLatestRun()) return;
     await SnapCal.eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0 || usedPageData,
@@ -217,9 +220,5 @@
   const FLOWS = { highlight: runHighlightFlow, screenshot: runScreenshotFlow, image: runImageFlow };
   const mode = request.mode === "auto" ? (liveSelectionText() ? "highlight" : "screenshot") : request.mode;
 
-  (FLOWS[mode] ?? runScreenshotFlow)()
-    .catch((error) => console.error(LOG_PREFIX, error))
-    .finally(() => {
-      SnapCal.isRunning = false;
-    });
+  (FLOWS[mode] ?? runScreenshotFlow)().catch((error) => console.error(LOG_PREFIX, error));
 })(globalThis);

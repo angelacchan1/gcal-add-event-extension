@@ -13,6 +13,11 @@
   "use strict";
 
   const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary } = global.SnapCal;
+
+  // This file runs again for every snap. Close a card a previous run left open, so its
+  // keyboard shortcuts can't act on an event that's no longer on screen.
+  global.SnapCal.eventPanel?.closeOpenPanel?.();
+  let closeActive = null;
   const { el, svgIcon } = dom;
   const HOST_ID = "snapcal-event-panel";
   const DEFAULT_START_TIME = "09:00";
@@ -431,7 +436,8 @@
       onSubmit,
     }
   ) {
-    document.getElementById(HOST_ID)?.remove();
+    closeActive?.();
+    document.getElementById(HOST_ID)?.remove(); // one left behind by an older version of the extension
 
     return new Promise((resolve) => {
       let events = drafts.map((draft) => ({ ...draft, added: false }));
@@ -811,6 +817,7 @@
       }
 
       function close() {
+        if (closeActive === close) closeActive = null;
         document.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("resize", keepCardInView);
         host.remove();
@@ -967,6 +974,7 @@
       cancelButton.addEventListener("click", close);
       closeButton.addEventListener("click", close);
       document.addEventListener("keydown", onKeyDown, true);
+      closeActive = close;
 
       show(0);
       // Focus the first thing that still needs the user's attention.
@@ -976,5 +984,5 @@
     });
   }
 
-  (global.SnapCal ??= {}).eventPanel = { openEventPanel };
+  (global.SnapCal ??= {}).eventPanel = { openEventPanel, closeOpenPanel: () => closeActive?.() };
 })(globalThis);

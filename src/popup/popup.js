@@ -12,6 +12,9 @@
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
+  // Pages where Chrome never lets extensions run.
+  const PROTECTED_PAGE =
+    /^(?:chrome|chrome-extension|chrome-search|chrome-untrusted|devtools|edge|about|view-source):|^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)/i;
 
   async function applyTheme() {
     try {
@@ -49,6 +52,22 @@
     window.close();
   }
 
+  /**
+   * On Chrome's own pages (like chrome://extensions, where you'd be right after
+   * reloading the extension), say so up front instead of failing on click.
+   */
+  async function checkCurrentPage() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      // Opening this menu lets the extension see the tab's address; Chrome's own pages never share it.
+      const isProtected = !tab?.url || PROTECTED_PAGE.test(tab.url);
+      $("page-note").hidden = !isProtected;
+      $("pick-button").disabled = isProtected;
+    } catch {
+      // If the tab can't be checked, the button still reports problems when clicked.
+    }
+  }
+
   async function pickOnPage() {
     showError("");
     $("pick-button").disabled = true;
@@ -59,7 +78,7 @@
     } catch (error) {
       showError(`${error.message} Try “Add from an image or text” instead.`);
     } finally {
-      $("pick-button").disabled = false;
+      $("pick-button").disabled = !$("page-note").hidden;
     }
   }
 
@@ -90,4 +109,5 @@
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
   applyTheme();
   showShortcut();
+  checkCurrentPage();
 })();

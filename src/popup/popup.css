@@ -93,6 +93,20 @@ kbd {
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
 }
+.page-note {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: light-dark(#fff7e6, #3a2a0c);
+  color: light-dark(#8a5300, #fcd34d);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
 .quick {
   display: grid;
   gap: 6px;
