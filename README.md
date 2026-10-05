@@ -329,8 +329,10 @@ extension updates. Fingerprints use SHA-256 with a random per-browser salt, so t
 
 ## Website
 
-[`site/`](site/) is a static one-page site (`index.html`) plus `privacy.html`, styled to match the extension, in
-light and dark. The screenshots in `site/assets/` are real captures of the extension. To publish it:
+[`site/`](site/) is a static one-page site (`index.html`) plus `privacy.html`: a dark, interactive design with a
+scroll-driven "portal" hero, a deck of screenshots you can throw aside, and a table of real parser results (see
+[DESIGN.md](DESIGN.md#screen-briefs)). The screenshots in `site/assets/` are real captures of the extension. With
+reduced motion or no JavaScript it renders as a finished, static page. To publish it:
 
 ```bash
 npm run package        # writes site/downloads/gcal-add-event-extension.zip (the Download button's file)

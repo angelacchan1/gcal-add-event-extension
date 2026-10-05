@@ -28,8 +28,8 @@ Numbers use tabular figures (`font-variant-numeric: tabular-nums`) so times, dat
 ## Colors
 
 All colors live in [`src/ui/theme.js`](src/ui/theme.js), with a light and a dark value each. Surfaces
-follow the system theme unless the admin picks Light or Dark in the dashboard. The website keeps a copy
-of the same values in `site/site.css`, because it's deployed on its own.
+follow the system theme unless the admin picks Light or Dark in the dashboard. The website has its own dark
+palette (see **Website** below), kept in `site/site.css` because it's deployed on its own.
 
 | Role                        | Light                                                  | Dark                  | Used for                                               |
 | --------------------------- | ------------------------------------------------------ | --------------------- | ------------------------------------------------------ |
@@ -85,8 +85,23 @@ left, the event card on the right. Welcoming and clear about privacy.
 palette and a sky series, filters as segmented controls and chips, and a table with mono headers. Professional and
 readable at a glance.
 
-**Website.** Editorial: an 80px two-line headline (the second line sky blue), mono labels and numbered steps
-("01, 02, 03"), a ruled feature grid, one ink privacy band, and real screenshots of the extension.
+**Website.** A dark "label" style, interactive and bold. Ground `#0a0c0e`, bone ink `#ede7dc`, and two accents
+taken from the hero photo: amber `#e8913c` (the events page) and sky `#38bdf8` (the extension's card). The accents
+stay in type, dots, and rules, never filled areas. **Syne** (a wide display face, SIL Open Font License, served from
+`site/assets/fonts/`) for headings; Geist for text, with small labels uppercase at 0.14em tracking.
+
+- **Portal hero:** a sticky stage where two panels part as you scroll, uncovering a real screenshot of the
+  extension; the wordmark grows while its tracking tightens and its halves travel to the edges. Everything is
+  bound to scroll position, so it closes again when you scroll back up.
+- **Statement:** one sentence with an amber phrase, an outlined numeral, and a flyer disc that drifts and turns
+  with scroll.
+- **Ways in:** a deck of real screenshots you can throw aside by dragging, or flip with ← → (and the dots).
+- **What's inside, What it reads:** hairline-ruled rows and a table of real parser results (checked against the
+  parser; no invented numbers, quotes, or badges).
+- **Close:** install steps, buttons, and the wordmark cropped by the bottom of the page.
+
+With reduced motion or without JavaScript, the page renders finished: the portal open, every section shown, and
+the deck as a grid. Only the deck cards have a drop shadow.
 
 ## Accessibility checklist
 
