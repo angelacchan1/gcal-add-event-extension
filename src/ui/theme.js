@@ -1,7 +1,7 @@
 /**
- * The extension's colors: one source of truth for every surface (the event
- * card and selection tool on web pages, the popup, the image page, and the
- * admin dashboard). See DESIGN.md for how they're used.
+ * The extension's look: one source of truth for colors, fonts, corners, and
+ * shadows on every surface (the event card and selection tool on web pages,
+ * the popup, the image page, and the admin dashboard). See DESIGN.md.
  *
  * Light and dark values are combined with CSS light-dark(), so a surface
  * follows the system theme unless data-theme="light" or "dark" is set on it.
@@ -10,26 +10,26 @@
 (function (global) {
   "use strict";
 
-  /** Sky blue, lighter and calmer than the old royal blue. */
+  /** Neutral ink and white, with one light sky-blue accent. */
   const LIGHT = Object.freeze({
-    bg: "#f5f8fc",
+    bg: "#f6f7f9",
     surface: "#ffffff",
-    surfaceMuted: "#f2f6fb",
-    surfaceSunken: "#e9f0f7",
-    hairline: "rgba(15, 23, 42, 0.09)",
-    hairlineStrong: "rgba(15, 23, 42, 0.16)",
-    fieldBorder: "#8594a9",
-    text: "#0f172a",
-    textSecondary: "#3d4a5f",
-    textMuted: "#5a677b",
+    surfaceMuted: "#f3f4f6",
+    surfaceSunken: "#eceef1",
+    hairline: "rgba(10, 13, 20, 0.08)",
+    hairlineStrong: "rgba(10, 13, 20, 0.14)",
+    fieldBorder: "#868c97",
+    text: "#0b0d12",
+    textSecondary: "#3b404a",
+    textMuted: "#5c626e",
     accent: "#38bdf8",
     accentStrong: "#0369a1",
     accentSoft: "#e0f2fe",
     accentSofter: "#f0f9ff",
     onAccentSoft: "#075985",
-    primary: "#38bdf8",
-    primaryHover: "#0ea5e9",
-    onPrimary: "#082f49",
+    primary: "#0b0d12",
+    primaryHover: "#2a2e37",
+    onPrimary: "#ffffff",
     focus: "#0284c7",
     focusHalo: "rgba(56, 189, 248, 0.35)",
     warnBg: "#fff7e8",
@@ -40,41 +40,41 @@
     goodText: "#067647",
     series: "#0284c7",
     seriesHover: "#0369a1",
-    shadow: "rgba(15, 23, 42, 0.16)",
-    scrim: "rgba(15, 23, 42, 0.16)",
+    shadow: "rgba(10, 13, 20, 0.14)",
+    scrim: "rgba(10, 13, 20, 0.2)",
   });
 
   const DARK = Object.freeze({
-    bg: "#0b1120",
-    surface: "#111a2b",
-    surfaceMuted: "#17223a",
-    surfaceSunken: "#0d1525",
-    hairline: "rgba(226, 232, 240, 0.1)",
-    hairlineStrong: "rgba(226, 232, 240, 0.18)",
-    fieldBorder: "#6b7a93",
-    text: "#e8eef7",
-    textSecondary: "#c0cad9",
-    textMuted: "#98a5ba",
+    bg: "#0b0c0f",
+    surface: "#131519",
+    surfaceMuted: "#1a1d22",
+    surfaceSunken: "#0f1114",
+    hairline: "rgba(255, 255, 255, 0.08)",
+    hairlineStrong: "rgba(255, 255, 255, 0.15)",
+    fieldBorder: "#6f7682",
+    text: "#eceef2",
+    textSecondary: "#bcc1cb",
+    textMuted: "#959ba7",
     accent: "#38bdf8",
     accentStrong: "#7dd3fc",
-    accentSoft: "#0c2d45",
-    accentSofter: "#0e2236",
+    accentSoft: "#0e2a3b",
+    accentSofter: "#0f1d27",
     onAccentSoft: "#bae6fd",
-    primary: "#7dd3fc",
-    primaryHover: "#bae6fd",
-    onPrimary: "#082f49",
+    primary: "#f2f3f5",
+    primaryHover: "#d5d8de",
+    onPrimary: "#0b0c0f",
     focus: "#7dd3fc",
     focusHalo: "rgba(125, 211, 252, 0.3)",
-    warnBg: "#33240a",
+    warnBg: "#2f2309",
     warnText: "#fcd34d",
-    errorBg: "#3a1517",
+    errorBg: "#361517",
     errorText: "#fca5a5",
-    goodBg: "#0d2b20",
+    goodBg: "#0c291e",
     goodText: "#6ee7b7",
     series: "#38bdf8",
     seriesHover: "#7dd3fc",
-    shadow: "rgba(0, 0, 0, 0.55)",
-    scrim: "rgba(2, 6, 23, 0.35)",
+    shadow: "rgba(0, 0, 0, 0.6)",
+    scrim: "rgba(0, 0, 0, 0.42)",
   });
 
   /** Category colors: a validated, color-blind-safe palette in a fixed order. */
@@ -95,13 +95,39 @@
     other: "#64748b",
   });
 
-  const FONT_STACK = `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", Roboto, "Helvetica Neue", sans-serif`;
+  /**
+   * Geist for text and Geist Mono for small labels and numbers (SIL Open Font
+   * License), bundled in vendor/fonts by `npm run vendor`. They're registered
+   * under names only this extension uses, so they never replace a web page's
+   * own fonts, and nothing is downloaded.
+   */
+  const FONT_FAMILY = "GCal Add Event Sans";
+  const MONO_FONT_FAMILY = "GCal Add Event Mono";
+  const LATIN =
+    "U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, " +
+    "U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD";
+  const LATIN_EXTENDED =
+    "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, " +
+    "U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF";
+  const FONT_FACES = Object.freeze([
+    { family: FONT_FAMILY, file: "vendor/fonts/geist-latin.woff2", unicodeRange: LATIN },
+    { family: FONT_FAMILY, file: "vendor/fonts/geist-latin-ext.woff2", unicodeRange: LATIN_EXTENDED },
+    { family: MONO_FONT_FAMILY, file: "vendor/fonts/geist-mono-latin.woff2", unicodeRange: LATIN },
+    { family: MONO_FONT_FAMILY, file: "vendor/fonts/geist-mono-latin-ext.woff2", unicodeRange: LATIN_EXTENDED },
+  ]);
+  // Any weight from 100 to 900 comes from the same variable font file.
+  const FONT_WEIGHTS = "100 900";
+  const FONT_STACK = `"${FONT_FAMILY}", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
+  const MONO_FONT_STACK = `"${MONO_FONT_FAMILY}", ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
+
+  /** Corners: small and consistent. Chips and badges stay pill-shaped. */
+  const RADII = Object.freeze({ sm: "6px", md: "8px", lg: "12px", xl: "16px" });
 
   /** "surfaceMuted" → "--surface-muted" */
   const propertyName = (key) => `--${key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 
   /**
-   * CSS declaring every color for a selector (":root" on pages, ".card" in a shadow root).
+   * CSS declaring every token for a selector (":root" on pages, ".card" in a shadow root).
    * @param {string} selector
    * @returns {string}
    */
@@ -110,12 +136,16 @@
     const categoryColors = Object.keys(CATEGORY_LIGHT).map(
       (id) => `--cat-${id}: light-dark(${CATEGORY_LIGHT[id]}, ${CATEGORY_DARK[id]});`
     );
+    const radii = Object.entries(RADII).map(([size, value]) => `--radius-${size}: ${value};`);
     return [
       `${selector} {`,
       "  color-scheme: light dark;",
       `  --font: ${FONT_STACK};`,
-      `  --shadow-sm: 0 1px 2px var(--shadow);`,
-      `  --shadow-lg: 0 1px 2px var(--hairline), 0 22px 48px -24px var(--shadow);`,
+      `  --font-mono: ${MONO_FONT_STACK};`,
+      `  --shadow-sm: 0 1px 2px var(--hairline);`,
+      `  --shadow-md: 0 1px 2px var(--hairline), 0 8px 20px -12px var(--shadow);`,
+      `  --shadow-lg: 0 1px 2px var(--hairline), 0 18px 44px -20px var(--shadow);`,
+      ...radii.map((line) => `  ${line}`),
       ...colors.map((line) => `  ${line}`),
       ...categoryColors.map((line) => `  ${line}`),
       "}",
@@ -125,14 +155,37 @@
   }
 
   /**
-   * Adds the colors to an extension page and applies a theme choice.
+   * @font-face rules for the bundled fonts, for extension pages.
+   * @param {(file: string) => string} urlFor turns "vendor/fonts/x.woff2" into a URL the page can load
+   * @returns {string}
+   */
+  function fontFaceCss(urlFor) {
+    return FONT_FACES.map((face) =>
+      [
+        "@font-face {",
+        `  font-family: "${face.family}";`,
+        `  src: url("${urlFor(face.file)}") format("woff2");`,
+        `  font-weight: ${FONT_WEIGHTS};`,
+        "  font-style: normal;",
+        "  font-display: swap;",
+        `  unicode-range: ${face.unicodeRange};`,
+        "}",
+      ].join("\n")
+    ).join("\n");
+  }
+
+  /** On an extension page, the address of one of its own files. */
+  const extensionUrl = (file) => globalThis.chrome?.runtime?.getURL?.(file) ?? `/${file}`;
+
+  /**
+   * Adds the fonts and colors to an extension page and applies a theme choice.
    * @param {Document} doc
    * @param {"system"|"light"|"dark"} [theme]
    */
   function applyToPage(doc, theme = "system") {
     const style = doc.createElement("style");
     style.dataset.theme = "tokens";
-    style.textContent = cssVariables(":root");
+    style.textContent = `${fontFaceCss(extensionUrl)}\n${cssVariables(":root")}`;
     doc.head.prepend(style);
     setTheme(doc.documentElement, theme);
   }
@@ -168,10 +221,11 @@
     ["warnText", "warnBg", 4.5],
     ["errorText", "errorBg", 4.5],
     ["goodText", "goodBg", 4.5],
-    // Non-text: field outlines, focus rings, and chart bars need 3:1 (WCAG 1.4.11).
+    // Non-text: field outlines, focus rings, chart bars, and the main button need 3:1 (WCAG 1.4.11).
     ["fieldBorder", "surface", 3],
     ["focus", "surface", 3],
     ["series", "surface", 3],
+    ["primary", "surface", 3],
   ]);
 
   const api = {
@@ -179,9 +233,16 @@
     DARK,
     CATEGORY_LIGHT,
     CATEGORY_DARK,
+    FONT_FAMILY,
+    MONO_FONT_FAMILY,
+    FONT_FACES,
+    FONT_WEIGHTS,
     FONT_STACK,
+    MONO_FONT_STACK,
+    RADII,
     CONTRAST_PAIRS,
     cssVariables,
+    fontFaceCss,
     applyToPage,
     setTheme,
   };

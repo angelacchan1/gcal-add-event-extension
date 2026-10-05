@@ -3,7 +3,27 @@
 The look of every surface: the event card and selection tool on web pages, the toolbar popup, the
 "Add from an image or text" page, the admin dashboard, and the website.
 
-**In one line:** light, calm, and quiet. White surfaces, hairline borders, and one light sky-blue accent.
+**In one line:** quiet and precise. Neutral ink and white, Geist type with small mono labels, hairline borders,
+and one light sky-blue accent for what's selected or in focus.
+
+## Type
+
+| Role                         | Font               | Style                                                                  |
+| ---------------------------- | ------------------ | ---------------------------------------------------------------------- |
+| Text, titles, buttons        | **Geist**          | 13.5–14px body; titles 22–80px at weight 600 with tight letter-spacing |
+| Small labels, numbers, hints | **Geist Mono**     | 10.5–12px, uppercase, letter-spacing 0.08em, muted color               |
+| Fallback (other alphabets)   | the system UI font | SF Pro on Mac, Segoe UI on Windows                                     |
+
+Geist and Geist Mono are free under the SIL Open Font License. They're **bundled inside the extension**
+(`vendor/fonts/`, about 85 KB for Latin and Latin Extended) and the website (`site/assets/fonts/`), so no page
+ever downloads a font. `npm run vendor` copies them from `node_modules`.
+
+On web pages, the card and selection tool live in a shadow root, where Chrome ignores `@font-face`. So the
+background sends the font files to the page script, which registers them with the FontFace API under names only
+this extension uses ("GCal Add Event Sans" and "GCal Add Event Mono"). The page's own fonts never change, and the
+page never fetches anything (`src/lib/font-files.js`).
+
+Numbers use tabular figures (`font-variant-numeric: tabular-nums`) so times, dates, and counts line up.
 
 ## Colors
 
@@ -11,70 +31,70 @@ All colors live in [`src/ui/theme.js`](src/ui/theme.js), with a light and a dark
 follow the system theme unless the admin picks Light or Dark in the dashboard. The website keeps a copy
 of the same values in `site/site.css`, because it's deployed on its own.
 
-| Role                        | Light                                                  | Dark                  | Used for                                                     |
-| --------------------------- | ------------------------------------------------------ | --------------------- | ------------------------------------------------------------ |
-| `bg`                        | `#f5f8fc`                                              | `#0b1120`             | page background                                              |
-| `surface`                   | `#ffffff`                                              | `#111a2b`             | cards, panels, inputs                                        |
-| `surface-muted`             | `#f2f6fb`                                              | `#17223a`             | footers, pagers, hover fills                                 |
-| `text`                      | `#0f172a`                                              | `#e8eef7`             | main text                                                    |
-| `text-secondary` / `-muted` | `#3d4a5f` / `#5a677b`                                  | `#c0cad9` / `#98a5ba` | supporting text, labels                                      |
-| `accent`                    | `#38bdf8`                                              | `#38bdf8`             | the sky rule on top of cards, dots, outlines, selected chips |
-| `accent-strong`             | `#0369a1`                                              | `#7dd3fc`             | links and accent text                                        |
-| `accent-soft` / `-softer`   | `#e0f2fe` / `#f0f9ff`                                  | `#0c2d45` / `#0e2236` | tinted areas (summary, featured tile)                        |
-| `primary` + `on-primary`    | `#38bdf8` + `#082f49`                                  | `#7dd3fc` + `#082f49` | the main button (dark text on light blue)                    |
-| `field-border`              | `#8594a9`                                              | `#6b7a93`             | input outlines                                               |
-| `focus`                     | `#0284c7`                                              | `#7dd3fc`             | focus rings                                                  |
-| category colors             | fixed, color-blind-safe palette, same order everywhere |                       | category dots and charts                                     |
+| Role                        | Light                                                  | Dark                  | Used for                                               |
+| --------------------------- | ------------------------------------------------------ | --------------------- | ------------------------------------------------------ |
+| `bg`                        | `#f6f7f9`                                              | `#0b0c0f`             | page background                                        |
+| `surface`                   | `#ffffff`                                              | `#131519`             | cards, panels, inputs                                  |
+| `surface-muted`             | `#f3f4f6`                                              | `#1a1d22`             | the summary, pagers, table headers, hover fills        |
+| `text`                      | `#0b0d12`                                              | `#eceef2`             | main text                                              |
+| `text-secondary` / `-muted` | `#3b404a` / `#5c626e`                                  | `#bcc1cb` / `#959ba7` | supporting text, labels                                |
+| `primary` + `on-primary`    | `#0b0d12` + `#ffffff`                                  | `#f2f3f5` + `#0b0c0f` | the main button, labels on the page, the featured tile |
+| `accent`                    | `#38bdf8`                                              | `#38bdf8`             | dots, the selection outline, selected chips, progress  |
+| `accent-strong`             | `#0369a1`                                              | `#7dd3fc`             | links and accent text                                  |
+| `accent-soft` / `-softer`   | `#e0f2fe` / `#f0f9ff`                                  | `#0e2a3b` / `#0f1d27` | selected chips, "in 12 days", sample tags              |
+| `field-border`              | `#868c97`                                              | `#6f7682`             | input outlines                                         |
+| `focus`                     | `#0284c7`                                              | `#7dd3fc`             | focus rings                                            |
+| `series`                    | `#0284c7`                                              | `#38bdf8`             | chart bars                                             |
+| category colors             | fixed, color-blind-safe palette, same order everywhere |                       | category dots and charts                               |
 
-The old royal blue (`#2563eb`) and the navy gradient banners are gone. White text on light blue fails
-contrast, so the main button uses dark navy text instead.
+The main button is ink (white in dark mode), not blue: it reads as the one clear action, and the sky blue stays
+an accent. To make the button sky blue again, change `primary`, `primaryHover`, and `onPrimary` in `theme.js`.
 
 ## Rules
 
-Taken from the reference style specs:
-
-- **One accent, used small:** as a 3px rule on top of a card, a dot, a link, an outline, or a selected
-  state. Never as a filled banner or header.
-- **No gradient banners, no glows.** Depth comes from hairline borders and one soft, wide shadow on
-  floating surfaces (the card, panels).
-- **Labels are small and quiet:** 11px, bold, uppercase, letter-spacing 0.08–0.1em, muted color.
-- **Titles are big:** the event title reads like Google Calendar's own (20px, underlined field).
-- **Type:** the system UI font (SF Pro on Mac, Segoe UI on Windows). No web fonts, so nothing loads from
-  the network on the pages you visit.
-- **Shape:** 18px corners on cards, 10–14px on fields and buttons, pills for chips and badges.
+- **One accent, used small:** a 6px dot before a label, the selection outline, a selected chip, a link, a focus
+  ring, chart bars. Never a filled banner or header.
+- **No gradients, no glows.** Depth comes from hairline borders and one soft shadow on floating surfaces.
+- **Labels are mono:** Geist Mono, 10.5–12px, uppercase, letter-spacing 0.08em, muted.
+- **Headings are big and tight:** weight 600, letter-spacing from −0.02em (small) to −0.05em (the site's hero).
+- **Shape:** corners from `RADII` in `theme.js`: 6px (tags), 8px (buttons, fields), 12px (panels), 16px
+  (the card, dialogs). Chips and dots are round.
 - **Motion:** short (150–220 ms), and turned off when the system asks for reduced motion.
 
 ## Screen briefs
 
 Each surface, described the way a design prompt would: screen, elements, style, color, type, mood.
 
-**Event card (floating on any page).** Header with the app mark, an "ADD TO GOOGLE CALENDAR" label, and
-where the details came from; a screenshot preview; a pager for several events; the title; a plain-English
-summary; start, end, time zone, repeat, place, category, and notes; "Check before adding" warnings; and a
-footer with Cancel, Add all, and Add. White card, hairline border, soft shadow, a thin sky rule on top.
-Sky-tinted summary, outlined fields, pill category chips. Calm and organized: it should feel like
-confirming, not filling in a form.
+**Event card (floating on any page).** Header with an ink app mark, a mono "ADD TO GOOGLE CALENDAR" label with a
+sky dot, and where the details came from; a screenshot preview; a pager for several events; a large title; a
+plain-English summary with a mono "IN 12 DAYS" tag; start, end, time zone, repeat, place, category, and notes;
+"Check before adding" warnings; and a footer with Cancel, Add all, and an ink Add to Calendar. Calm and organized:
+it should feel like confirming, not filling in a form.
 
-**Selection tool.** The page dims slightly; the event under the pointer gets a sky outline and a white pill
-naming it ("Career Fair · Tue, Oct 20, 1:00 PM · Click"). After a drag, the box gets handles and a small
-white toolbar. Quiet, precise, out of the way.
+**Selection tool.** The page dims slightly; the event under the pointer gets a sky outline and an ink label naming
+it ("Career Fair · Tue, Oct 20, 1:00 PM · CLICK"). After a drag, the box gets square handles and a small white
+toolbar. Quiet, precise, out of the way.
 
-**Toolbar menu.** Three choices as cards (the main one sky-tinted), a quick-add field, a tip, and footer
-links. Light and simple: a menu, not an app.
+**Toolbar menu.** Two choices as rows (the main one with an ink icon), a quick-add field, a tip, and footer links.
+A menu, not an app.
 
-**Image and text page.** A centered workspace: a drop zone (dashed outline, sky tint) or text box on the
+**Image and text page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text box on the
 left, the event card on the right. Welcoming and clear about privacy.
 
-**Admin dashboard.** Number tiles (the first tinted with a sky rule), charts in the category palette and
-a sky-blue series, filters as segmented controls and chips. Professional and readable at a glance.
+**Admin dashboard.** An ink featured tile and three white number tiles with mono labels, charts in the category
+palette and a sky series, filters as segmented controls and chips, and a table with mono headers. Professional and
+readable at a glance.
+
+**Website.** Editorial: an 80px two-line headline (the second line sky blue), mono labels and numbered steps
+("01, 02, 03"), a ruled feature grid, one ink privacy band, and real screenshots of the extension.
 
 ## Accessibility checklist
 
 From a WCAG 2.2 review of every surface:
 
 - **Color contrast:** every text color on every background it sits on meets AA (4.5:1), and outlines,
-  focus rings, and chart bars meet 3:1, in light and dark. `tests/theme.test.js` checks each pair, so a
-  color change that breaks contrast fails the tests.
+  focus rings, chart bars, and the main button meet 3:1, in light and dark. `tests/theme.test.js` checks each
+  pair, so a color change that breaks contrast fails the tests.
 - **Keyboard:** everything works without a mouse: Tab order follows the layout, arrow keys move through
   chips and pagers, Esc closes, ⌘/Ctrl+Enter adds, Enter confirms a selection.
 - **Focus:** a visible 2px focus outline on every control.

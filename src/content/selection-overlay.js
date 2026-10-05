@@ -32,6 +32,7 @@
   const MEDIA_SELECTOR = "img, picture, canvas, video, svg, iframe, embed, object";
   const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
+  // The box is outlined in the sky accent; labels are ink pills with mono key hints (see DESIGN.md).
   const STYLES = `
     :host { all: initial; }
     * { box-sizing: border-box; }
@@ -40,15 +41,16 @@
       position: fixed; inset: 0; z-index: 2147483646;
       cursor: crosshair; user-select: none; touch-action: none;
       font: 500 13px/1.4 var(--font); color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
     .scrim { position: fixed; inset: 0; background: var(--scrim); pointer-events: none; transition: opacity 160ms; }
     .layer.has-box .scrim { opacity: 0; }
 
     .box {
       position: fixed; display: none; pointer-events: none;
-      border: 2px solid var(--accent); border-radius: 12px;
-      background: color-mix(in srgb, var(--accent) 8%, transparent);
-      box-shadow: 0 0 0 100vmax var(--scrim), 0 0 0 5px color-mix(in srgb, var(--accent) 28%, transparent);
+      border: 2px solid var(--accent); border-radius: var(--radius-md);
+      background: color-mix(in srgb, var(--accent) 7%, transparent);
+      box-shadow: 0 0 0 100vmax var(--scrim), 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
       transition:
         left 150ms cubic-bezier(0.2, 0.8, 0.2, 1), top 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
         width 150ms cubic-bezier(0.2, 0.8, 0.2, 1), height 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -56,26 +58,33 @@
     .box.dragging, .box.adjusting { transition: none; }
     .box.adjusting { pointer-events: auto; cursor: move; }
 
-    /* White pills with a hairline and a sky dot: the accent stays small. */
-    .tag, .hint, .toolbar {
-      background: var(--surface); color: var(--text);
-      border: 1px solid var(--hairline-strong);
+    /* Ink labels (white in dark mode) with a sky dot; the toolbar is a white surface. */
+    .tag, .hint {
+      background: var(--primary); color: var(--on-primary);
       box-shadow: var(--shadow-lg);
     }
+    .toolbar {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg);
+    }
     .tag {
-      position: absolute; left: -2px; bottom: calc(100% + 10px);
-      display: flex; align-items: center; gap: 8px; max-width: min(440px, 80vw);
-      padding: 6px 6px 6px 12px; border-radius: 999px;
+      position: absolute; left: -2px; bottom: calc(100% + 8px);
+      display: flex; align-items: center; gap: 8px; max-width: min(460px, 80vw);
+      padding: 5px 5px 5px 10px; border-radius: var(--radius-md);
       white-space: nowrap; pointer-events: none;
       animation: pop 160ms ease-out;
     }
-    .tag::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
-    .tag.below { top: calc(100% + 10px); bottom: auto; }
-    .tag-text { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
-    .tag-text strong { font-weight: 650; color: var(--text); }
-    .tag-key {
-      flex: none; padding: 2px 9px; border-radius: 999px;
-      background: var(--accent-soft); color: var(--on-accent-soft); font-size: 11px; font-weight: 700;
+    .tag::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+    .tag.below { top: calc(100% + 8px); bottom: auto; }
+    .tag-text {
+      overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 450;
+      color: color-mix(in srgb, var(--on-primary) 78%, transparent); font-variant-numeric: tabular-nums;
+    }
+    .tag-text strong { font-weight: 600; color: var(--on-primary); }
+    .tag-key, .hint kbd {
+      flex: none; padding: 2px 6px; border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--on-primary) 14%, transparent); color: var(--on-primary);
+      font: 500 10.5px/1.3 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase;
     }
 
     /* Handles are drawn small but have a 24px hit area (WCAG 2.5.8). */
@@ -84,7 +93,7 @@
       border-radius: 50%; background: transparent;
     }
     .handle::after {
-      content: ""; position: absolute; inset: 6px; border-radius: 50%;
+      content: ""; position: absolute; inset: 7px; border-radius: 3px;
       background: var(--surface); border: 2px solid var(--focus); box-shadow: var(--shadow-sm);
     }
     .box.adjusting .handle { display: block; }
@@ -98,37 +107,40 @@
     .handle[data-handle="w"] { left: 0; top: 50%; cursor: ew-resize; }
 
     .toolbar {
-      position: fixed; display: none; align-items: center; gap: 6px; padding: 6px;
-      border-radius: 14px; cursor: default; animation: pop 160ms ease-out;
+      position: fixed; display: none; align-items: center; gap: 4px; padding: 4px;
+      border-radius: var(--radius-lg); cursor: default; animation: pop 160ms ease-out;
     }
     .toolbar.shown { display: flex; }
-    .toolbar .size { padding: 0 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .toolbar .size {
+      padding: 0 8px; font: 500 11px/1 var(--font-mono); letter-spacing: 0.02em; color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
     .toolbar button {
-      min-height: 32px; padding: 6px 12px; border: 0; border-radius: 10px; cursor: pointer;
-      font: inherit; font-weight: 650; color: var(--text-secondary); background: transparent;
+      display: inline-flex; align-items: center; gap: 8px;
+      min-height: 32px; padding: 6px 12px; border: 0; border-radius: var(--radius-md); cursor: pointer;
+      font: inherit; font-weight: 550; color: var(--text-secondary); background: transparent;
     }
     .toolbar button:hover { background: var(--surface-muted); color: var(--text); }
     .toolbar button.primary { background: var(--primary); color: var(--on-primary); }
     .toolbar button.primary:hover { background: var(--primary-hover); }
     .toolbar button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-    .toolbar kbd { margin-left: 6px; font: inherit; font-size: 11px; opacity: 0.75; }
+    .toolbar kbd {
+      padding: 1px 5px; border-radius: 4px; font: 500 11px/1.3 var(--font-mono);
+      background: color-mix(in srgb, currentColor 16%, transparent);
+    }
 
     .hint {
-      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 6px;
-      padding: 8px 16px 8px 12px; border-radius: 999px;
-      pointer-events: none; white-space: nowrap;
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 7px;
+      padding: 7px 10px 7px 12px; border-radius: var(--radius-lg);
+      pointer-events: none; white-space: nowrap; font-size: 12.5px;
       animation: drop 200ms ease-out;
     }
-    .hint::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+    .hint::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
     .hint[hidden] { display: none; }
-    .hint kbd {
-      font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 6px;
-      background: var(--surface-muted); border: 1px solid var(--hairline-strong);
-    }
-    .hint .dot { color: var(--text-muted); }
+    .hint .dot { color: color-mix(in srgb, var(--on-primary) 45%, transparent); }
 
-    @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
+    @keyframes pop { from { opacity: 0; transform: scale(0.97); } }
     @keyframes drop { from { opacity: 0; transform: translate(-50%, -6px); } }
     @media (prefers-reduced-motion: reduce) {
       .box, .scrim { transition: none; }

@@ -423,6 +423,7 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   categories.js                 Category list + keyword/time suggestions
   category-memory.js            Learns categories from corrections (fingerprinted words)
   fingerprints.js               Salted one-way fingerprints
+  font-files.js                 Gets the bundled fonts onto web pages (no network)
   event-history.js              "Already added" check (fingerprints)
   calendar-url.js               Checks the event and builds the Calendar link
   calendar-actions.js           Steps every capture shares (categories, duplicates, opening Calendar, OCR)
@@ -444,12 +445,14 @@ src/popup/                      Toolbar menu
 src/import/                     "Add from an image or text" page
 src/offscreen/                  Hidden page that runs OCR
 src/dashboard/                  Admin analytics page (options page)
-src/ui/theme.js                 The colors (light and dark), shared by every surface
-src/ui/apply-theme.js           Adds the colors and the saved theme to extension pages
+src/ui/theme.js                 Colors (light and dark), fonts, corners, and shadows, shared by every surface
+src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
 site/                           Landing page, privacy page, real screenshots
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
-scripts/                        vendor-ocr.js (copies the OCR engine), evaluate-accuracy.js (accuracy report)
+vendor/fonts/                   Geist and Geist Mono fonts, also copied to site/assets/fonts (`npm run vendor`)
+scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
+                                evaluate-accuracy.js (accuracy report)
 tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 ```
 
@@ -467,8 +470,11 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.
 - **Plain JavaScript, checked by TypeScript.** No build step: files load as-is in the browser and under Node for tests.
   `src/types.d.ts` plus JSDoc comments let `tsc` type-check everything (`npm run typecheck`).
-- **One design system.** Light surfaces, hairlines, and one light sky-blue accent, defined once in
-  `src/ui/theme.js` and documented in [DESIGN.md](DESIGN.md).
+- **One design system.** Geist type with mono labels, neutral ink and white, hairlines, and one light sky-blue
+  accent, defined once in `src/ui/theme.js` and documented in [DESIGN.md](DESIGN.md).
+- **Fonts ship with the extension.** Geist and Geist Mono (SIL Open Font License, about 85 KB) are bundled, so no
+  page downloads a font. On web pages they're registered under names only this extension uses, so a site's own
+  fonts never change.
 - **Accessible.** Every color pair is tested against WCAG AA contrast (`tests/theme.test.js`), with keyboard
   support throughout, visible focus, 24px targets, reduced-motion support, and color-blind-safe charts.
 
@@ -484,7 +490,7 @@ npm run typecheck    # TypeScript check of all the JavaScript
 npm run lint         # ESLint
 npm run format       # Prettier
 npm run check        # lint + format check + typecheck + tests (run before committing; CI runs this too)
-npm run vendor       # copy the OCR engine into vendor/ (only after updating tesseract.js)
+npm run vendor       # copy the OCR engine and fonts into vendor/ (only after updating those packages)
 npm run package      # zip the extension into site/downloads/
 ```
 

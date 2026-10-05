@@ -1,6 +1,21 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { LIGHT, DARK, CONTRAST_PAIRS, cssVariables } = require("../src/ui/theme.js");
+const fs = require("node:fs");
+const path = require("node:path");
+const {
+  LIGHT,
+  DARK,
+  CONTRAST_PAIRS,
+  FONT_FACES,
+  FONT_FAMILY,
+  MONO_FONT_FAMILY,
+  FONT_STACK,
+  MONO_FONT_STACK,
+  cssVariables,
+  fontFaceCss,
+} = require("../src/ui/theme.js");
+
+const ROOT = path.join(__dirname, "..");
 
 /** @param {string} hex "#rrggbb" */
 function luminance(hex) {
@@ -32,8 +47,49 @@ describe("theme colors meet WCAG AA", () => {
 describe("cssVariables", () => {
   test("declares every color with light and dark values, and theme overrides", () => {
     const css = cssVariables(".card");
-    assert.match(css, /--surface-muted: light-dark\(#f2f6fb, #17223a\);/);
+    assert.ok(css.includes(`--surface-muted: light-dark(${LIGHT.surfaceMuted}, ${DARK.surfaceMuted});`));
+    assert.ok(css.includes(`--primary: light-dark(${LIGHT.primary}, ${DARK.primary});`));
     assert.match(css, /--cat-before-lunch: light-dark\(/);
     assert.match(css, /\.card\[data-theme="dark"\] \{ color-scheme: dark; \}/);
+  });
+
+  test("declares the fonts, corners, and shadows", () => {
+    const css = cssVariables(":root");
+    assert.ok(css.includes(`--font: ${FONT_STACK};`));
+    assert.ok(css.includes(`--font-mono: ${MONO_FONT_STACK};`));
+    assert.match(css, /--radius-md: 8px;/);
+    assert.match(css, /--shadow-lg: /);
+  });
+});
+
+describe("bundled fonts", () => {
+  test("every font file exists in vendor/fonts and site/assets/fonts", () => {
+    for (const face of FONT_FACES) {
+      assert.ok(fs.existsSync(path.join(ROOT, face.file)), `${face.file} is missing (run npm run vendor)`);
+      const siteCopy = path.join(ROOT, "site", "assets", "fonts", path.basename(face.file));
+      assert.ok(fs.existsSync(siteCopy), `${siteCopy} is missing (run npm run vendor)`);
+    }
+  });
+
+  test("both families cover Latin and Latin Extended", () => {
+    for (const family of [FONT_FAMILY, MONO_FONT_FAMILY]) {
+      assert.equal(FONT_FACES.filter((face) => face.family === family).length, 2);
+    }
+  });
+
+  test("the font names can't clash with a web page's own fonts", () => {
+    for (const family of [FONT_FAMILY, MONO_FONT_FAMILY]) assert.match(family, /^GCal Add Event /);
+    assert.ok(FONT_STACK.startsWith(`"${FONT_FAMILY}"`));
+    assert.match(FONT_STACK, /sans-serif$/);
+    assert.match(MONO_FONT_STACK, /monospace$/);
+  });
+
+  test("fontFaceCss declares each face with its file, weights, and characters", () => {
+    const css = fontFaceCss((file) => `chrome-extension://id/${file}`);
+    assert.equal(css.match(/@font-face/g).length, FONT_FACES.length);
+    for (const face of FONT_FACES) assert.ok(css.includes(`url("chrome-extension://id/${face.file}")`));
+    assert.match(css, /font-weight: 100 900;/);
+    assert.match(css, /font-display: swap;/);
+    assert.match(css, /unicode-range: U\+0000-00FF/);
   });
 });

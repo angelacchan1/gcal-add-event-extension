@@ -7,21 +7,23 @@
 
   const HOST_ID = "snapcal-progress";
 
+  // An ink pill, like the selection tool's hint (see DESIGN.md).
   const STYLES = `
     :host { all: initial; }
     ${global.SnapCal.theme.cssVariables(".pill")}
     .pill {
-      position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 2147483647;
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 2147483647;
       display: inline-flex; align-items: center; gap: 10px;
-      padding: 9px 16px 9px 12px; border-radius: 999px;
-      background: var(--surface); color: var(--text);
-      border: 1px solid var(--hairline-strong); box-shadow: var(--shadow-lg);
-      font: 500 13px/1.4 var(--font);
+      padding: 8px 14px 8px 11px; border-radius: var(--radius-lg);
+      background: var(--primary); color: var(--on-primary);
+      box-shadow: var(--shadow-lg);
+      font: 500 12.5px/1.4 var(--font);
+      -webkit-font-smoothing: antialiased;
       animation: enter 180ms ease-out;
     }
     .spinner {
-      width: 14px; height: 14px; border-radius: 50%;
-      border: 2px solid var(--accent-soft); border-top-color: var(--accent);
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 2px solid color-mix(in srgb, var(--on-primary) 22%, transparent); border-top-color: var(--accent);
       animation: spin 0.8s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }

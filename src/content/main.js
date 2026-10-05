@@ -26,10 +26,14 @@
     pageEvents,
     structuredData,
     calendarActions,
+    fontFiles,
+    theme: designTokens,
   } = SnapCal;
 
   // When at least this share of the box is pictures (a flyer), read the pictures with OCR.
   const PICTURE_COVERAGE_FOR_OCR = 0.4;
+  // How long to wait for the extension's fonts before showing the UI in the system font.
+  const FONT_WAIT_MS = 300;
   const LOG_PREFIX = "[GCal Add Event]";
 
   // Each snap gets a number. Starting a new one (say, pressing the shortcut again) closes the
@@ -221,8 +225,23 @@
     await captureAndRead(box, { source: "image", forceOcr: true, extraText: image.alt?.trim() ?? "" });
   }
 
+  /** Registers the extension's fonts with the page (once), so the overlay and card use them. */
+  async function addBundledFonts() {
+    if (fontFiles.hasFamily(document, designTokens.FONT_FAMILY)) return;
+    fontFiles.addToDocument(document, await calendarActions.loadFonts(), designTokens.FONT_WEIGHTS);
+  }
+
+  /** Waits briefly for the fonts; if they're slow or fail, the system font is used. */
+  function fontsOrTimeout() {
+    const fonts = addBundledFonts().catch((error) => console.warn(LOG_PREFIX, "Couldn't load the fonts:", error));
+    const timeout = new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS));
+    return Promise.race([fonts, timeout]);
+  }
+
   const FLOWS = { highlight: runHighlightFlow, screenshot: runScreenshotFlow, image: runImageFlow };
   const mode = request.mode === "auto" ? (liveSelectionText() ? "highlight" : "screenshot") : request.mode;
 
-  (FLOWS[mode] ?? runScreenshotFlow)().catch((error) => console.error(LOG_PREFIX, error));
+  fontsOrTimeout()
+    .then(() => (FLOWS[mode] ?? runScreenshotFlow)())
+    .catch((error) => console.error(LOG_PREFIX, error));
 })(globalThis);

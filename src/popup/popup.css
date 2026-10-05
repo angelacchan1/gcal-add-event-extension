@@ -1,44 +1,39 @@
-/* Toolbar menu. Light surfaces, hairlines, and one sky accent (see DESIGN.md). */
+/* Toolbar menu: a short list of choices, a quick-add field, and two links (see DESIGN.md). */
 body {
-  position: relative;
   width: 360px;
-}
-body::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: var(--accent);
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 10px;
+  padding: 16px 16px 12px;
+}
+.brand img {
+  border-radius: var(--radius-md);
 }
 .brand h1 {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 .brand p {
   font-size: 12px;
 }
 .actions {
   display: grid;
-  gap: 10px;
-  padding: 4px 16px 14px;
+  gap: 8px;
+  padding: 0 12px 12px;
 }
 .action {
   display: grid;
-  grid-template-columns: 36px 1fr auto;
+  grid-template-columns: 32px 1fr auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 60px;
-  padding: 11px 12px;
+  min-height: 58px;
+  padding: 10px 12px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -53,13 +48,14 @@ body::before {
   background: var(--surface-muted);
 }
 .action svg {
-  width: 36px;
-  height: 36px;
-  padding: 8px;
-  border-radius: 10px;
-  background: var(--accent-soft);
-  stroke: var(--accent-strong);
-  stroke-width: 2;
+  width: 32px;
+  height: 32px;
+  padding: 7px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+  border: 1px solid var(--hairline);
+  stroke: var(--text);
+  stroke-width: 1.8;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -69,42 +65,28 @@ body::before {
   gap: 1px;
 }
 .action strong {
-  font-weight: 650;
+  font-size: 13.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
 }
 .action small {
   color: var(--text-muted);
   font-size: 12px;
 }
-/* The main action is tinted, not filled: the accent stays light. */
-.primary-action {
-  border-color: var(--accent-soft);
-  background: var(--accent-softer);
-}
-.primary-action:hover {
-  border-color: var(--accent);
-  background: var(--accent-softer);
-}
+/* The main action gets the ink icon; the rest stay quiet. */
 .primary-action svg {
   background: var(--primary);
+  border-color: var(--primary);
   stroke: var(--on-primary);
 }
 .action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
-kbd {
-  padding: 2px 7px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text-secondary);
-  font: 650 11px/1.4 var(--font);
-  white-space: nowrap;
-}
 .page-note {
   padding: 9px 12px;
-  border-left: 3px solid currentColor;
-  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: var(--radius-md);
   background: var(--warn-bg);
   color: var(--warn-text);
   font-size: 12.5px;
@@ -112,45 +94,45 @@ kbd {
 }
 .quick {
   display: grid;
-  gap: 7px;
+  gap: 8px;
   padding: 12px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
 }
 .quick-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font: 500 10.5px/1.3 var(--font-mono);
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 .quick-row {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 8px;
+  gap: 6px;
 }
 .quick-row .button {
-  min-width: 40px;
-  padding: 0 11px;
+  min-width: 36px;
+  padding: 0 10px;
 }
 .quick-row svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   stroke: currentColor;
-  stroke-width: 2.2;
+  stroke-width: 2;
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .tip {
+  padding-top: 2px;
   font-size: 12px;
   text-align: center;
 }
 .footer {
   display: flex;
   justify-content: space-between;
-  padding: 11px 16px 13px;
+  padding: 10px 16px 12px;
   border-top: 1px solid var(--hairline);
   background: var(--surface);
   font-size: 12.5px;

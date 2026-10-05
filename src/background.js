@@ -7,6 +7,7 @@
  *  - open Google Calendar links and log a privacy-safe analytics record
  *  - remember added events and category corrections as one-way fingerprints
  *  - open the admin dashboard
+ *  - hand the bundled fonts to the page UI (see lib/font-files.js)
  */
 importScripts(
   "lib/date-parser.js",
@@ -18,10 +19,13 @@ importScripts(
   "lib/event-history.js",
   "lib/analytics.js",
   "lib/analytics-store.js",
-  "lib/calendar-url.js"
+  "lib/calendar-url.js",
+  "ui/theme.js",
+  "lib/font-files.js"
 );
 
-const { analytics, analyticsStore, calendarUrl, categoryMemory, eventHistory, fingerprints } = globalThis.SnapCal;
+const { analytics, analyticsStore, calendarUrl, categoryMemory, eventHistory, fingerprints, fontFiles, theme } =
+  globalThis.SnapCal;
 const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
 const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
 const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
@@ -53,6 +57,7 @@ const CONTENT_SCRIPTS = [
   "src/lib/event-summary.js",
   "src/lib/dom.js",
   "src/ui/theme.js",
+  "src/lib/font-files.js",
   "src/content/text-extractor.js",
   "src/content/screenshot.js",
   "src/content/page-events.js",
@@ -354,6 +359,24 @@ async function learnCategoryChoice(event, suggestedCategory) {
   }
 }
 
+/** The font files, read once while the service worker runs. */
+let bundledFonts = null;
+
+/** The bundled fonts as base64, for the card and selection tool on web pages. */
+async function handleGetFonts() {
+  bundledFonts ??= fontFiles.readFonts(theme.FONT_FACES, async (file) => {
+    const response = await fetch(chrome.runtime.getURL(file));
+    if (!response.ok) throw new Error(`Couldn't read ${file}.`);
+    return response.arrayBuffer();
+  });
+  try {
+    return { fonts: await bundledFonts };
+  } catch (error) {
+    bundledFonts = null; // try again next time
+    throw error;
+  }
+}
+
 /** @param {chrome.runtime.MessageSender} sender */
 async function handleCapture(sender) {
   if (sender.tab?.windowId === undefined) throw new Error("No tab to capture.");
@@ -370,6 +393,7 @@ const MESSAGE_HANDLERS = {
   SUGGEST_CATEGORIES: (message) => handleSuggestCategories(message),
   CHECK_DUPLICATE: (message) => handleCheckDuplicate(message),
   START_SNAP: (message) => handleStartSnap(message),
+  GET_FONTS: () => handleGetFonts(),
   OCR_IDLE: async () => {
     await closeOffscreenDocument();
     return {};

@@ -119,11 +119,22 @@
     return response.confidence >= minConfidence ? String(response.text ?? "").trim() : "";
   }
 
+  /**
+   * The bundled fonts, for the overlay and card on web pages.
+   * @returns {Promise<Array<{ family: string, unicodeRange: string, data: string }>>}
+   */
+  async function loadFonts() {
+    const response = await send({ type: "GET_FONTS" });
+    if (!response?.ok) throw new Error(response?.error ?? "Couldn't load the fonts.");
+    return response.fonts;
+  }
+
   (global.SnapCal ??= {}).calendarActions = {
     withCategories,
     findEarlierCopy,
     sendToCalendar,
     loadTheme,
     readTextInImage,
+    loadFonts,
   };
 })(globalThis);
