@@ -1,0 +1,236 @@
+/**
+ * "Add from an image or text" page: for events that aren't on a web page,
+ * like a photo of a flyer, a screenshot from another app, or an email.
+ * Images are read with the bundled OCR engine on this computer; the event
+ * card is the same one shown on web pages.
+ */
+(function () {
+  "use strict";
+
+  const { eventParser, calendarActions, imageInput, eventPanel } = globalThis.SnapCal;
+  /** @type {(id: string) => any} element types vary by id */
+  const $ = (id) => document.getElementById(id);
+  const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
+
+  /** @param {"image"|"text"} name */
+  function selectTab(name) {
+    for (const tab of ["image", "text"]) {
+      $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
+      $(`${tab}-pane`).hidden = tab !== name;
+    }
+    if (name === "text") $("text-input").focus();
+  }
+
+  /** @param {string} message */
+  function showError(message) {
+    $("input-error").textContent = message;
+    $("input-error").hidden = !message;
+  }
+
+  function showPlaceholder() {
+    $("placeholder").hidden = false;
+    $("done").hidden = true;
+  }
+
+  /** @param {string} text */
+  function setStatus(text, { busy = false } = {}) {
+    const status = $("preview-status");
+    status.replaceChildren();
+    if (busy) {
+      const spinner = document.createElement("span");
+      spinner.className = "spinner";
+      spinner.setAttribute("aria-hidden", "true");
+      status.append(spinner);
+    }
+    status.append(text);
+  }
+
+  /**
+   * Shows the event card for the text that was read.
+   * @param {string} text
+   * @param {{ source: "image"|"text", readFromImage?: boolean }} options
+   */
+  async function showCard(text, { source, readFromImage = false }) {
+    const found = eventParser.parseEvents(text);
+    const [drafts, combined, theme] = await Promise.all([
+      calendarActions.withCategories(found),
+      found.length > 1 ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft) : null,
+      calendarActions.loadTheme(),
+    ]);
+
+    $("placeholder").hidden = true;
+    $("done").hidden = true;
+    let added = false;
+    await eventPanel.openEventPanel(drafts, {
+      source,
+      foundText: text.length > 0,
+      readFromImage,
+      combinedDraft: combined,
+      theme,
+      container: $("card-slot"),
+      findEarlierCopy: calendarActions.findEarlierCopy,
+      onSubmit: async (events) => {
+        await calendarActions.sendToCalendar(events, source);
+        added = true;
+      },
+    });
+    // The card closed: either everything was added or the user cancelled.
+    if (added) $("done").hidden = false;
+    else showPlaceholder();
+  }
+
+  /** @param {string} dataUrl */
+  async function readImage(dataUrl) {
+    showError("");
+    selectTab("image");
+    $("preview").hidden = false;
+    $("preview-image").src = dataUrl;
+    $("drop-zone").classList.add("compact");
+    setStatus("Reading the text in the image…", { busy: true });
+    try {
+      const text = await calendarActions.readTextInImage(dataUrl);
+      setStatus(
+        text ? "Done. Check the event on the right." : "No readable text found. Fill in the details on the right."
+      );
+      await showCard(text, { source: "image", readFromImage: Boolean(text) });
+    } catch (error) {
+      setStatus("");
+      showError(`Couldn't read the image: ${error.message}`);
+    }
+  }
+
+  /** @param {Blob} file */
+  async function readImageFile(file) {
+    try {
+      await readImage(await imageInput.toDataUrl(file));
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+
+  /** @param {string} text */
+  async function readText(text) {
+    showError("");
+    if (!text.trim()) {
+      showError("Paste or type the event's details first.");
+      return $("text-input").focus();
+    }
+    await showCard(text.trim(), { source: "text" });
+  }
+
+  // ---------- Input ----------
+
+  $("tab-image").addEventListener("click", () => selectTab("image"));
+  $("tab-text").addEventListener("click", () => selectTab("text"));
+  for (const tab of ["tab-image", "tab-text"]) {
+    $(tab).addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+        const next = tab === "tab-image" ? "text" : "image";
+        selectTab(next);
+        $(`tab-${next}`).focus();
+      }
+    });
+  }
+
+  const dropZone = $("drop-zone");
+  dropZone.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      $("file-input").click();
+    }
+  });
+  $("file-input").addEventListener("change", (event) => {
+    const [file] = event.target.files ?? [];
+    if (file) readImageFile(file);
+    event.target.value = "";
+  });
+
+  // Dropping works anywhere on the page.
+  document.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    dropZone.classList.add("dragging");
+  });
+  document.addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) dropZone.classList.remove("dragging");
+  });
+  document.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dropZone.classList.remove("dragging");
+    const file = imageInput.imageFromDrop(event.dataTransfer);
+    const text = event.dataTransfer?.getData("text/plain") ?? "";
+    if (file) readImageFile(file);
+    else if (text) {
+      $("text-input").value = text;
+      selectTab("text");
+      readText(text);
+    } else showError("Drop an image file, like a PNG or JPEG.");
+  });
+
+  // Pasting an image works anywhere; pasting text outside the text box switches to it.
+  document.addEventListener("paste", (event) => {
+    const file = imageInput.imageFromClipboard(event);
+    if (file) {
+      event.preventDefault();
+      readImageFile(file);
+      return;
+    }
+    if (event.target === $("text-input")) return;
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    if (text.trim()) {
+      event.preventDefault();
+      $("text-input").value = text;
+      selectTab("text");
+      readText(text);
+    }
+  });
+
+  $("text-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    readText($("text-input").value);
+  });
+  $("text-input").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      readText($("text-input").value);
+    }
+  });
+
+  $("again-button").addEventListener("click", () => {
+    $("preview").hidden = true;
+    dropZone.classList.remove("compact");
+    $("text-input").value = "";
+    showPlaceholder();
+    selectTab("image");
+    dropZone.focus();
+  });
+
+  // ---------- Start ----------
+
+  async function applyTheme() {
+    const theme = await calendarActions.loadTheme();
+    if (theme !== "system") document.documentElement.dataset.theme = theme;
+  }
+
+  /** Picks up an image or text handed over from the popup. */
+  async function takePendingImport() {
+    try {
+      /** @type {any} */
+      const { pendingImport } = await chrome.storage.session.get("pendingImport");
+      if (!pendingImport) return;
+      await chrome.storage.session.remove("pendingImport");
+      if (pendingImport.kind === "image" && typeof pendingImport.dataUrl === "string") {
+        await readImage(pendingImport.dataUrl);
+      } else if (pendingImport.kind === "text" && typeof pendingImport.text === "string") {
+        $("text-input").value = pendingImport.text;
+        selectTab("text");
+        await readText(pendingImport.text);
+      }
+    } catch (error) {
+      showError(error.message);
+    }
+  }
+
+  $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
+  applyTheme();
+  takePendingImport();
+})();

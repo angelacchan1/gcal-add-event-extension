@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>GCal Add Event</title>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="brand">
+      <img src="../../icons/icon-48.png" alt="" width="28" height="28" />
+      <div>
+        <h1>GCal Add Event</h1>
+        <p class="muted">Add an event to Google Calendar</p>
+      </div>
+    </header>
+
+    <main class="actions">
+      <button id="pick-button" class="action primary-action" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+          <path d="M12 9v6M9 12h6" />
+        </svg>
+        <span>
+          <strong>Pick an event on this page</strong>
+          <small>Click it, drag a box, or use highlighted text</small>
+        </span>
+        <kbd id="shortcut-hint"></kbd>
+      </button>
+
+      <button id="import-button" class="action" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3" />
+          <circle cx="9" cy="10" r="2" />
+          <path d="m21 16-5-5-9 9" />
+        </svg>
+        <span>
+          <strong>Add from an image or text</strong>
+          <small>Paste a flyer, a photo, or an email</small>
+        </span>
+      </button>
+
+      <form id="quick-form" class="quick" novalidate>
+        <label for="quick-input" class="quick-label">Quick add</label>
+        <div class="quick-row">
+          <input id="quick-input" type="text" placeholder="Coffee with Sam Fri 3pm @ Libe Café" autocomplete="off" />
+          <button class="button primary" type="submit" aria-label="Add">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+      </form>
+
+      <p id="popup-message" class="message error" role="alert" hidden></p>
+      <p class="tip muted">Tip: press <kbd id="paste-key">⌘V</kbd> here to add an event from a copied image.</p>
+    </main>
+
+    <footer class="footer">
+      <button id="privacy-button" class="link-button" type="button">Privacy</button>
+      <button id="admin-button" class="link-button" type="button">Admin dashboard</button>
+    </footer>
+
+    <script src="../lib/settings.js"></script>
+    <script src="../lib/image-input.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

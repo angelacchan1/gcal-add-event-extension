@@ -42,6 +42,17 @@ describe("findRecurrence", () => {
     assert.deepEqual(pattern("held annually"), { freq: "YEARLY", interval: 1, byDay: [] });
   });
 
+  test("reads schedules written as day lists", () => {
+    assert.deepEqual(pattern("Mon/Wed/Fri 10:10am"), { freq: "WEEKLY", interval: 1, byDay: ["MO", "WE", "FR"] });
+    assert.deepEqual(pattern("meets Tues and Thurs"), { freq: "WEEKLY", interval: 1, byDay: ["TU", "TH"] });
+    assert.deepEqual(pattern("MWF 9:05"), { freq: "WEEKLY", interval: 1, byDay: ["MO", "WE", "FR"] });
+    assert.deepEqual(pattern("every first Friday"), { freq: "MONTHLY", interval: 1, byDay: ["1FR"] });
+  });
+
+  test("a two-day weekend event isn't a weekly repeat", () => {
+    assert.equal(pattern("Apple Fest Saturday and Sunday"), null);
+  });
+
   test("doesn't treat names or one-off days as repeats", () => {
     assert.equal(pattern("The Daily Sun meeting Friday"), null);
     assert.equal(pattern("A weekly newsletter"), null);
@@ -54,6 +65,7 @@ describe("findRecurrence", () => {
     assert.equal(findRecurrence("every Tuesday until Dec 10", NOW).until, "2026-12-10");
     assert.equal(findRecurrence("Mon through Fri, 9am", NOW).until, "");
     assert.deepEqual(findRecurrence("Tuesdays for 6 weeks", NOW).span, { count: 6, unit: "week" });
+    assert.equal(findRecurrence("Sundays at 9am through November", NOW).until, "2026-11-30");
   });
 });
 

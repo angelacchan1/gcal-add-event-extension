@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GCal Add Event: add any event to Google Calendar</title>
+    <meta
+      name="description"
+      content="A free Chrome extension: highlight, click, or screenshot an event (or paste a flyer) and Google Calendar opens with the date, time, place, and repeats filled in. No sign-in."
+    />
+    <meta name="theme-color" content="#1d4ed8" />
+    <link rel="icon" href="assets/icon-32.png" />
+    <link rel="stylesheet" href="site.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="logo" href="#top"><img src="assets/icon-128.png" alt="" width="30" height="30" />GCal Add Event</a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="privacy.html">Privacy</a>
+          <a class="button primary small" href="#install">Install</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top">
+        <div class="wrap hero-grid">
+          <div>
+            <span class="eyebrow"><span class="dot"></span>Free Chrome extension · No sign-in</span>
+            <h1>See an event. <span class="accent">It's on your calendar.</span></h1>
+            <p class="lede">
+              Highlight it, click it, or paste a screenshot of the flyer. GCal Add Event reads the date, time, place,
+              and repeats, then opens Google Calendar with everything filled in. You just press Save.
+            </p>
+            <div class="cta-row">
+              <a class="button primary" href="#install">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+                Download for Chrome
+              </a>
+              <a class="button ghost" href="#how">See how it works</a>
+            </div>
+            <ul class="trust">
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>No account or API key
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>Images read on your
+                computer
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>Light and dark mode
+              </li>
+            </ul>
+          </div>
+
+          <div class="hero-visual">
+            <div class="shot">
+              <img
+                src="assets/hero.webp"
+                width="1280"
+                height="800"
+                alt="A campus events page with the GCal Add Event card open, showing the Fall Mixer on Friday, October 16, 7 to 9 PM, at Willard Straight Hall."
+              />
+            </div>
+            <span class="chip one"><span class="swatch" style="background: #2563eb"></span>Fri, Oct 16 · 7–9 PM</span>
+            <span class="chip two"><span class="swatch" style="background: #1baf7a"></span>Weekly on Tue, Thu</span>
+            <span class="chip three"><span class="swatch" style="background: #eda100"></span>Read from the flyer</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="how">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">How it works</span>
+            <h2>Three ways in. Same result.</h2>
+            <p>Whatever the event looks like, you end up on a filled-in Google Calendar event.</p>
+          </div>
+          <div class="demo reveal" id="demo">
+            <div class="demo-tabs" role="tablist" aria-label="Ways to add an event">
+              <button
+                class="demo-tab"
+                role="tab"
+                aria-selected="true"
+                aria-controls="demo-stage"
+                data-image="assets/demo-click.webp"
+                data-alt="Hovering over an event card highlights it with a preview: Career Fair, Tuesday, October 20, 1 PM. Click to add."
+              >
+                <strong><span class="step">1</span>Click the event</strong>
+                <span>Hover and it lights up with a preview. One click and you're done.</span>
+                <span class="progress"><i></i></span>
+              </button>
+              <button
+                class="demo-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="demo-stage"
+                data-image="assets/demo-highlight.webp"
+                data-alt="Highlighted text about a weekly yoga club, with the card showing Weekly on Tuesday and Thursday until December 10."
+              >
+                <strong><span class="step">2</span>Highlight the text</strong>
+                <span>Right-click, choose "Add to Google Calendar". Lists become several events.</span>
+                <span class="progress"><i></i></span>
+              </button>
+              <button
+                class="demo-tab"
+                role="tab"
+                aria-selected="false"
+                aria-controls="demo-stage"
+                data-image="assets/demo-image.webp"
+                data-alt="The Add from an image page with a pasted flyer and the event card read from it."
+              >
+                <strong><span class="step">3</span>Paste a flyer</strong>
+                <span>A photo or screenshot from anywhere. The text is read on your computer.</span>
+                <span class="progress"><i></i></span>
+              </button>
+            </div>
+            <div class="demo-stage" id="demo-stage" role="tabpanel" aria-live="polite">
+              <div class="shot">
+                <img
+                  id="demo-image"
+                  src="assets/demo-click.webp"
+                  width="1280"
+                  height="800"
+                  alt="Hovering over an event card highlights it with a preview: Career Fair, Tuesday, October 20, 1 PM. Click to add."
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features" style="padding-top: 0">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">Features</span>
+            <h2>It reads events the way you write them.</h2>
+            <p>Flyers, emails, syllabi, group chats, and event pages all work.</p>
+          </div>
+          <div class="features">
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="17" rx="3" />
+                  <path d="M16 2v4M8 2v4M3 10h18" /></svg
+              ></span>
+              <h3>Dates and times, however they're written</h3>
+              <p>
+                <code>Fri 10/16 @ 7PM</code>, <code>Oct 19–20</code>, <code>10pm–2am</code>,
+                <code>next Thursday 6-8</code>. When it has to guess AM or PM, it tells you.
+              </p>
+            </article>
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m17 2 4 4-4 4" />
+                  <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                  <path d="m7 22-4-4 4-4" />
+                  <path d="M21 13v1a4 4 0 0 1-4 4H3" /></svg
+              ></span>
+              <h3>Repeating events</h3>
+              <p>
+                <code>Tuesdays &amp; Thursdays</code>, <code>Mon/Wed/Fri</code>,
+                <code>first Friday of every month</code>, with an end like <code>until Dec 10</code>.
+              </p>
+            </article>
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg
+              ></span>
+              <h3>Time zones</h3>
+              <p><code>2pm PT</code> stays 2pm Pacific, and the card shows what that is in your own time.</p>
+            </article>
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <circle cx="9" cy="10" r="2" />
+                  <path d="m21 16-5-5-9 9" /></svg
+              ></span>
+              <h3>Flyers and photos</h3>
+              <p>Text inside images is read with built-in OCR that runs offline. Nothing is uploaded.</p>
+            </article>
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"
+                  /></svg
+              ></span>
+              <h3>Exact details from event pages</h3>
+              <p>Ticket and event sites publish exact times and venues. When they do, the card uses them.</p>
+            </article>
+            <article class="feature reveal">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 9v4M12 17h.01" />
+                  <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg
+              ></span>
+              <h3>Never a dead end</h3>
+              <p>
+                Missing a date or time? The card says what's off, and you can still add it and finish in Google
+                Calendar.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top: 0">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">In three steps</span>
+            <h2>From "that looks fun" to on your calendar.</h2>
+          </div>
+          <ol class="steps">
+            <li class="reveal">
+              <h3>Point at the event</h3>
+              <p>Click it, highlight it, right-click a picture, or paste an image or text in the toolbar menu.</p>
+            </li>
+            <li class="reveal">
+              <h3>Check the card</h3>
+              <p>Title, time, place, repeats, and a category are already filled in. Fix anything with a click.</p>
+            </li>
+            <li class="reveal">
+              <h3>Save in Google Calendar</h3>
+              <p>Google Calendar opens in your own account with the event ready. Press Save.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top: 0" id="privacy">
+        <div class="wrap">
+          <div class="band reveal">
+            <div class="band-grid">
+              <div>
+                <h2>Private by design.</h2>
+                <p>
+                  There's no account and no server. The extension works on your computer and hands the event to Google
+                  Calendar only when you add it.
+                </p>
+                <p><a href="privacy.html">Read the privacy page →</a></p>
+              </div>
+              <ul>
+                <li>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="5" y="11" width="14" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                  </svg>
+                  <span>It only reads a page when you ask it to, never in the background.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="3" />
+                    <path d="m3 4 18 16" />
+                  </svg>
+                  <span>Screenshots and pasted images are read on your computer and never uploaded or saved.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 3v18h18" />
+                    <path d="m7 15 4-4 3 3 5-6" />
+                  </svg>
+                  <span
+                    >Stats keep only a date, a category, and how the event was added. Never titles, text, or
+                    sites.</span
+                  >
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="install" style="padding-top: 0">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <span class="kicker">Install</span>
+            <h2>Up and running in a minute.</h2>
+          </div>
+          <div class="install">
+            <ol class="reveal">
+              <li><span>Download the extension and unzip it.</span></li>
+              <li>
+                <span
+                  >In Chrome, open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong> (top
+                  right).</span
+                >
+              </li>
+              <li>
+                <span>Click <strong>Load unpacked</strong> and choose the unzipped folder.</span>
+              </li>
+              <li>
+                <span>Pin <strong>GCal Add Event</strong> from the puzzle-piece menu. That's it.</span>
+              </li>
+            </ol>
+            <div class="install-card reveal">
+              <h3>GCal Add Event for Chrome</h3>
+              <p>
+                Works in Chrome and other Chromium browsers (version 123 or newer). Free, with no account to create.
+              </p>
+              <a class="button primary" href="downloads/gcal-add-event-extension.zip" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14" /></svg>
+                Download (.zip)
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" style="padding-top: 0">
+        <div class="wrap">
+          <div class="section-head center reveal">
+            <span class="kicker">Questions</span>
+            <h2>Good to know</h2>
+          </div>
+          <div class="faq reveal">
+            <details>
+              <summary>Do I need to sign in or connect my Google account?</summary>
+              <p>
+                No. The extension opens Google Calendar's own "new event" page with the details filled in, in whatever
+                Google account you're already signed in to. It never sees your calendar.
+              </p>
+            </details>
+            <details>
+              <summary>What if it gets something wrong?</summary>
+              <p>
+                Everything is editable in the card before anything opens, and again in Google Calendar before you save.
+                When it has to guess (like AM or PM), the card points that out.
+              </p>
+            </details>
+            <details>
+              <summary>Does it work on images and PDFs?</summary>
+              <p>
+                Images, yes: screenshot an area, right-click a picture, or paste or drop an image in the toolbar menu.
+                Chrome doesn't let extensions run inside its built-in PDF viewer, so take a screenshot of the PDF and
+                paste it.
+              </p>
+            </details>
+            <details>
+              <summary>Can it add a whole schedule at once?</summary>
+              <p>
+                Yes. Highlight or screenshot a list and the card finds each event, so you can add them one by one or all
+                at once.
+              </p>
+            </details>
+            <details>
+              <summary>What does the extension store?</summary>
+              <p>
+                Very little, all in your browser: for each event, the day it was added, its date, its category, and how
+                it was captured. The <a href="privacy.html">privacy page</a> lists everything.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <span>© 2026 GCal Add Event. Not affiliated with Google.</span>
+        <a href="privacy.html">Privacy</a>
+      </div>
+    </footer>
+
+    <script src="site.js"></script>
+  </body>
+</html>

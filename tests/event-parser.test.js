@@ -20,6 +20,7 @@ describe("parseEvent", () => {
         location: "Willard Straight Hall",
         details: undefined,
         repeat: null,
+        checks: [],
       }
     );
   });

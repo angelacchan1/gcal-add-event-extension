@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   findDate,
   findDateRange,
+  findDateTimeSpan,
   findTimeRange,
   formatIsoDate,
   addMinutes,
@@ -130,5 +131,55 @@ describe("date arithmetic", () => {
 
   test("addMinutes wraps past midnight", () => {
     assert.equal(addMinutes("23:30", 60), "00:30");
+  });
+});
+
+describe("more ways to write dates", () => {
+  test("reads shorthand and dotted dates", () => {
+    assert.equal(dateOf("dinner tmrw"), "2026-10-05");
+    assert.equal(dateOf("Hockey 11.21.26, 7 PM"), "2026-11-21");
+    assert.equal(dateOf("Version 2.5 release"), null);
+  });
+
+  test("reads 'the 23rd', matching a named weekday", () => {
+    assert.equal(dateOf("on the 23rd"), "2026-10-23");
+    assert.equal(dateOf("Friday the 13th"), "2026-11-13");
+  });
+
+  test("'next Thursday' is the following week's Thursday", () => {
+    assert.equal(dateOf("next Thursday"), "2026-10-15"); // today is Sunday Oct 4
+    assert.equal(findDate("next Tuesday", new Date(2026, 9, 9)).getDate(), 13); // from Friday Oct 9
+  });
+});
+
+describe("times without am or pm", () => {
+  test("guesses from the hour and the words around it, and says so", () => {
+    assert.deepEqual(findTimeRange("Thursday 6-8"), { start: "18:00", end: "20:00", guessed: "6-8" });
+    assert.deepEqual(findTimeRange("brunch 11-1"), { start: "11:00", end: "13:00", guessed: "11-1" });
+    assert.deepEqual(findTimeRange("dinner at 7"), { start: "19:00", end: null, guessed: "at 7" });
+    assert.deepEqual(findTimeRange("breakfast at 8"), { start: "08:00", end: null, guessed: "at 8" });
+    assert.deepEqual(findTimeRange("social 3:00-5:00"), { start: "15:00", end: "17:00", guessed: "3:00-5:00" });
+  });
+
+  test("leaves dates and counts alone", () => {
+    assert.deepEqual(findTimeRange("Nov 25–29"), { start: null, end: null });
+    assert.deepEqual(findTimeRange("16–18 October"), { start: null, end: null });
+    assert.deepEqual(findTimeRange("at 5 people max"), { start: null, end: null });
+  });
+
+  test("reads 'between … and …' and 'noon–2'", () => {
+    assert.deepEqual(findTimeRange("between 9 and 11 am"), { start: "09:00", end: "11:00" });
+    assert.deepEqual(findTimeRange("noon–2pm"), { start: "12:00", end: "14:00" });
+  });
+});
+
+describe("findDateTimeSpan", () => {
+  test("reads a span with a time on each end", () => {
+    const span = findDateTimeSpan("Hackathon Oct 17 9:00 AM – Oct 18 5:00 PM", NOW);
+    assert.deepEqual(
+      [formatIsoDate(span.start), span.startTime, formatIsoDate(span.end), span.endTime],
+      ["2026-10-17", "09:00", "2026-10-18", "17:00"]
+    );
+    assert.equal(findDateTimeSpan("Oct 17 9:00 AM – 5:00 PM", NOW), null);
   });
 });

@@ -1,0 +1,230 @@
+body {
+  min-height: 100vh;
+  background:
+    radial-gradient(1100px 520px at 90% -10%, var(--bg-glow), transparent 60%),
+    radial-gradient(800px 480px at -10% 20%, var(--bg-glow), transparent 60%), var(--bg);
+}
+.topbar {
+  padding: 14px 32px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 75%, transparent);
+  backdrop-filter: blur(12px);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 32px 56px;
+}
+.intro {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+  margin-bottom: 24px;
+}
+.intro h1 {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 24px;
+  align-items: start;
+}
+.input-panel,
+.result-panel {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.segmented {
+  display: inline-flex;
+  justify-self: start;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+.segmented button {
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--accent-strong);
+  box-shadow: 0 1px 3px rgba(15, 35, 95, 0.12);
+}
+.drop-zone {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 44px 20px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 120ms,
+    background 120ms,
+    transform 120ms;
+}
+.drop-zone:hover,
+.drop-zone.dragging {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop-zone.dragging {
+  transform: scale(1.01);
+}
+.drop-zone svg {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  stroke: var(--accent);
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drop-zone strong {
+  font-size: 16px;
+}
+/* Once an image is loaded, the drop zone shrinks to a one-line "drop another" bar. */
+.drop-zone.compact {
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+.drop-zone.compact svg {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+.drop-zone.compact strong {
+  font-size: 14px;
+}
+kbd {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font: 600 12px/1.4 inherit;
+  font-family: inherit;
+}
+.preview {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.preview img {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.text-form {
+  display: grid;
+  gap: 10px;
+}
+.text-form textarea {
+  resize: vertical;
+  min-height: 200px;
+  line-height: 1.5;
+}
+.text-form .button {
+  justify-self: start;
+}
+.result-panel {
+  position: sticky;
+  top: 20px;
+  min-height: 280px;
+  align-content: start;
+}
+.card-slot:empty {
+  display: none;
+}
+.placeholder,
+.done {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.placeholder svg,
+.done svg {
+  width: 40px;
+  height: 40px;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.done {
+  color: var(--text);
+  animation: rise 240ms ease-out;
+}
+.done svg {
+  width: 52px;
+  height: 52px;
+  color: var(--good);
+}
+.done h2 {
+  font-size: 18px;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 860px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+  .result-panel {
+    position: static;
+  }
+}
+@media (max-width: 600px) {
+  .page,
+  .topbar {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .intro h1 {
+    font-size: 23px;
+  }
+}

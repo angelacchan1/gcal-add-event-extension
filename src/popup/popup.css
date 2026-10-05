@@ -1,0 +1,136 @@
+body {
+  width: 360px;
+  background: radial-gradient(420px 220px at 100% -20%, var(--bg-glow), transparent 70%), var(--bg);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px 10px;
+}
+.brand h1 {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.brand p {
+  font-size: 12px;
+}
+.actions {
+  display: grid;
+  gap: 10px;
+  padding: 4px 16px 12px;
+}
+.action {
+  display: grid;
+  grid-template-columns: 36px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition:
+    border-color 120ms,
+    transform 120ms;
+}
+.action:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.action svg {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  stroke: var(--accent-strong);
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.action span {
+  display: grid;
+  gap: 1px;
+}
+.action small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.primary-action {
+  border-color: transparent;
+  background: var(--gradient);
+  color: #ffffff;
+}
+.primary-action small {
+  color: rgba(255, 255, 255, 0.78);
+}
+.primary-action svg {
+  background: rgba(255, 255, 255, 0.16);
+  stroke: #ffffff;
+}
+.primary-action:hover {
+  border-color: transparent;
+  box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.8);
+}
+kbd {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font: 600 11px/1.4 inherit;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.primary-action kbd {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.quick {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.quick-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.quick-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.quick-row .button {
+  padding: 0 12px;
+}
+.quick-row svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tip {
+  font-size: 12px;
+  text-align: center;
+}
+.footer {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}

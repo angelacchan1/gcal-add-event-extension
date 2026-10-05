@@ -12,13 +12,16 @@
 (function (global) {
   "use strict";
 
-  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, analytics } = global.SnapCal;
+  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary } = global.SnapCal;
   const { el, svgIcon } = dom;
   const HOST_ID = "snapcal-event-panel";
   const DEFAULT_START_TIME = "09:00";
   const DEFAULT_DURATION_MINUTES = 60;
   const VIEWPORT_MARGIN_PX = 8;
   const MS_PER_DAY = 86_400_000;
+  const DUPLICATE_CHECK_DELAY_MS = 250;
+  // Parser guesses ("6-8" → PM) stop applying once the user edits these fields.
+  const FIELDS_BY_CHECK = { startTime: ["startTime", "endTime"], date: ["date", "endDate"] };
 
   const STYLES = `
     :host { all: initial; }
@@ -63,6 +66,12 @@
       -webkit-font-smoothing: antialiased;
       animation: enter 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
     }
+    .card.embedded {
+      position: relative; top: auto; right: auto; z-index: auto;
+      width: 100%; max-height: none; animation: none;
+      box-shadow: 0 1px 2px rgba(15, 35, 95, 0.06), 0 16px 40px -20px var(--shadow);
+    }
+    .card.embedded header { cursor: default; }
     .card[data-theme="light"] { color-scheme: light; }
     .card[data-theme="dark"] { color-scheme: dark; }
     @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
@@ -127,6 +136,14 @@
     .notice.good { background: var(--good-bg); color: var(--good-text); }
     .notice.error { background: var(--error-bg); color: var(--error-text); }
     .notice[hidden] { display: none; }
+    .checks {
+      display: grid; gap: 6px; margin: 0; padding: 10px 12px 10px 12px; border-radius: 12px;
+      background: var(--warn-bg); color: var(--warn-text); font-size: 13px; list-style: none;
+    }
+    .checks[hidden] { display: none; }
+    .checks-title { font-weight: 650; }
+    .checks li { display: flex; gap: 8px; align-items: flex-start; }
+    .checks li svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
 
     .glance {
       display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px;
@@ -236,10 +253,16 @@
   const CLOCK_ICON = `<svg ${ICON_ATTRIBUTES}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
   const GLOBE_ICON = `<svg ${ICON_ATTRIBUTES}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
   const REPEAT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`;
+  const ALERT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>`;
   const SPARKLE_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>`;
 
-  const SOURCE_LABELS = { screenshot: "Screenshot", highlight: "Highlighted text" };
-  const isMac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform);
+  const SOURCE_LABELS = {
+    screenshot: "Screenshot",
+    highlight: "Highlighted text",
+    image: "Image",
+    text: "Pasted text",
+  };
+  const isMac = /mac|iphone|ipad/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
 
   /**
    * Category picker: a radio group of chips with arrow-key support.
@@ -342,7 +365,7 @@
     }
 
     /**
-     * @param {import("../lib/recurrence.js").RepeatRule|null} rule
+     * @param {RepeatRule|null} rule
      * @param {string} startIso
      */
     function setValue(rule, startIso) {
@@ -367,7 +390,7 @@
 
     const getPattern = () => options[Number(select.value)]?.rule ?? null;
 
-    /** @returns {import("../lib/recurrence.js").RepeatRule|null} */
+    /** @returns {RepeatRule|null} */
     function getValue() {
       const pattern = getPattern();
       return pattern ? { ...pattern, until: until.value } : null;
@@ -379,16 +402,18 @@
   /**
    * Opens the card pre-filled with one or more drafts.
    *
-   * @param {Array<import("../lib/event-parser.js").EventDraft & { category: string }>} drafts at least one
+   * @param {Array<EventDraft>} drafts at least one
    * @param {Object} options
    * @param {"screenshot"|"highlight"} options.source
    * @param {boolean} options.foundText whether any text was captured
    * @param {boolean} [options.readFromImage] whether the text came from OCR
    * @param {string|null} [options.imageDataUrl] cropped screenshot to preview
-   * @param {(import("../lib/event-parser.js").EventDraft & { category: string })|null} [options.combinedDraft]
+   * @param {EventDraft|null} [options.combinedDraft]
    *   all the text read as one event, offered when several events were found
    * @param {"system"|"light"|"dark"} [options.theme]
-   * @param {object[]} [options.records] analytics records, to warn about events already added
+   * @param {(event: { title: string, date: string }) => Promise<{ addedOn: string } | null>} [options.findEarlierCopy]
+   *   looks up whether the same event was added before
+   * @param {HTMLElement|null} [options.container] show the card inside this element instead of floating over the page
    * @param {(events: object[]) => Promise<void>} options.onSubmit Throw to keep the card open and show the message.
    * @returns {Promise<void>} resolves when the card closes
    */
@@ -401,7 +426,8 @@
       imageDataUrl = null,
       combinedDraft = null,
       theme = "system",
-      records = [],
+      findEarlierCopy = async () => null,
+      container = null,
       onSubmit,
     }
   ) {
@@ -440,6 +466,12 @@
       const errorNotice = el("p", { className: "notice error", role: "alert", hidden: true });
       const statusNotice = el("p", { className: "notice good", role: "status", hidden: true });
       const duplicateNotice = el("p", { className: "notice warn", role: "status", hidden: true });
+      const checksList = el("ul", {
+        className: "checks",
+        role: "status",
+        "aria-label": "Check before adding",
+        hidden: true,
+      });
 
       const glanceText = (className) => el("span", { className });
       const glance = {
@@ -495,6 +527,7 @@
           : null,
         statusNotice,
         errorNotice,
+        checksList,
         duplicateNotice,
         fields.title,
         glancePanel,
@@ -538,7 +571,7 @@
       const card = el(
         "section",
         {
-          className: "card",
+          className: container ? "card embedded" : "card",
           role: "dialog",
           "aria-labelledby": "snapcal-heading",
           "data-theme": theme === "system" ? undefined : theme,
@@ -547,7 +580,7 @@
       );
 
       root.append(el("style", { textContent: STYLES }), card);
-      document.documentElement.append(host);
+      (container ?? document.documentElement).append(host);
 
       // ---------- Reading and filling the form ----------
 
@@ -580,27 +613,58 @@
         repeatRow.hidden = !summary.repeat;
       }
 
-      /** @param {string} isoTimestamp */
-      function daysAgo(isoTimestamp) {
-        const added = new Date(isoTimestamp);
+      /** @param {string} isoDay YYYY-MM-DD → "today", "yesterday", "3 days ago" */
+      function daysAgo(isoDay) {
+        const added = dateParser.parseIsoDate(isoDay);
         const today = new Date();
         const days = Math.round(
-          (new Date(today.getFullYear(), today.getMonth(), today.getDate()) -
-            new Date(added.getFullYear(), added.getMonth(), added.getDate())) /
-            MS_PER_DAY
+          (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - added.getTime()) / MS_PER_DAY
         );
         return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-days, "day");
       }
 
+      // Duplicate checks ask the background, so they're debounced and only the latest answer counts.
+      let duplicateTimer = 0;
+      let duplicateRequest = 0;
       function updateDuplicate() {
-        const duplicate = analytics.findDuplicate(records, { title: fields.title.value, date: fields.date.value });
-        duplicateNotice.hidden = !duplicate;
-        if (duplicate) {
-          duplicateNotice.textContent = `You already added this event ${daysAgo(duplicate.createdAt)}. Adding it again makes a second copy.`;
-        }
+        clearTimeout(duplicateTimer);
+        duplicateTimer = window.setTimeout(async () => {
+          const requestId = ++duplicateRequest;
+          const earlier = await findEarlierCopy({ title: fields.title.value.trim(), date: fields.date.value });
+          if (requestId !== duplicateRequest) return;
+          duplicateNotice.hidden = !earlier;
+          if (earlier) {
+            duplicateNotice.textContent = `You already added this event ${daysAgo(earlier.addedOn)}. Adding it again makes a second copy.`;
+          }
+        }, DUPLICATE_CHECK_DELAY_MS);
       }
 
-      /** @param {object} event */
+      // ---------- Checks before adding (never blocking) ----------
+
+      let editedFields = new Set();
+
+      /** What isn't right yet: the link builder's warnings plus the parser's guesses the user hasn't touched. */
+      function currentWarnings(event = { ...events[index], ...readEvent() }) {
+        const guesses = (events[index]?.checks ?? []).filter(
+          (check) => !(FIELDS_BY_CHECK[check.field] ?? [check.field]).some((field) => editedFields.has(field))
+        );
+        return [...guesses, ...calendarUrl.checkEvent(event)];
+      }
+
+      function updateWarnings() {
+        const warnings = currentWarnings();
+        checksList.replaceChildren(
+          el("li", { className: "checks-title" }, ["Check before adding"]),
+          ...warnings.map((warning) => el("li", {}, [svgIcon(ALERT_ICON), el("span", {}, [warning.message])]))
+        );
+        checksList.hidden = warnings.length === 0;
+        submitButton.textContent = warnings.length > 0 ? "Add anyway" : "Add to Calendar";
+        const fieldsWithWarnings = new Set(warnings.map((warning) => warning.field));
+        fields.title.setAttribute("aria-invalid", String(fieldsWithWarnings.has("title")));
+        fields.date.setAttribute("aria-invalid", String(fieldsWithWarnings.has("date") && !fields.date.value));
+      }
+
+      /** @param {EventDraft} event */
       function updateBadges(event) {
         const badge = (icon, label) => el("span", { className: "badge-chip" }, [svgIcon(icon), label]);
         const list = [badge(source === "highlight" ? HIGHLIGHT_ICON : PREVIEW_ICON, SOURCE_LABELS[source] ?? "")];
@@ -609,7 +673,7 @@
         badges.replaceChildren(...list);
       }
 
-      /** @param {object} event */
+      /** @param {EventDraft} event */
       function fill(event) {
         fields.title.value = event.title ?? "";
         fields.date.value = event.date ?? "";
@@ -628,9 +692,11 @@
         syncAllDay();
         syncRepeat();
         rememberStart();
+        editedFields = new Set();
         updateBadges(event);
         updateGlance();
         updateDuplicate();
+        updateWarnings();
       }
 
       function readEvent() {
@@ -703,7 +769,7 @@
         if (events[index].added) pagerLabel.append(el("span", { className: "added" }, ["✓ Added"]));
         const pendingCount = pendingEvents().length;
         addAllButton.hidden = !many || pendingCount < 2;
-        addAllButton.textContent = `Add all ${pendingCount}`;
+        addAllButton.textContent = confirmedAddAll ? `Add all ${pendingCount} anyway` : `Add all ${pendingCount}`;
       }
 
       function saveCurrent() {
@@ -751,19 +817,15 @@
         resolve();
       }
 
-      /** @param {object} event */
-      function markInvalidFields(event) {
-        fields.title.setAttribute("aria-invalid", String(!event.title));
-        fields.date.setAttribute("aria-invalid", String(!event.date));
-      }
-
-      /** @param {object} event without the card's own bookkeeping */
+      /**
+       * The event without the card's own bookkeeping.
+       * @param {EventDraft & { added?: boolean }} event
+       */
       const forCalendar = ({ added: _added, ...event }) => event;
 
       async function addCurrent() {
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
-        markInvalidFields(event);
         setBusy(true);
         showError("");
         try {
@@ -781,16 +843,22 @@
         }
       }
 
+      // The first click on "Add all" stops at any event that needs a look; the second adds them as they are.
+      let confirmedAddAll = false;
+
       async function addAll() {
         saveCurrent();
         const pending = events.flatMap((event, eventIndex) => (event.added ? [] : [{ event, eventIndex }]));
-        // Check every event first so nothing opens until all of them are ready.
-        for (const { event, eventIndex } of pending) {
-          const problems = calendarUrl.validateEvent(event);
-          if (problems.length > 0) {
-            show(eventIndex);
-            markInvalidFields(event);
-            showError(problems.join(" "));
+        if (!confirmedAddAll) {
+          const needsLook = pending.find(
+            ({ event }) => calendarUrl.checkEvent(event).length > 0 || event.checks?.length
+          );
+          if (needsLook) {
+            confirmedAddAll = true;
+            show(needsLook.eventIndex);
+            addAllButton.textContent = `Add all ${pending.length} anyway`;
+            statusNotice.textContent = `Event ${needsLook.eventIndex + 1} needs a look. Fix it, or add them all as they are.`;
+            statusNotice.hidden = false;
             return;
           }
         }
@@ -842,7 +910,7 @@
       }
 
       header.addEventListener("pointerdown", (event) => {
-        if (event.button !== 0 || event.target.closest("button")) return;
+        if (container || event.button !== 0 || event.target.closest("button")) return;
         const rect = card.getBoundingClientRect();
         cardDrag = { offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
         header.setPointerCapture(event.pointerId);
@@ -875,6 +943,14 @@
       }
       fields.title.addEventListener("input", updateDuplicate);
       fields.date.addEventListener("change", updateDuplicate);
+      for (const [name, control] of Object.entries(fields)) {
+        control.addEventListener("input", () => editedFields.add(name));
+        control.addEventListener("change", () => editedFields.add(name));
+      }
+      // Recheck after every edit (the field handlers above run first).
+      form.addEventListener("input", updateWarnings);
+      form.addEventListener("change", updateWarnings);
+      card.addEventListener("click", () => queueMicrotask(updateWarnings));
       previousButton.addEventListener("click", () => goTo(index - 1));
       nextButton.addEventListener("click", () => goTo(index + 1));
       combineButton.addEventListener("click", () => {
@@ -895,7 +971,8 @@
       show(0);
       // Focus the first thing that still needs the user's attention.
       const firstEmptyField = [fields.title, fields.date].find((input) => !input.value);
-      (firstEmptyField ?? submitButton).focus();
+      // Without scrolling: on the image page, the card sits in the page and shouldn't make it jump.
+      (firstEmptyField ?? submitButton).focus({ preventScroll: true });
     });
   }
 

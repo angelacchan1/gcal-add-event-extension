@@ -12,13 +12,7 @@
   /** @type {typeof import("./time-zones.js")} */
   const timeZones = load("timeZones", "./time-zones.js");
 
-  /**
-   * @typedef {Object} RepeatRule
-   * @property {"DAILY"|"WEEKLY"|"MONTHLY"|"YEARLY"} freq
-   * @property {number} interval  1 = every period, 2 = every other, …
-   * @property {string[]} byDay   e.g. ["TU", "TH"], or ["1FR"] for "first Friday" (monthly)
-   * @property {string} until     YYYY-MM-DD last day it can repeat, or "" for no end
-   */
+  // RepeatRule is declared in src/types.d.ts.
 
   const FREQUENCIES = Object.freeze(["DAILY", "WEEKLY", "MONTHLY", "YEARLY"]);
   const DAY_CODES = Object.freeze(["SU", "MO", "TU", "WE", "TH", "FR", "SA"]);
@@ -58,6 +52,19 @@
       "i"
     ),
     nthWeekdayPlural: new RegExp(`\\b(?:every\\s+)?${ORDINAL_WORD}\\s+(${FULL_DAY_WORD})s\\b`, "i"),
+    everyNthWeekday: new RegExp(`\\bevery\\s+${ORDINAL_WORD}\\s+(${DAY_WORD})\\b`, "i"),
+    // Schedules: "Mon/Wed/Fri", "Tue/Thu".
+    slashDayList: new RegExp(`\\b(${DAY_WORD}(?:\\s*\\/\\s*${DAY_WORD}){1,6})\\b`, "i"),
+    // "meets Tues and Thurs": a list of days after a word that means "regularly", or of abbreviated days.
+    // (Plain "Saturday and Sunday" is left alone: that's usually a two-day event, not a weekly one.)
+    meetsDayList: new RegExp(
+      `\\b(?:meets?|held|practices?|classes|sessions|open)\\s+(?:on\\s+)?(${DAY_WORD}\\b\\.?(?:${LIST_JOINER}${DAY_WORD}\\b\\.?)+)`,
+      "i"
+    ),
+    abbreviatedDayList:
+      /\b((?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\.?(?:\s*(?:,|&|\+|and)\s*(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b\.?)+)/i,
+    // Course-schedule codes: MWF, TTh/TuTh, and TR before a time.
+    dayCodes: /\b(MWF|TTh|TuTh)\b|\b(TR)(?=\s+\d)/,
     weekdays: /\b(?:every\s+weekday|weekdays|mon(?:day)?\s*(?:-|–|—|to|through|thru)\s*fri(?:day)?)\b/i,
     weekends: /\b(?:every\s+weekend|weekends)\b/i,
     everyDayList: new RegExp(
@@ -81,6 +88,8 @@
           "\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b",
           "\\d{4}-\\d{2}-\\d{2}\\b",
           `(?:next\\s+)?${dateParser.WEEKDAY_PATTERN}`,
+          // "through November": the end of that month
+          `(?:the\\s+end\\s+of\\s+)?${dateParser.MONTH_PATTERN}(?!\\s*\\d)`,
         ].join("|") +
         ")",
       "i"
@@ -117,13 +126,24 @@
    */
   function findPattern(text) {
     let match;
-    if ((match = text.match(PATTERNS.nthWeekdayOfMonth)) || (match = text.match(PATTERNS.nthWeekdayPlural))) {
+    if (
+      (match = text.match(PATTERNS.nthWeekdayOfMonth)) ||
+      (match = text.match(PATTERNS.nthWeekdayPlural)) ||
+      (match = text.match(PATTERNS.everyNthWeekday))
+    ) {
       return rule("MONTHLY", { byDay: [`${ORDINAL_VALUES[match[1].toLowerCase()]}${dayCodeFromWord(match[2])}`] });
     }
     if (PATTERNS.weekdays.test(text)) return rule("WEEKLY", { byDay: [...WEEKDAY_CODES] });
     if (PATTERNS.weekends.test(text)) return rule("WEEKLY", { byDay: ["SU", "SA"] });
     if ((match = text.match(PATTERNS.everyDayList))) {
       return rule("WEEKLY", { interval: match[1] ? 2 : 1, byDay: dayCodesInList(match[2]) });
+    }
+    if ((match = text.match(PATTERNS.slashDayList))) return rule("WEEKLY", { byDay: dayCodesInList(match[1]) });
+    if ((match = text.match(PATTERNS.meetsDayList)) || (match = text.match(PATTERNS.abbreviatedDayList))) {
+      return rule("WEEKLY", { byDay: dayCodesInList(match[1]) });
+    }
+    if ((match = text.match(PATTERNS.dayCodes))) {
+      return rule("WEEKLY", { byDay: (match[1] ?? match[2]) === "MWF" ? ["MO", "WE", "FR"] : ["TU", "TH"] });
     }
     if ((match = text.match(PATTERNS.pluralDayList))) return rule("WEEKLY", { byDay: dayCodesInList(match[1]) });
     if ((match = text.match(PATTERNS.everyNUnits))) {
@@ -152,6 +172,24 @@
   }
 
   /**
+   * "November" or "the end of November" → the last day of the coming November.
+   * @param {string} text
+   * @param {Date} now
+   * @returns {Date|null}
+   */
+  function endOfNamedMonth(text, now) {
+    const name = text
+      .replace(/^the\s+end\s+of\s+/i, "")
+      .replace(/\.$/, "")
+      .slice(0, 3)
+      .toLowerCase();
+    const monthIndex = MONTH_NAMES.findIndex((month) => month.toLowerCase() === name);
+    if (monthIndex === -1) return null;
+    const year = monthIndex < now.getMonth() ? now.getFullYear() + 1 : now.getFullYear();
+    return new Date(year, monthIndex + 1, 0);
+  }
+
+  /**
    * Finds how an event repeats, including "until Dec 5" or "for 6 weeks".
    * Call `finishRule` once the start date is known to settle a "for N weeks" end.
    *
@@ -165,7 +203,9 @@
     if (!found) return null;
 
     const untilMatch = withoutWeekdayRange(source).match(PATTERNS.until);
-    const untilDate = untilMatch ? dateParser.findDate(untilMatch[1], now) : null;
+    const untilDate = untilMatch
+      ? (dateParser.findDate(untilMatch[1], now) ?? endOfNamedMonth(untilMatch[1], now))
+      : null;
     if (untilDate) return { ...found, until: dateParser.formatIsoDate(untilDate) };
 
     const spanMatch = source.match(PATTERNS.forSpan);

@@ -143,7 +143,7 @@
   /**
    * Shows the overlay and waits for the user to pick an area or cancel.
    * @param {Document} [doc]
-   * @returns {Promise<import("../lib/selection-geometry.js").Box|null>}
+   * @returns {Promise<Box|null>}
    */
   function selectRegion(doc = document) {
     return new Promise((resolve) => {
@@ -170,10 +170,10 @@
 
       const toolbar = make(doc, "div", "toolbar");
       const sizeLabel = make(doc, "span", "size");
-      const cancelButton = make(doc, "button");
+      const cancelButton = /** @type {HTMLButtonElement} */ (make(doc, "button"));
       cancelButton.type = "button";
       cancelButton.textContent = "Cancel";
-      const useButton = make(doc, "button", "primary");
+      const useButton = /** @type {HTMLButtonElement} */ (make(doc, "button", "primary"));
       useButton.type = "button";
       const enterKey = make(doc, "kbd");
       enterKey.textContent = "↵";
@@ -214,6 +214,10 @@
       }
 
       /** @param {Element} element */
+      const visibleTextOf = (element) =>
+        (element instanceof HTMLElement ? element.innerText : (element.textContent ?? "")).trim();
+
+      /** @param {Element} element */
       function describeCandidate(element) {
         const rect = element.getBoundingClientRect();
         const area = rect.width * rect.height;
@@ -221,7 +225,8 @@
         if (!info) {
           const isMedia = element.matches(MEDIA_SELECTOR) || isBackgroundPicture(element);
           const tooBig = area > view.innerWidth * view.innerHeight * MAX_TARGET_SHARE;
-          const text = isMedia || tooBig ? "" : (element.innerText ?? "").trim();
+          // Reading innerText lays out the element, so skip it for pictures and huge containers.
+          const text = isMedia || tooBig ? "" : visibleTextOf(element);
           const shortEnough = text.length > 0 && text.length <= MAX_TEXT_FOR_PREVIEW;
           const hasDate = shortEnough && dateParser.findDateRange(text).start !== null;
           info = {
@@ -371,8 +376,10 @@
         const point = pointOf(event);
 
         if (mode === "adjusting") {
-          const handle = event.composedPath().find((node) => node instanceof Element && node.dataset?.handle)
-            ?.dataset.handle;
+          const handleNode = /** @type {HTMLElement|undefined} */ (
+            event.composedPath().find((node) => node instanceof HTMLElement && node.dataset.handle)
+          );
+          const handle = handleNode?.dataset.handle;
           if (handle) gesture = { kind: "resize", handle, start: point, original: box };
           else if (inside(box, point)) gesture = { kind: "move", start: point, original: box };
           else {

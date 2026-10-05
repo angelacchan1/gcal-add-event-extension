@@ -28,22 +28,22 @@
     {
       id: "fitness",
       pattern:
-        /\b(gym|yoga|run|running|jog|workout|fitness|pilates|spin|cycling|hike|hiking|swim|lift|lifting|crossfit|5k|10k|marathon|climb|climbing|bootcamp|zumba|hiit|soccer|basketball|tennis|volleyball)\b/i,
+        /\b(gym|yoga|run|running|jog|workout|fitness|pilates|spin|cycling|bike|biking|hike|hiking|swim|swimming|lift|lifting|crossfit|5k|10k|marathon|triathlon|climb|climbing|bootcamp|zumba|hiit|barre|cardio|boxing|kickboxing|dance|dancing|soccer|basketball|tennis|volleyball|hockey|intramural|intramurals|lacrosse|rowing|skating|ski|skiing|golf|softball|baseball|football|rugby|squash|badminton|frisbee)\b/i,
     },
     {
       id: "academic",
       pattern:
-        /\b(lecture|class|exam|midterm|final|quiz|seminar|office hours|study|thesis|lab|recitation|homework|assignment|colloquium|defense|tutoring)\b/i,
+        /\b(lectures?|class|classes|exams?|midterms?|finals?|prelims?|quiz|quizzes|seminar|office hours|study|studying|thesis|lab|labs|lab report|recitation|homework|assignment|psets?|problem sets?|colloquium|defense|tutoring|tutorial|review session|discussion section|syllabus|course)\b/i,
     },
     {
       id: "work",
       pattern:
-        /\b(meeting|interview|standup|stand-up|sync|1:1|one-on-one|deadline|shift|client|onboarding|all-hands|webinar)\b/i,
+        /\b(meeting|interview|standup|stand-up|sync|1:1|one-on-one|deadline|shift|client|onboarding|all-hands|webinar|career|careers|internships?|resume|cv|jobs?|networking|info session|information session|recruiting|employers?)\b/i,
     },
     {
       id: "social",
       pattern:
-        /\b(party|mixer|dinner|drinks|brunch|birthday|social|hangout|concert|game night|festival|potluck|happy hour|formal|gala)\b/i,
+        /\b(party|mixer|dinner|lunch|drinks|brunch|birthday|social|hangout|hang out|concert|game night|board games|festival|potluck|happy hour|formal|gala|banquet|movie|movies|film screening|open mic|karaoke|trivia|costume|picnic|bonfire|showcase|reception|meetup|meet-up)\b/i,
     },
   ];
 
@@ -71,9 +71,14 @@
    * @returns {string} category id
    */
   function suggestCategory({ title = "", details = "", startTime = "", allDay = false }) {
-    const text = `${title}\n${details}`;
-    const keywordMatch = KEYWORD_RULES.find((rule) => rule.pattern.test(text));
-    if (keywordMatch) return keywordMatch.id;
+    // The title is the strongest signal, so it's checked on its own first; accents are ignored ("résumé").
+    for (const text of [title, `${title}\n${details}`]) {
+      const plain = String(text)
+        .normalize("NFKD")
+        .replace(/[\u0300-\u036f]/g, "");
+      const keywordMatch = KEYWORD_RULES.find((rule) => rule.pattern.test(plain));
+      if (keywordMatch) return keywordMatch.id;
+    }
     if (!allDay && startTime && startTime < LUNCH_TIME) return "before-lunch";
     return DEFAULT_CATEGORY_ID;
   }

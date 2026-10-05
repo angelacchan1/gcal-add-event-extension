@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Add from an image or text · GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="import.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="../../icons/icon-48.png" alt="" width="30" height="30" />
+        <span>GCal Add Event</span>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="intro">
+        <h1>Add from an image or text</h1>
+        <p class="muted">
+          A flyer from your camera roll, a screenshot from another app, or an email: drop it here and get a Google
+          Calendar event. Images are read on this computer and never uploaded.
+        </p>
+      </section>
+
+      <div class="workspace">
+        <section class="input-panel" aria-label="What to read">
+          <div class="segmented" role="tablist" aria-label="Input type">
+            <button id="tab-image" role="tab" type="button" aria-selected="true" aria-controls="image-pane">
+              Image
+            </button>
+            <button id="tab-text" role="tab" type="button" aria-selected="false" aria-controls="text-pane">Text</button>
+          </div>
+
+          <div id="image-pane" role="tabpanel" aria-labelledby="tab-image">
+            <label id="drop-zone" class="drop-zone" tabindex="0">
+              <input id="file-input" type="file" accept="image/*" hidden />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="3" />
+                <circle cx="9" cy="10" r="2" />
+                <path d="m21 16-5-5-9 9" />
+              </svg>
+              <strong>Drop an image here</strong>
+              <span class="muted">or press <kbd id="paste-key">⌘V</kbd> to paste, or <u>choose a file</u></span>
+            </label>
+            <figure id="preview" class="preview" hidden>
+              <img id="preview-image" alt="The image being read" />
+              <figcaption id="preview-status" class="status" role="status"></figcaption>
+            </figure>
+          </div>
+
+          <div id="text-pane" role="tabpanel" aria-labelledby="tab-text" hidden>
+            <form id="text-form" class="text-form" novalidate>
+              <textarea
+                id="text-input"
+                rows="9"
+                placeholder="Paste an email, a message, or event details, e.g.&#10;&#10;Fall Mixer&#10;Fri, Oct 16 · 7-9pm&#10;Willard Straight Hall"
+              ></textarea>
+              <button class="button primary" type="submit">Find the event</button>
+            </form>
+          </div>
+
+          <p id="input-error" class="message error" role="alert" hidden></p>
+        </section>
+
+        <section class="result-panel" aria-label="Event">
+          <div id="card-slot" class="card-slot"></div>
+          <div id="placeholder" class="placeholder">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="3" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+            </svg>
+            <p>Your event shows up here, ready to check and add.</p>
+          </div>
+          <div id="done" class="done" role="status" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <path d="m8 12 3 3 5-6" />
+            </svg>
+            <h2>Opened in Google Calendar</h2>
+            <p class="muted">Check the details there and press Save.</p>
+            <button id="again-button" class="button ghost" type="button">Add another</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <script src="../lib/date-parser.js"></script>
+    <script src="../lib/time-zones.js"></script>
+    <script src="../lib/recurrence.js"></script>
+    <script src="../lib/event-text.js"></script>
+    <script src="../lib/event-parser.js"></script>
+    <script src="../lib/categories.js"></script>
+    <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/settings.js"></script>
+    <script src="../lib/calendar-actions.js"></script>
+    <script src="../lib/event-summary.js"></script>
+    <script src="../lib/image-input.js"></script>
+    <script src="../lib/dom.js"></script>
+    <script src="../content/event-panel.js"></script>
+    <script src="import.js"></script>
+  </body>
+</html>

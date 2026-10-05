@@ -17,7 +17,7 @@
 
   /**
    * @param {string} passcode
-   * @param {Uint8Array} salt
+   * @param {BufferSource} salt
    * @param {number} iterations
    * @returns {Promise<string>} hex hash
    */

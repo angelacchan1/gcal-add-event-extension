@@ -31,13 +31,13 @@
       case "A":
       case "AREA":
       case "LINK":
-        return element.href;
+        return /** @type {HTMLAnchorElement} */ (element).href;
       case "IMG":
       case "SOURCE":
       case "VIDEO":
       case "AUDIO":
       case "IFRAME":
-        return element.src;
+        return /** @type {HTMLImageElement} */ (element).src;
       case "DATA":
       case "METER":
         return element.getAttribute("value") ?? "";

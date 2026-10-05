@@ -3,6 +3,11 @@
  *
  * Uses the public TEMPLATE URL, which opens a pre-filled event in the user's
  * own signed-in calendar. No OAuth, API keys, or stored credentials needed.
+ *
+ * Never a dead end: an event with missing or inconsistent details still gets
+ * a working link. `checkEvent` lists what isn't right (and what will happen
+ * instead) so the card can warn before adding; `prepareEvent` applies those
+ * same fallbacks when the link is built.
  */
 (function (global) {
   "use strict";
@@ -12,14 +17,25 @@
   const recurrence = load("recurrence", "./recurrence.js");
   /** @type {typeof import("./time-zones.js")} */
   const timeZones = load("timeZones", "./time-zones.js");
+  /** @type {typeof import("./date-parser.js")} */
+  const dateParser = load("dateParser", "./date-parser.js");
 
   const CALENDAR_BASE_URL = "https://calendar.google.com/calendar/render";
   // Browsers and Google both cap URL length; keep the details field well under it.
   const MAX_DETAILS_LENGTH = 1500;
   const MAX_FIELD_LENGTH = 500;
+  const DEFAULT_DURATION_MINUTES = 60;
 
   const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-  const CLOCK_TIME = /^\d{2}:\d{2}$/;
+  const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+  /** @param {unknown} value */
+  const isRealDate = (value) =>
+    typeof value === "string" &&
+    ISO_DATE.test(value) &&
+    dateParser.formatIsoDate(dateParser.parseIsoDate(value)) === value;
+  /** @param {unknown} value */
+  const isClockTime = (value) => typeof value === "string" && CLOCK_TIME.test(value);
 
   /**
    * @param {string} isoDate YYYY-MM-DD
@@ -27,65 +43,139 @@
    * @returns {string} YYYYMMDD
    */
   function shiftCompactDate(isoDate, days) {
-    const [year, month, day] = isoDate.split("-").map(Number);
-    const shifted = new Date(year, month - 1, day + days);
-    return [shifted.getFullYear(), shifted.getMonth() + 1, shifted.getDate()]
-      .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0"))
-      .join("");
+    return dateParser.addDays(isoDate, days).replace(/-/g, "");
   }
 
   /** @param {string} time HH:MM → HHMM00 */
   const compactTime = (time) => `${time.replace(":", "")}00`;
 
   /**
+   * A problem with an event, in words, with what will happen if it's added anyway.
+   * @typedef {{ field: string, message: string }} EventWarning
+   */
+
+  /**
+   * The same event with every fallback applied, ready for a link.
+   * @param {Partial<EventDraft>} event
+   * @param {{ now?: Date }} [options]
+   * @returns {{ event: EventDraft, warnings: EventWarning[] }}
+   */
+  function review(event, { now = new Date() } = {}) {
+    /** @type {EventWarning[]} */
+    const warnings = [];
+    const warn = (field, message) => warnings.push({ field, message });
+
+    const title = String(event?.title ?? "").trim();
+    if (!title) warn("title", "No title, so Google Calendar will show “(No title)”.");
+
+    const date = isRealDate(event?.date) ? event.date : "";
+    if (!date)
+      warn("date", "No date. Google Calendar will open on a default day, so pick the right one before saving.");
+
+    let allDay = Boolean(event?.allDay);
+    let startTime = isClockTime(event?.startTime) ? event.startTime : "";
+    let endTime = isClockTime(event?.endTime) ? event.endTime : "";
+    let endDate = isRealDate(event?.endDate) ? event.endDate : date;
+    // Without an end date, an end time before the start means the event runs past midnight.
+    if (date && !isRealDate(event?.endDate) && startTime && endTime && endTime <= startTime) {
+      endDate = dateParser.addDays(date, 1);
+    }
+
+    if (date && !allDay && !startTime) {
+      warn("startTime", "No start time, so it will be added as an all-day event.");
+      allDay = true;
+    } else if (date && !allDay && !endTime) {
+      warn("endTime", "No end time, so it will be 1 hour long.");
+      ({ date: endDate, time: endTime } = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES));
+    }
+    if (allDay) {
+      startTime = "";
+      endTime = "";
+    }
+
+    if (date) {
+      const endsBeforeStart = allDay ? endDate < date : `${endDate}T${endTime}` <= `${date}T${startTime}`;
+      if (endsBeforeStart) {
+        if (allDay) {
+          warn("endDate", "The end date is before the start, so it will be a one-day event.");
+          endDate = date;
+        } else {
+          warn("endDate", "The end is before the start, so it will be 1 hour long.");
+          ({ date: endDate, time: endTime } = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES));
+        }
+      }
+    }
+
+    let timeZone = typeof event?.timeZone === "string" ? event.timeZone : "";
+    if (timeZone && !timeZones.isValidTimeZone(timeZone)) {
+      warn("timeZone", "Unknown time zone, so your own time zone will be used.");
+      timeZone = "";
+    }
+
+    let repeat = event?.repeat ?? null;
+    if (repeat) {
+      const problems = recurrence.validateRecurrence(repeat, date);
+      if (problems.includes("Pick how the event repeats.") || !date) {
+        warn("repeat", "The repeat setting can't be used, so the event won't repeat.");
+        repeat = null;
+      } else if (problems.length > 0) {
+        warn("repeat", "The repeat end date is before the event starts, so it will repeat with no end date.");
+        repeat = { ...repeat, until: "" };
+      }
+    }
+
+    if (date) {
+      const today = dateParser.formatIsoDate(now);
+      const repeatsLater = Boolean(repeat) && (!repeat.until || repeat.until >= today);
+      if (endDate < today && !repeatsLater) warn("date", "This date has already passed.");
+    }
+
+    return {
+      event: {
+        title,
+        date,
+        startTime,
+        endDate: date ? endDate : "",
+        endTime,
+        allDay: allDay || !date,
+        timeZone,
+        location: String(event?.location ?? "").trim(),
+        details: String(event?.details ?? "").trim(),
+        repeat,
+      },
+      warnings,
+    };
+  }
+
+  /**
+   * What isn't right about an event for Google Calendar. The event can still
+   * be added; each warning says what will happen instead.
+   * @param {Partial<EventDraft>} event
+   * @param {{ now?: Date }} [options]
+   * @returns {EventWarning[]}
+   */
+  function checkEvent(event, options) {
+    return review(event, options).warnings;
+  }
+
+  /**
+   * The event with all fallbacks applied.
+   * @param {Partial<EventDraft>} event
+   * @returns {EventDraft}
+   */
+  function prepareEvent(event) {
+    return review(event).event;
+  }
+
+  /**
    * Formats the `dates` parameter Google expects.
    * All-day:  20261016/20261019       (end date is exclusive)
    * Timed:    20261016T190000/20261016T210000  (wall-clock time + ctz param)
-   *
-   * @param {{ date: string, endDate?: string, startTime: string, endTime: string, allDay: boolean }} event
-   * @returns {string}
+   * @param {EventDraft} event a prepared event with a date
    */
   function formatDatesParam({ date, endDate, startTime, endTime, allDay }) {
     if (allDay) return `${shiftCompactDate(date, 0)}/${shiftCompactDate(endDate || date, 1)}`;
-    // Without an end date, an end earlier than the start means the event runs past midnight.
-    const endDayOffset = endDate ? 0 : endTime <= startTime ? 1 : 0;
-    const endDay = shiftCompactDate(endDate || date, endDayOffset);
-    return `${shiftCompactDate(date, 0)}T${compactTime(startTime)}/${endDay}T${compactTime(endTime)}`;
-  }
-
-  /**
-   * @param {import("./event-parser.js").EventDraft} event
-   * @returns {string|null} a problem with the end, or null
-   */
-  function endProblem(event) {
-    if (!event.endDate) return null;
-    if (!ISO_DATE.test(event.endDate)) return "Pick an end date.";
-    const endsBeforeStart = event.allDay
-      ? event.endDate < event.date
-      : `${event.endDate}T${event.endTime}` <= `${event.date}T${event.startTime}`;
-    return endsBeforeStart ? "The event ends before it starts." : null;
-  }
-
-  /**
-   * Validates an event before building the link.
-   * @param {import("./event-parser.js").EventDraft} event
-   * @returns {string[]} human-readable problems; empty when valid
-   */
-  function validateEvent(event) {
-    const problems = [];
-    if (!event.title?.trim()) problems.push("Add a title.");
-    if (!ISO_DATE.test(event.date ?? "")) problems.push("Pick a date.");
-    if (!event.allDay) {
-      if (!CLOCK_TIME.test(event.startTime ?? "")) problems.push("Pick a start time, or choose All day.");
-      if (!CLOCK_TIME.test(event.endTime ?? "")) problems.push("Pick an end time, or choose All day.");
-    }
-    if (problems.length === 0) {
-      const end = endProblem(event);
-      if (end) problems.push(end);
-    }
-    if (event.timeZone && !timeZones.isValidTimeZone(event.timeZone)) problems.push("Pick a valid time zone.");
-    problems.push(...recurrence.validateRecurrence(event.repeat, event.date));
-    return problems;
+    return `${shiftCompactDate(date, 0)}T${compactTime(startTime)}/${shiftCompactDate(endDate, 0)}T${compactTime(endTime)}`;
   }
 
   /**
@@ -95,29 +185,24 @@
   const clip = (value, limit) => (value ?? "").trim().slice(0, limit);
 
   /**
-   * Builds the Google Calendar link for a validated event.
-   * @param {import("./event-parser.js").EventDraft} event
+   * Builds the Google Calendar link. Always returns a link: anything missing
+   * is left for the user to fill in on Google's page (see checkEvent).
+   * @param {Partial<EventDraft>} event
    * @param {string} [defaultTimeZone] IANA zone used when the event doesn't name one; defaults to the browser's
    * @returns {string}
-   * @throws {Error} if the event fails validation
    */
   function buildCalendarUrl(event, defaultTimeZone = timeZones.browserTimeZone()) {
-    const problems = validateEvent(event);
-    if (problems.length > 0) throw new Error(problems.join(" "));
-
-    const timeZone = event.timeZone || defaultTimeZone;
-    const params = new URLSearchParams({
-      action: "TEMPLATE",
-      text: clip(event.title, MAX_FIELD_LENGTH),
-      dates: formatDatesParam(event),
-    });
-    if (!event.allDay && timeZone) params.set("ctz", timeZone);
-    if (event.repeat) {
-      params.set("recur", recurrence.toRRule(event.repeat, { date: event.date, allDay: event.allDay, timeZone }));
+    const ready = prepareEvent(event);
+    const timeZone = ready.timeZone || defaultTimeZone;
+    const params = new URLSearchParams({ action: "TEMPLATE" });
+    if (ready.title) params.set("text", clip(ready.title, MAX_FIELD_LENGTH));
+    if (ready.date) params.set("dates", formatDatesParam(ready));
+    if (ready.date && !ready.allDay && timeZone) params.set("ctz", timeZone);
+    if (ready.location) params.set("location", clip(ready.location, MAX_FIELD_LENGTH));
+    if (ready.details) params.set("details", clip(ready.details, MAX_DETAILS_LENGTH));
+    if (ready.repeat && ready.date) {
+      params.set("recur", recurrence.toRRule(ready.repeat, { date: ready.date, allDay: ready.allDay, timeZone }));
     }
-    if (event.location?.trim()) params.set("location", clip(event.location, MAX_FIELD_LENGTH));
-    if (event.details?.trim()) params.set("details", clip(event.details, MAX_DETAILS_LENGTH));
-
     return `${CALENDAR_BASE_URL}?${params.toString()}`;
   }
 
@@ -135,7 +220,7 @@
     }
   }
 
-  const api = { buildCalendarUrl, validateEvent, isCalendarUrl, CALENDAR_BASE_URL };
+  const api = { buildCalendarUrl, checkEvent, prepareEvent, isCalendarUrl, CALENDAR_BASE_URL };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).calendarUrl = api;

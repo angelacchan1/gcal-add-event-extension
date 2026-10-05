@@ -175,8 +175,8 @@
 
   /**
    * Turns a schema.org Schedule into a repeat rule.
-   * @param {object} schedule
-   * @returns {import("./recurrence.js").RepeatRule|null}
+   * @param {Record<string, any>} schedule
+   * @returns {RepeatRule|null}
    */
   function scheduleToRule(schedule) {
     const frequency = /^P(\d+)([DWMY])$/i.exec(plainText(schedule.repeatFrequency));
@@ -193,9 +193,9 @@
   }
 
   /**
-   * @param {object} node a schema.org Event
+   * @param {Record<string, any>} node a schema.org Event
    * @param {string} userZone
-   * @returns {import("./event-parser.js").EventDraft & { url: string, fromPage: true } | null}
+   * @returns {EventDraft & { url: string, fromPage: true } | null}
    */
   function eventToDraft(node, userZone) {
     const schedule = asArray(node.eventSchedule).find((item) => item && typeof item === "object");
@@ -324,12 +324,12 @@
   /**
    * Combines events read from captured text with the page's structured data.
    *
-   * @param {object[]} textDrafts drafts from the captured text (at least one)
-   * @param {object[]} pageDrafts drafts from structured data
+   * @param {EventDraft[]} textDrafts drafts from the captured text (at least one)
+   * @param {EventDraft[]} pageDrafts drafts from structured data
    * @param {Object} context
    * @param {string} context.capturedText
-   * @param {object[]} [context.inBox] page drafts known to be inside the captured area (microdata)
-   * @returns {{ drafts: object[], usedPageData: boolean }}
+   * @param {EventDraft[]} [context.inBox] page drafts known to be inside the captured area (microdata)
+   * @returns {{ drafts: EventDraft[], usedPageData: boolean }}
    */
   function applyPageEvents(textDrafts, pageDrafts, { capturedText, inBox = [] }) {
     const relevant = [

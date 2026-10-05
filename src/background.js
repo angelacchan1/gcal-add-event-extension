@@ -1,10 +1,11 @@
 /**
  * Service worker. Responsibilities:
- *  - right-click menu, keyboard shortcut, and toolbar icon → start a snap
+ *  - right-click menu, keyboard shortcut, and popup → start a snap
  *  - read highlighted text inside embedded frames
  *  - capture the visible tab for the screenshot preview
- *  - run OCR on screenshots through an offscreen document
- *  - open validated Google Calendar links and log the event for analytics
+ *  - run OCR on screenshots and pasted images through an offscreen document
+ *  - open Google Calendar links and log a privacy-safe analytics record
+ *  - remember added events and category corrections as one-way fingerprints
  *  - open the admin dashboard
  */
 importScripts(
@@ -12,28 +13,41 @@ importScripts(
   "lib/time-zones.js",
   "lib/recurrence.js",
   "lib/categories.js",
+  "lib/fingerprints.js",
   "lib/category-memory.js",
+  "lib/event-history.js",
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js"
 );
 
-const { analytics, analyticsStore, calendarUrl, categoryMemory } = globalThis.SnapCal;
+const { analytics, analyticsStore, calendarUrl, categoryMemory, eventHistory, fingerprints } = globalThis.SnapCal;
 const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
-const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local);
+const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
+const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
+const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
+
+// How each way of capturing an event is counted in analytics.
+const INPUT_TYPE_BY_SOURCE = Object.freeze({
+  highlight: "text",
+  text: "text",
+  screenshot: "screenshot",
+  image: "image",
+});
+const MAX_TITLE_LENGTH = 500;
+const MAX_TITLES_PER_REQUEST = 20;
 
 // Order matters: each library loads after the ones it uses, and the entry point (main.js) loads last.
 const CONTENT_SCRIPTS = [
   "src/lib/date-parser.js",
   "src/lib/time-zones.js",
   "src/lib/recurrence.js",
+  "src/lib/event-text.js",
   "src/lib/event-parser.js",
   "src/lib/categories.js",
-  "src/lib/category-memory.js",
-  "src/lib/analytics.js",
-  "src/lib/analytics-store.js",
   "src/lib/calendar-url.js",
   "src/lib/settings.js",
+  "src/lib/calendar-actions.js",
   "src/lib/structured-data.js",
   "src/lib/selection-geometry.js",
   "src/lib/event-summary.js",
@@ -50,11 +64,13 @@ const CONTENT_SCRIPTS = [
 const MENU = Object.freeze({
   HIGHLIGHT: "snapcal-highlight",
   SCREENSHOT: "snapcal-screenshot",
+  IMAGE: "snapcal-image",
   DASHBOARD: "snapcal-dashboard",
 });
 
 // AUTO uses the highlighted text when there is some, and starts a screenshot otherwise.
-const MODE = Object.freeze({ SCREENSHOT: "screenshot", HIGHLIGHT: "highlight", AUTO: "auto" });
+// IMAGE reads one picture on the page (right-click → "Add event from this image").
+const MODE = Object.freeze({ SCREENSHOT: "screenshot", HIGHLIGHT: "highlight", AUTO: "auto", IMAGE: "image" });
 const COMMAND_START_SNAP = "start-snap";
 const ERROR_BADGE_DURATION_MS = 4000;
 const DEFAULT_ACTION_TITLE = "Add an event to Google Calendar";
@@ -86,8 +102,13 @@ async function showUnsupportedPage(tabId) {
  * @param {chrome.tabs.Tab | undefined} tab
  * @param {{ mode: string, selectionText?: string }} request
  */
+/**
+ * @param {chrome.tabs.Tab | undefined} tab
+ * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string }} request
+ * @returns {Promise<boolean>} false when Chrome doesn't allow extensions on the page
+ */
 async function startSnap(tab, request) {
-  if (tab?.id === undefined) return;
+  if (tab?.id === undefined) return false;
   try {
     // Hand the request to main.js before it loads; it reads and clears this.
     await chrome.scripting.executeScript({
@@ -98,9 +119,11 @@ async function startSnap(tab, request) {
       args: [request],
     });
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: CONTENT_SCRIPTS });
+    return true;
   } catch (error) {
     console.warn("GCal Add Event can't run on this page:", error.message);
     await showUnsupportedPage(tab.id);
+    return false;
   }
 }
 
@@ -147,6 +170,11 @@ function openDashboard() {
 // ---------- Menus, shortcut, icon ----------
 
 chrome.runtime.onInstalled.addListener(() => {
+  // Older versions kept titles, sites, and times in analytics, and readable words in learned
+  // categories; rewrite both to what this version keeps.
+  store.removeOldFields().catch((error) => console.warn("Couldn't update stored analytics:", error));
+  memoryStore.removeOldEntries().catch((error) => console.warn("Couldn't update learned categories:", error));
+
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU.HIGHLIGHT,
@@ -157,6 +185,11 @@ chrome.runtime.onInstalled.addListener(() => {
       id: MENU.SCREENSHOT,
       title: "Screenshot an event → Google Calendar",
       contexts: ["page", "image", "link", "frame", "video"],
+    });
+    chrome.contextMenus.create({
+      id: MENU.IMAGE,
+      title: "Add event from this image → Google Calendar",
+      contexts: ["image"],
     });
     chrome.contextMenus.create({
       id: MENU.DASHBOARD,
@@ -172,14 +205,14 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
       return startHighlight(info, tab);
     case MENU.SCREENSHOT:
       return startSnap(tab, { mode: MODE.SCREENSHOT });
+    case MENU.IMAGE:
+      return startSnap(tab, { mode: MODE.IMAGE, srcUrl: info.srcUrl ?? "" });
     case MENU.DASHBOARD:
       return openDashboard();
     default:
       return undefined;
   }
 });
-
-chrome.action.onClicked.addListener((tab) => startSnap(tab, { mode: MODE.AUTO }));
 
 chrome.commands.onCommand.addListener(async (command, tab) => {
   if (command !== COMMAND_START_SNAP) return;
@@ -238,7 +271,7 @@ async function closeOffscreenDocument() {
 // ---------- Messages from the content script ----------
 
 /**
- * @param {{ url: string, event?: object, source?: string, position?: number }} message
+ * @param {{ url: string, event?: object, source?: string, position?: number, suggestedCategory?: unknown }} message
  *   `position` orders several events added at once; only the first one's tab takes focus.
  * @param {chrome.runtime.MessageSender} sender
  */
@@ -255,16 +288,53 @@ async function handleOpenCalendar(message, sender) {
   });
 
   // Logging must never stop the user's event from opening, so failures are only reported.
-  if (message.event) {
+  // Only the date, event date, category, and capture type are kept (see analytics.js).
+  if (message.event && typeof message.event === "object") {
+    const record = analytics.createRecord(message.event, { inputType: INPUT_TYPE_BY_SOURCE[message.source] });
     try {
-      await store.addRecord(
-        analytics.createRecord(message.event, { source: message.source, pageUrl: sender.tab?.url ?? sender.url })
-      );
+      await store.addRecord(record);
+      await addedEvents.remember(message.event, record.addedOn);
     } catch (error) {
       console.warn("Couldn't save analytics record:", error);
     }
     await learnCategoryChoice(message.event, message.suggestedCategory);
   }
+}
+
+/** @param {unknown} value */
+const asTitle = (value) => (typeof value === "string" ? value.slice(0, MAX_TITLE_LENGTH) : "");
+
+/**
+ * Learned categories for a list of titles (null where nothing was learned).
+ * @param {{ titles?: unknown }} message
+ */
+async function handleSuggestCategories(message) {
+  const titles = Array.isArray(message.titles) ? message.titles.slice(0, MAX_TITLES_PER_REQUEST).map(asTitle) : [];
+  return { categories: await Promise.all(titles.map((title) => memoryStore.suggest(title))) };
+}
+
+/**
+ * When the same event (title and date) was added before, if it was.
+ * @param {{ title?: unknown, date?: unknown }} message
+ */
+async function handleCheckDuplicate(message) {
+  const match = await addedEvents.find({ title: asTitle(message.title), date: message.date });
+  return { addedOn: match?.addedOn ?? null };
+}
+
+/**
+ * Starts a snap on the active tab (from the popup).
+ * @param {{ mode?: unknown }} message
+ */
+async function handleStartSnap(message) {
+  /** @type {string[]} */
+  const allowed = [MODE.AUTO, MODE.SCREENSHOT];
+  const mode = allowed.includes(/** @type {string} */ (message.mode)) ? message.mode : MODE.AUTO;
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!(await startSnap(tab, { mode: /** @type {string} */ (mode) }))) {
+    throw new Error("Chrome doesn't let extensions run on this page.");
+  }
+  return {};
 }
 
 /**
@@ -296,6 +366,9 @@ const MESSAGE_HANDLERS = {
   },
   CAPTURE_VISIBLE_TAB: async (_message, sender) => ({ dataUrl: await handleCapture(sender) }),
   OCR_IMAGE: (message) => handleOcr(message),
+  SUGGEST_CATEGORIES: (message) => handleSuggestCategories(message),
+  CHECK_DUPLICATE: (message) => handleCheckDuplicate(message),
+  START_SNAP: (message) => handleStartSnap(message),
   OCR_IDLE: async () => {
     await closeOffscreenDocument();
     return {};

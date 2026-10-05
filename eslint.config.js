@@ -2,7 +2,7 @@ const js = require("@eslint/js");
 const globals = require("globals");
 
 module.exports = [
-  { ignores: ["node_modules/", "vendor/", "*.zip"] },
+  { ignores: ["node_modules/", "vendor/", "site/downloads/", "*.zip"] },
   js.configs.recommended,
   {
     // Extension code: runs in the browser with Chrome extension APIs.
@@ -35,6 +35,11 @@ module.exports = [
     // The OCR page uses the bundled Tesseract.js, loaded by a <script> tag before it.
     files: ["src/offscreen/ocr.js"],
     languageOptions: { globals: { Tesseract: "readonly" } },
+  },
+  {
+    // The landing site: a plain browser script.
+    files: ["site/**/*.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: globals.browser },
   },
   {
     // Tests and tooling: Node.js.

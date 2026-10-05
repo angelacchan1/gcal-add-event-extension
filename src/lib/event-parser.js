@@ -1,6 +1,7 @@
 /**
  * Turns the text captured from a page into draft calendar events.
- * Pure logic: no DOM, no Chrome APIs.
+ * Pure logic: no DOM, no Chrome APIs. Accuracy is measured with
+ * `npm run accuracy` against realistic samples.
  */
 (function (global) {
   "use strict";
@@ -12,59 +13,21 @@
   const timeZones = load("timeZones", "./time-zones.js");
   /** @type {typeof import("./recurrence.js")} */
   const recurrence = load("recurrence", "./recurrence.js");
+  /** @type {typeof import("./event-text.js")} */
+  const eventText = load("eventText", "./event-text.js");
 
   const DEFAULT_DURATION_MINUTES = 60;
-  const MAX_TITLE_LENGTH = 120;
   const MAX_EVENTS = 10;
+  // A date span with daily hours ("Oct 19-20, 9am-4pm") repeats each day; longer spans are one long event.
+  const MAX_DAILY_SPAN_DAYS = 14;
 
-  const LOCATION_LABEL = /^\s*(?:location|where|venue|place|address|room)\s*[:\-–]\s*(.+)$/i;
-  const STREET_ADDRESS =
-    /\b\d{1,5}\s+(?:[A-Za-z0-9.'-]+\s+){0,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|place|pl|court|ct)\b/i;
-  const MEETING_LINK = /\S*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com)\S*/i;
-  const PIN_PREFIX = /^(?:@|📍)\s*/u;
-  const PIN_IN_LINE = /📍\s*([^·|•\n]+)/u;
-  // Flyer lines often join parts with dots or bars: "Fall Mixer · Fri, Oct 16 · 7pm".
-  const PART_SEPARATOR = /\s+[·|•—–]\s+|\s+-\s+/;
-  const FIELD_LABEL = /^\s*(?:when|date|time|location|where|venue|address|room)\s*:/i;
-  const TITLE_LABEL = /^\s*(?:event|title|what)\s*:\s*/i;
   // Dates on these lines are about the event (deadlines, ticket sales, posts), not when it happens.
   const SIDE_DATE_LINE =
     /\b(?:rsvp|register|registration|deadline|due|submit|tickets?|sign[- ]?ups?|apply|applications?|early[- ]bird|on sale|posted|updated|published|edited)\b/i;
+  const NEXT_WEEKDAY = new RegExp(`\\bnext\\s+${dateParser.WEEKDAY_PATTERN}`, "i");
 
-  // Words that can surround a title on a flyer line ("Fall Mixer — Fri, Oct 16 · 7pm").
-  // Month names alone are ambiguous ("March for Science"), so they only count next to a number.
-  const MONTH_TOKEN = new RegExp(`^${dateParser.MONTH_PATTERN}$`, "i");
-  const NUMBER_TOKEN = /^\d{1,4}$/;
-  const STRONG_DATE_TOKEN = new RegExp(
-    [
-      "^\\d{1,2}(?::\\d{2})?(?:am|pm|a\\.m\\.|p\\.m\\.)$",
-      "^\\d{1,2}(?::\\d{2})?(?:am|pm)?[-–—]\\d{1,2}(?::\\d{2})?(?:am|pm)$",
-      "^\\d{1,2}:\\d{2}(?:[-–—]\\d{1,2}:\\d{2})?$",
-      "^\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?$",
-      "^\\d{4}-\\d{2}-\\d{2}$",
-      "^\\d{1,2}(?:st|nd|rd|th)$",
-      "^(?:am|pm|a\\.m\\.|p\\.m\\.|noon|midnight|today|tonight|tomorrow)$",
-    ].join("|"),
-    "i"
-  );
-  const WEAK_DATE_TOKEN = new RegExp(
-    `^(?:${dateParser.WEEKDAY_PATTERN}|(?:sun|mon|tues|wednes|thurs|fri|satur)days|[-–—·|@&/]+|at|on|from|to|until|till|through|thru|every|each|this|next|and|the|of|for|starting|beginning|daily|weekly|monthly|biweekly|other|days|weeks|months|et|est|edt|ct|cst|cdt|mt|mst|mdt|pt|pst|pdt|utc|gmt)$`,
-    "i"
-  );
-
-  /**
-   * @typedef {Object} EventDraft
-   * @property {string} title
-   * @property {string} date      start date, YYYY-MM-DD, or "" if none was found
-   * @property {string} startTime HH:MM, or "" for all-day
-   * @property {string} endDate   YYYY-MM-DD (same as `date` unless it spans days)
-   * @property {string} endTime   HH:MM, or "" for all-day
-   * @property {boolean} allDay
-   * @property {string} timeZone  IANA zone the times are written in, or "" for the user's own
-   * @property {string} location
-   * @property {string} details   the original captured text
-   * @property {import("./recurrence.js").RepeatRule|null} repeat
-   */
+  /** @param {string} line */
+  const isSideLine = (line) => SIDE_DATE_LINE.test(line);
 
   /**
    * Splits text into trimmed, non-empty lines.
@@ -78,122 +41,39 @@
       .filter(Boolean);
   }
 
+  /**
+   * Lines split into sentences, so "Please RSVP by Oct 30." in a paragraph
+   * doesn't hide the event's own date in the sentence before it.
+   * @param {string[]} lines
+   */
+  const sentencesOf = (lines) => lines.flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z])/));
+
   /** @param {unknown} rawText */
   const normalize = (rawText) =>
     String(rawText ?? "")
       .replace(/\u00a0/g, " ")
       .trim();
 
-  /**
-   * Picks the most likely location: an explicit "Location:" label first,
-   * then a pin/@ prefix, a street address, or a video-call link.
-   * @param {string[]} lines
-   * @returns {string}
-   */
-  function findLocation(lines) {
-    for (const line of lines) {
-      const labelled = line.match(LOCATION_LABEL);
-      if (labelled) return labelled[1].trim();
-    }
-    for (const line of lines) {
-      if (/^(?:@|📍)\s*\S/u.test(line)) return line.replace(PIN_PREFIX, "").trim();
-      const pin = line.match(PIN_IN_LINE);
-      if (pin) return pin[1].trim();
-      if (STREET_ADDRESS.test(line)) return line;
-      const link = line.match(MEETING_LINK);
-      if (link) return link[0];
-    }
-    return "";
-  }
-
-  /**
-   * True when a line carries nothing but date/time words and punctuation,
-   * so it would make a poor title ("Fri, Oct 16 · 7-9pm").
-   * @param {string} line
-   * @returns {boolean}
-   */
-  function isOnlyDateOrTime(line) {
-    const leftover = line
-      .replace(new RegExp(dateParser.MONTH_PATTERN, "gi"), "")
-      .replace(new RegExp(dateParser.WEEKDAY_PATTERN, "gi"), "")
-      .replace(/\b(?:am|pm|a\.m\.|p\.m\.|today|tonight|tomorrow|noon|at|from|to|until|st|nd|rd|th)\b/gi, "")
-      .replace(/[\d:/,.\-–—·|\s]/g, "");
-    return leftover.length < 3;
-  }
-
-  /**
-   * @param {string} token
-   * @returns {"strong"|"month"|"number"|"weak"|"word"}
-   */
-  function classifyToken(token) {
-    let bare = token.replace(/^[([{"'“]+|[)\]}"'”,;:!]+$/g, "");
-    if (!/^[ap]\.m\.$/i.test(bare)) bare = bare.replace(/\.$/, "");
-    if (!bare) return "weak";
-    if (STRONG_DATE_TOKEN.test(bare)) return "strong";
-    if (MONTH_TOKEN.test(bare)) return "month";
-    if (NUMBER_TOKEN.test(bare)) return "number";
-    return WEAK_DATE_TOKEN.test(bare) ? "weak" : "word";
-  }
-
-  /**
-   * Counts how many tokens at one end of a title are date/time words, but only
-   * when that run holds a real date or time: "Taco Tuesday" and "Top 10" keep their names.
-   * @param {string[]} tokens
-   * @returns {number}
-   */
-  function dateRunLength(tokens) {
-    const kinds = [];
-    for (const token of tokens) {
-      const kind = classifyToken(token);
-      if (kind === "word") break;
-      kinds.push(kind);
-    }
-    const isDate = kinds.includes("strong") || (kinds.includes("month") && kinds.includes("number"));
-    return isDate ? kinds.length : 0;
-  }
-
-  /**
-   * Removes a date/time at the start or end of a title:
-   * "Fall Mixer — Fri, Oct 16 · 7pm" → "Fall Mixer", "Oct 16: Hack Night" → "Hack Night".
-   * @param {string} title
-   * @returns {string}
-   */
-  function stripDateFromTitle(title) {
-    const tokens = title.split(/\s+/).filter(Boolean);
-    const end = tokens.length - dateRunLength([...tokens].reverse());
-    const start = dateRunLength(tokens.slice(0, end));
-    const trimmed = tokens
-      .slice(start, end)
-      .join(" ")
-      .replace(/^[\s,;:·|@\-–—]+|[\s,;:·|@\-–—(]+$/g, "");
-    return trimmed.length >= 2 ? trimmed : title;
-  }
-
-  /**
-   * Picks the first line that reads like a name for the event.
-   * @param {string[]} lines
-   * @param {string} location
-   * @returns {string}
-   */
-  function findTitle(lines, location) {
-    const isTitleLike = (text) =>
-      !isOnlyDateOrTime(text) && !FIELD_LABEL.test(text) && text !== location && !SIDE_DATE_LINE.test(text);
-    const candidate = lines.find(isTitleLike);
-    if (!candidate) return "";
-    // From a line like "Mon Oct 12 · Yoga · 7am", keep the part that names the event.
-    const parts = candidate.split(PART_SEPARATOR).map((part) => part.trim());
-    const part =
-      parts.find((text) => isTitleLike(text) && !PIN_PREFIX.test(text) && !PIN_IN_LINE.test(text)) ?? candidate;
-    const title = stripDateFromTitle(part.replace(TITLE_LABEL, ""));
-    return title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 1)}…` : title;
-  }
-
   /** @param {Date} now */
   const todayIso = (now) => dateParser.formatIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 
+  /** "18:00" → "6:00 PM", for messages. */
+  function clockLabel(time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+  }
+
+  /** @param {string} isoDate → "Thu, Oct 15" */
+  function dayLabel(isoDate) {
+    return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(
+      dateParser.parseIsoDate(isoDate)
+    );
+  }
+
   /**
    * Builds one event draft from captured text. Anything the text doesn't
-   * mention is left blank for the user to fill in.
+   * mention is left blank for the user to fill in, and guesses are listed
+   * in `checks` so the card can ask the user to confirm them.
    *
    * @param {string} rawText
    * @param {Date} [now] injectable clock, for tests
@@ -202,59 +82,103 @@
   function parseEvent(rawText, now = new Date()) {
     const text = normalize(rawText);
     const lines = toLines(text);
+    /** @type {EventCheck[]} */
+    const checks = [];
+
     let repeat = recurrence.findRecurrence(text, now);
     // Read the date from lines about the event itself, skipping "RSVP by Oct 14" and the like,
     // and from text without the repeat's end ("every Tuesday until Dec 1" starts on a Tuesday).
-    const eventLines = lines.filter((line) => !SIDE_DATE_LINE.test(line)).join("\n") || text;
+    const eventLines =
+      sentencesOf(lines)
+        .filter((sentence) => !isSideLine(sentence))
+        .join("\n") || text;
     const whenText = repeat ? recurrence.withoutRepeatEnd(eventLines) : eventLines;
 
-    const range = dateParser.findDateRange(whenText, now);
-    const { start, end } = dateParser.findTimeRange(whenText);
-    const location = findLocation(lines);
+    let date = "";
+    let endDate = "";
+    let startTime = "";
+    let endTime = "";
 
-    let date = range.start ? dateParser.formatIsoDate(range.start) : "";
-    let endDate = range.end ? dateParser.formatIsoDate(range.end) : "";
+    const dateTimeSpan = dateParser.findDateTimeSpan(whenText, now);
+    if (dateTimeSpan) {
+      // "Oct 17 9:00 AM – Oct 18 5:00 PM": one event across both days.
+      date = dateParser.formatIsoDate(dateTimeSpan.start);
+      endDate = dateParser.formatIsoDate(dateTimeSpan.end);
+      startTime = dateTimeSpan.startTime;
+      endTime = dateTimeSpan.endTime;
+    } else {
+      let range = dateParser.findDateRange(whenText, now);
+      if (!range.start && whenText !== text) range = dateParser.findDateRange(text, now);
+      date = range.start ? dateParser.formatIsoDate(range.start) : "";
+      endDate = range.end ? dateParser.formatIsoDate(range.end) : "";
+
+      const time = dateParser.findTimeRange(whenText);
+      startTime = time.start ?? "";
+      endTime = time.end ?? (time.start ? dateParser.addMinutes(time.start, DEFAULT_DURATION_MINUTES) : "");
+      if (time.guessed && startTime) {
+        const times = time.end ? `${clockLabel(startTime)}–${clockLabel(endTime)}` : clockLabel(startTime);
+        checks.push({
+          field: "startTime",
+          message: `“${time.guessed}” didn't say AM or PM, so it's set to ${times}. Check the time.`,
+        });
+      }
+
+      // "Flu shot clinic Oct 19-20, 9am-4pm" happens each day, not nonstop for two days.
+      if (!repeat && date && endDate && startTime && dateParser.daysBetween(date, endDate) <= MAX_DAILY_SPAN_DAYS) {
+        repeat = { freq: "DAILY", interval: 1, byDay: [], until: endDate };
+        endDate = "";
+      }
+    }
 
     if (repeat) {
       // With a repeat, a span like "Oct 16 – Dec 4" is when it repeats, not one long event.
-      if (endDate && !repeat.until) repeat = { ...repeat, until: endDate };
-      endDate = "";
+      if (endDate && !repeat.until && !dateTimeSpan) repeat = { ...repeat, until: endDate };
+      if (!dateTimeSpan) endDate = "";
       date = recurrence.firstOccurrenceOnOrAfter(repeat, date || todayIso(now));
       repeat = recurrence.finishRule(repeat, date);
     }
 
-    const startTime = start ?? "";
-    const endTime = end ?? (start ? dateParser.addMinutes(start, DEFAULT_DURATION_MINUTES) : "");
     endDate ||= date;
     // "10pm–2am" (or a default hour that runs past midnight) ends the next day.
-    if (start && date && endDate === date && endTime <= startTime) endDate = dateParser.addDays(date, 1);
+    if (startTime && date && endDate === date && endTime <= startTime) endDate = dateParser.addDays(date, 1);
 
+    const nextWeekday = whenText.match(NEXT_WEEKDAY);
+    if (nextWeekday && date) {
+      checks.push({
+        field: "date",
+        message: `“${nextWeekday[0]}” is set to ${dayLabel(date)}, the week after this one. Check the date.`,
+      });
+    }
+
+    const location = eventText.findLocation(lines);
     return {
-      title: findTitle(lines, location),
+      title: eventText.findTitle(lines, location, isSideLine),
       date,
       startTime,
       endDate,
       endTime,
-      allDay: !start,
+      allDay: !startTime,
       timeZone: timeZones.findTimeZone(whenText),
       location,
       details: text,
       repeat,
+      checks,
     };
   }
 
   /** @param {string} line */
-  const hasEventDate = (line, now) => !SIDE_DATE_LINE.test(line) && dateParser.findDateRange(line, now).start !== null;
+  const hasEventDate = (line, now) => !isSideLine(line) && dateParser.findDateRange(line, now).start !== null;
 
   /** @param {string} line */
   function looksLikeTitle(line, now) {
     return (
       !hasEventDate(line, now) &&
-      !isOnlyDateOrTime(line) &&
-      !FIELD_LABEL.test(line) &&
-      !PIN_PREFIX.test(line) &&
-      !STREET_ADDRESS.test(line) &&
-      !MEETING_LINK.test(line)
+      !eventText.isOnlyDateOrTime(line) &&
+      !eventText.BOILERPLATE_LINE.test(line) &&
+      !/^\s*(?:when|date|time|location|where|venue|address|room)\s*:/i.test(line) &&
+      !/^(?:@|📍)/u.test(line) &&
+      !eventText.MEETING_LINK.test(line) &&
+      eventText.findLocation([line]) !== line.trim()
     );
   }
 
@@ -309,6 +233,16 @@
 
     const events = merged.map((entry) => entry.draft).filter((draft) => draft.date);
     return events.length >= 2 ? events.slice(0, MAX_EVENTS) : [parseEvent(text, now)];
+  }
+
+  /**
+   * Removes a date/time at the start or end of a title:
+   * "Fall Mixer — Fri, Oct 16 · 7pm" → "Fall Mixer", "Oct 16: Hack Night" → "Hack Night".
+   * @param {string} title
+   * @returns {string}
+   */
+  function stripDateFromTitle(title) {
+    return eventText.titleFromLine(title) || title;
   }
 
   const api = { parseEvent, parseEvents, stripDateFromTitle, DEFAULT_DURATION_MINUTES, MAX_EVENTS };

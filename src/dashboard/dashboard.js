@@ -9,13 +9,26 @@
 (function (global) {
   "use strict";
 
-  const { dom, categories, analytics, analyticsStore, adminAuth, charts, settings, categoryMemory } = global.SnapCal;
+  const {
+    dom,
+    categories,
+    analytics,
+    analyticsStore,
+    adminAuth,
+    charts,
+    settings,
+    categoryMemory,
+    fingerprints,
+    eventHistory,
+  } = global.SnapCal;
   const { el } = dom;
 
   const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
   const auth = adminAuth.createAdminAuth(chrome.storage.local);
   const settingsStore = settings.createSettingsStore(chrome.storage.local);
-  const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local);
+  const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
+  const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
+  const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
 
   const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
   const RANGE_OPTIONS = [7, 14, 30];
@@ -29,12 +42,15 @@
   const COUNT_UP_MS = 600;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-  const SOURCE_DISPLAY = {
-    screenshot: { label: "Screenshot", color: "var(--cat-fitness)" },
-    highlight: { label: "Highlighted text", color: "var(--cat-before-lunch)" },
+  // Colors follow the fixed category palette order, so the split reads the same as other charts.
+  const INPUT_TYPE_COLORS = {
+    text: "var(--cat-before-lunch)",
+    screenshot: "var(--cat-fitness)",
+    image: "var(--cat-academic)",
   };
 
-  const state = { range: 14, category: "all", records: [], search: "", visibleRows: TABLE_PAGE_SIZE, theme: "system" };
+  const state = { range: 14, category: "all", records: [], visibleRows: TABLE_PAGE_SIZE, theme: "system" };
+  /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const tooltip = charts.createTooltip($("tooltip"));
 
@@ -49,22 +65,6 @@
     const [year, month, day] = isoDay.split("-").map(Number);
     return new Date(year, month - 1, day);
   };
-
-  /** @param {string} isoTimestamp */
-  function relativeTime(isoTimestamp) {
-    const minutes = Math.round((new Date(isoTimestamp).getTime() - Date.now()) / 60_000);
-    if (Math.abs(minutes) < 60) return relativeFormatter.format(minutes, "minute");
-    const hours = Math.round(minutes / 60);
-    if (Math.abs(hours) < 24) return relativeFormatter.format(hours, "hour");
-    return relativeFormatter.format(Math.round(hours / 24), "day");
-  }
-
-  /** @param {string|null} time HH:MM */
-  function formatClock(time) {
-    if (!time) return "All day";
-    const [hours, minutes] = time.split(":").map(Number);
-    return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-  }
 
   const categoryColor = (id) => `var(--cat-${categories.isValidCategory(id) ? id : "other"})`;
   const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
@@ -139,6 +139,7 @@
       });
       if (!confirmed) return;
       await store.clear();
+      await addedEvents.clear();
       await auth.clearPasscode();
       location.reload();
     });
@@ -266,10 +267,12 @@
   function renderKpis(rangeSummary, weekSummary) {
     const { thisWeek, lastWeek } = weekSummary;
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
-    const screenshotCount = rangeSummary.bySource.find((part) => part.source === "screenshot").count;
-    const screenshotShare = rangeSummary.total === 0 ? 0 : Math.round((screenshotCount / rangeSummary.total) * 100);
+    const busiest = rangeSummary.busiestWeekday;
 
-    // Numbers count up from where they were, so changes in a filter are easy to follow.
+    /**
+     * Numbers count up from where they were, so changes in a filter are easy to follow.
+     * @param {{ label: string, value?: string, count?: number, suffix?: string, foot: Array<Node|string>, featured?: boolean }} options
+     */
     const tile = ({ label, value, count, suffix = "", foot, featured = false }) => {
       const valueNode = el("p", { className: "kpi-value" }, [value ?? `${count}${suffix}`]);
       if (count !== undefined) countUp(valueNode, label, count, suffix);
@@ -306,10 +309,9 @@
         foot: rangeSummary.topCategory ? [plural(rangeSummary.topCategory.count, "event")] : ["no events yet"],
       }),
       tile({
-        label: "Captured by screenshot",
-        count: screenshotShare,
-        suffix: "%",
-        foot: [`${100 - screenshotShare}% from highlighted text`],
+        label: "Busiest day",
+        value: busiest?.label ?? "—",
+        foot: busiest ? [`${plural(busiest.count, "event")} fall on ${busiest.label}s`] : ["no events yet"],
       })
     );
   }
@@ -371,95 +373,78 @@
     );
 
     charts.renderColumnChart(
-      $("time-chart"),
-      rangeSummary.byTimeOfDay.map((bucket) => ({
-        label: bucket.label,
-        title: `${bucket.label} (${bucket.range})`,
-        value: bucket.count,
-      })),
+      $("weekday-chart"),
+      rangeSummary.byWeekday.map((weekday) => ({ label: weekday.short, title: weekday.label, value: weekday.count })),
       { tooltip, unit: ["event", "events"] }
     );
 
     charts.renderSplit(
       $("source-chart"),
-      rangeSummary.bySource.map(({ source, count }) => ({ ...SOURCE_DISPLAY[source], value: count }))
+      rangeSummary.byInputType.map(({ inputType, label, count }) => ({
+        label,
+        color: INPUT_TYPE_COLORS[inputType],
+        value: count,
+      }))
     );
-
-    const sites = rangeSummary.topSites;
-    if (sites.length === 0) {
-      $("sites-chart").replaceChildren(el("p", { className: "muted small" }, ["No sites in this range."]));
-    } else {
-      charts.renderBarList(
-        $("sites-chart"),
-        sites.map(({ site, count }) => ({ label: site, value: count, color: "var(--series)" }))
-      );
-    }
   }
 
-  /**
-   * @param {object} record
-   * @param {string} query lower-case search text
-   */
-  const matchesSearch = (record, query) =>
-    !query ||
-    [record.title, record.site, categories.categoryLabel(record.category)].some((value) =>
-      String(value ?? "")
-        .toLowerCase()
-        .includes(query)
+  /** @param {string} isoDay → "today", "yesterday", "3 days ago" */
+  function daysAgo(isoDay) {
+    const today = new Date();
+    const days = Math.round(
+      (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() - parseLocalDay(isoDay).getTime()) /
+        86_400_000
     );
+    return relativeFormatter.format(-days, "day");
+  }
 
+  /** @param {EventRecord[]} records */
   function renderRecentTable(records) {
-    const query = state.search.trim().toLowerCase();
-    const matching = records.filter((record) => matchesSearch(record, query));
-    const shown = Math.min(state.visibleRows, matching.length);
-    $("table-foot").hidden = matching.length === 0;
-    $("table-count").textContent = `Showing ${shown} of ${plural(matching.length, "event")}`;
-    $("show-more-button").hidden = shown >= matching.length;
+    const shown = Math.min(state.visibleRows, records.length);
+    $("table-foot").hidden = records.length === 0;
+    $("table-count").textContent = `Showing ${shown} of ${plural(records.length, "event")}`;
+    $("show-more-button").hidden = shown >= records.length;
 
-    const rows = [...matching]
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    // Newest first; records added the same day keep the order they were saved in.
+    const rows = records
+      .map((record, position) => ({ record, position }))
+      .sort((a, b) => b.record.addedOn.localeCompare(a.record.addedOn) || b.position - a.position)
       .slice(0, state.visibleRows)
-      .map((record) =>
+      .map(({ record }) =>
         el("tr", {}, [
           el("td", { className: "title" }, [
-            record.title || "Untitled",
+            daysAgo(record.addedOn),
             record.sample ? el("span", { className: "tag-sample" }, ["Sample"]) : null,
           ]),
+          el("td", {}, [fullDayFormatter.format(parseLocalDay(record.eventDate))]),
           el("td", {}, [
             el("span", { className: "pill" }, [
               el("span", { className: "dot", style: { background: categoryColor(record.category) } }),
               categories.categoryLabel(record.category),
             ]),
           ]),
-          el("td", {}, [`${dayFormatter.format(parseLocalDay(record.eventDate))} · ${formatClock(record.startTime)}`]),
-          el("td", {}, [SOURCE_DISPLAY[record.source]?.label ?? record.source]),
-          el("td", {}, [record.site]),
-          el("td", { title: new Date(record.createdAt).toLocaleString() }, [relativeTime(record.createdAt)]),
+          el("td", {}, [analytics.INPUT_TYPE_LABELS[record.inputType] ?? record.inputType]),
         ])
       );
 
     $("recent-table").replaceChildren(
       ...(rows.length > 0
         ? rows
-        : [
-            el("tr", { className: "empty-row" }, [
-              el("td", { colSpan: 6 }, [query ? "No events match your search." : "No events match these filters."]),
-            ]),
-          ])
+        : [el("tr", { className: "empty-row" }, [el("td", { colSpan: 4 }, ["No events match these filters."])])])
     );
   }
 
   function render() {
     const now = new Date();
     const hasData = state.records.length > 0;
-    document.querySelector(".content").hidden = !hasData;
+    /** @type {HTMLElement} */ (document.querySelector(".content")).hidden = !hasData;
     $("empty").hidden = hasData;
     $("sample-button").hidden = state.records.some((record) => record.sample);
     $("clear-samples-button").hidden = !state.records.some((record) => record.sample);
     if (!hasData) return;
 
     const rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (state.range - 1));
-    const inRange = state.records.filter((record) => new Date(record.createdAt) >= rangeStart);
+    const inRange = state.records.filter((record) => parseLocalDay(record.addedOn) >= rangeStart);
     const matchesCategory = (record) => state.category === "all" || record.category === state.category;
 
     const filtered = inRange.filter(matchesCategory);
@@ -554,24 +539,20 @@
       });
       if (!confirmed) return;
       await store.clear();
+      await addedEvents.clear();
       dialog.close();
     });
   }
 
   async function showApp() {
     $("app").hidden = false;
-    const content = document.querySelector(".content");
+    const content = /** @type {HTMLElement} */ (document.querySelector(".content"));
     content.classList.add("first-paint");
     setTimeout(() => content.classList.remove("first-paint"), 1000);
     setUpThemeSwitch();
     setUpFilters();
     setUpSettingsDialog();
 
-    $("search").addEventListener("input", (event) => {
-      state.search = event.target.value;
-      state.visibleRows = TABLE_PAGE_SIZE;
-      render();
-    });
     $("show-more-button").addEventListener("click", () => {
       state.visibleRows += TABLE_PAGE_SIZE;
       render();

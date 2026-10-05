@@ -5,7 +5,8 @@
  * events with those words get that category first.
  *
  * Only corrections are learned, and the latest choice for a word wins, so
- * one wrong guess is easy to fix. Stored in this browser only.
+ * one wrong guess is easy to fix. Words are stored as one-way fingerprints
+ * (see fingerprints.js), never as readable text, in this browser only.
  */
 (function (global) {
   "use strict";
@@ -13,6 +14,8 @@
   const load = (name, file) => (typeof require === "function" ? require(file) : global.SnapCal[name]);
   /** @type {typeof import("./categories.js")} */
   const categories = load("categories", "./categories.js");
+  /** @type {typeof import("./fingerprints.js")} */
+  const fingerprints = load("fingerprints", "./fingerprints.js");
 
   const STORAGE_KEY = "categoryMemory";
   const MAX_WORDS = 500;
@@ -28,7 +31,7 @@
 
   /**
    * @typedef {{ category: string, count: number, updatedAt: number }} WordMemory
-   * @typedef {{ words: Record<string, WordMemory> }} CategoryMemory
+   * @typedef {{ words: Record<string, WordMemory> }} CategoryMemory  keys are word fingerprints
    */
 
   /** @returns {CategoryMemory} */
@@ -40,17 +43,16 @@
    * @returns {string[]}
    */
   function keywordsOf(title) {
-    const words = String(title ?? "")
-      .toLowerCase()
-      .normalize("NFKD")
-      .replace(/[̀-ͯ]/g, "")
-      .split(/[^a-z0-9]+/)
+    const words = fingerprints
+      .normalizeText(title)
+      .split(" ")
       .filter((word) => word.length >= 3 && !STOP_WORDS.has(word) && !/^\d+$/.test(word));
     return [...new Set(words)].slice(0, MAX_WORDS_PER_TITLE);
   }
 
   /**
-   * Drops anything malformed from stored data.
+   * Drops anything malformed from stored data, including readable words saved
+   * by older versions (keys must be fingerprints).
    * @param {unknown} raw
    * @returns {CategoryMemory}
    */
@@ -58,35 +60,35 @@
     const memory = emptyMemory();
     const words = /** @type {any} */ (raw)?.words;
     if (!words || typeof words !== "object") return memory;
-    for (const [word, entry] of Object.entries(words)) {
+    for (const [key, entry] of Object.entries(words)) {
       if (
-        /^[a-z0-9]{3,40}$/.test(word) &&
+        fingerprints.FINGERPRINT_PATTERN.test(key) &&
         categories.isValidCategory(entry?.category) &&
         Number.isInteger(entry.count) &&
         entry.count > 0 &&
         Number.isFinite(entry.updatedAt)
       ) {
-        memory.words[word] = { category: entry.category, count: entry.count, updatedAt: entry.updatedAt };
+        memory.words[key] = { category: entry.category, count: entry.count, updatedAt: entry.updatedAt };
       }
     }
     return memory;
   }
 
   /**
-   * Records that the user chose `categoryId` for a title.
+   * Records that the user chose `categoryId` for a title's words.
    * @param {CategoryMemory} memory
-   * @param {string} title
+   * @param {string[]} keys fingerprints of the title's keywords
    * @param {string} categoryId
    * @param {number} [now] ms since epoch
    * @returns {CategoryMemory} a new memory (the input isn't changed)
    */
-  function learn(memory, title, categoryId, now = Date.now()) {
+  function learn(memory, keys, categoryId, now = Date.now()) {
     if (!categories.isValidCategory(categoryId)) return memory;
     const words = { ...memory.words };
-    for (const word of keywordsOf(title)) {
-      const previous = words[word];
+    for (const key of keys) {
+      const previous = words[key];
       const count = previous?.category === categoryId ? previous.count + 1 : 1;
-      words[word] = { category: categoryId, count, updatedAt: now };
+      words[key] = { category: categoryId, count, updatedAt: now };
     }
     // Forget the least recently used words beyond the limit.
     const entries = Object.entries(words);
@@ -98,15 +100,15 @@
   }
 
   /**
-   * The category the user's past corrections point to for a title.
+   * The category the user's past corrections point to.
    * @param {CategoryMemory} memory
-   * @param {string} title
+   * @param {string[]} keys fingerprints of the title's keywords
    * @returns {string|null} null when nothing was learned or the words disagree evenly
    */
-  function suggestFromMemory(memory, title) {
+  function suggestFromMemory(memory, keys) {
     const votes = new Map();
-    for (const word of keywordsOf(title)) {
-      const entry = memory.words[word];
+    for (const key of keys) {
+      const entry = memory.words[key];
       if (entry) votes.set(entry.category, (votes.get(entry.category) ?? 0) + entry.count);
     }
     const ranked = [...votes.entries()].sort((a, b) => b[1] - a[1]);
@@ -115,34 +117,38 @@
   }
 
   /**
-   * Suggests a category, preferring what the user taught it over the built-in rules.
-   * @param {object} draft an event draft
-   * @param {CategoryMemory} [memory]
-   * @returns {{ id: string, learned: boolean }}
-   */
-  function suggest(draft, memory = emptyMemory()) {
-    const learned = suggestFromMemory(memory, draft.title);
-    return learned ? { id: learned, learned: true } : { id: categories.suggestCategory(draft), learned: false };
-  }
-
-  /**
    * @param {{ get(key: string): Promise<Record<string, any>>, set(items: Record<string, any>): Promise<void> }} storageArea
+   * @param {{ fingerprint(kind: string, ...parts: string[]): Promise<string> }} fingerprinter
    */
-  function createCategoryMemoryStore(storageArea) {
+  function createCategoryMemoryStore(storageArea, fingerprinter) {
     async function get() {
       return sanitize((await storageArea.get(STORAGE_KEY))[STORAGE_KEY]);
     }
+
+    /** @param {string} title */
+    const keysOf = (title) => Promise.all(keywordsOf(title).map((word) => fingerprinter.fingerprint("word", word)));
+
     return {
-      get,
       /** @param {string} title @param {string} categoryId */
       async learn(title, categoryId) {
-        await storageArea.set({ [STORAGE_KEY]: learn(await get(), title, categoryId) });
+        await storageArea.set({ [STORAGE_KEY]: learn(await get(), await keysOf(title), categoryId) });
+      },
+      /**
+       * @param {string} title
+       * @returns {Promise<string|null>} the learned category, if any
+       */
+      async suggest(title) {
+        return suggestFromMemory(await get(), await keysOf(title));
       },
       async wordCount() {
         return Object.keys((await get()).words).length;
       },
       async clear() {
         await storageArea.set({ [STORAGE_KEY]: emptyMemory() });
+      },
+      /** Rewrites stored memory without entries older versions kept as readable words. */
+      async removeOldEntries() {
+        await storageArea.set({ [STORAGE_KEY]: await get() });
       },
     };
   }
@@ -154,7 +160,6 @@
     sanitize,
     learn,
     suggestFromMemory,
-    suggest,
     createCategoryMemoryStore,
   };
 

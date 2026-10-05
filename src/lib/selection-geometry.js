@@ -7,7 +7,6 @@
   "use strict";
 
   /**
-   * @typedef {{ left: number, top: number, right: number, bottom: number }} Box
    * @typedef {{ width: number, height: number }} Bounds the viewport
    * @typedef {"n"|"s"|"e"|"w"|"ne"|"nw"|"se"|"sw"} Handle
    */

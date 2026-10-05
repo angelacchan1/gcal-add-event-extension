@@ -25,7 +25,7 @@ describe("suggestCategory", () => {
 
   test("doesn't match keywords inside other words", () => {
     assert.equal(suggestCategory({ title: "Classical concert" }), "social"); // "concert", not "class"
-    assert.equal(suggestCategory({ title: "Labor Day picnic" }), "other"); // "Labor" is not "lab"
+    assert.equal(suggestCategory({ title: "Labor Day" }), "other"); // "Labor" is not "lab"
   });
 });
 
@@ -42,5 +42,12 @@ describe("category helpers", () => {
       CATEGORIES.map((category) => category.id),
       ["fitness", "before-lunch", "academic", "social", "work", "other"]
     );
+  });
+});
+
+describe("suggestCategory: title first", () => {
+  test("the title outweighs words elsewhere in the text", () => {
+    assert.equal(suggestCategory({ title: "Resume review", details: "Snacks at the party room" }), "work");
+    assert.equal(suggestCategory({ title: "Résumé review" }), "work"); // accents don't matter
   });
 });

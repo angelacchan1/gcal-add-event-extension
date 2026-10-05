@@ -32,7 +32,7 @@
    * The box in the capture's pixels. The capture is devicePixelRatio times
    * larger than CSS pixels.
    * @param {HTMLImageElement} image
-   * @param {import("./text-extractor.js").Box} box
+   * @param {Box} box
    */
   function sourceRect(image, box) {
     const scale = image.naturalWidth / window.innerWidth;
@@ -64,7 +64,7 @@
 
   /**
    * Captures the selected region of the page.
-   * @param {import("./text-extractor.js").Box} box
+   * @param {Box} box
    * @returns {Promise<{ preview: string, ocr: string }>} PNG data URLs
    */
   async function captureRegion(box) {

@@ -1,0 +1,16 @@
+{
+  // TypeScript checks the plain JavaScript (types come from the JSDoc comments).
+  // Nothing is compiled: the extension still loads its .js files directly, with no build step.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "commonjs",
+    "types": ["chrome", "node"],
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.js", "src/**/*.d.ts", "scripts/**/*.js"]
+}

@@ -18,7 +18,9 @@
   const recurrence = load("recurrence", "./recurrence.js");
 
   const RELATIVE_DAYS_LIMIT = 60;
+  /** @type {Intl.DateTimeFormatOptions} */
   const DAY_FORMAT = { weekday: "short", month: "short", day: "numeric" };
+  /** @type {Intl.DateTimeFormatOptions} */
   const DAY_TIME_FORMAT = { ...DAY_FORMAT, hour: "numeric", minute: "2-digit" };
 
   /**
@@ -43,7 +45,7 @@
   }
 
   /**
-   * @param {{ date: string, endDate?: string, startTime?: string, endTime?: string, allDay?: boolean, timeZone?: string, repeat?: object|null }} event
+   * @param {Partial<EventDraft>} event
    * @param {{ now?: Date, locale?: string, userTimeZone?: string }} [options]
    * @returns {{ when: string, local: string, relative: string, isPast: boolean, repeat: string }}
    */

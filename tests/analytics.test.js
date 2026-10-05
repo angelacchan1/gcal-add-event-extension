@@ -1,17 +1,13 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const {
-  createRecord,
-  summarize,
-  buildSampleRecords,
-  toCsv,
-  timeOfDayBucket,
-  findDuplicate,
-} = require("../src/lib/analytics.js");
+const { createRecord, sanitizeRecord, summarize, buildSampleRecords, toCsv } = require("../src/lib/analytics.js");
 const { createAnalyticsStore, MAX_RECORDS } = require("../src/lib/analytics-store.js");
 
-const NOW = new Date(2026, 9, 4, 12, 0);
-const daysAgo = (days) => new Date(NOW.getTime() - days * 86_400_000).toISOString();
+const NOW = new Date(2026, 9, 4, 12, 0); // Sunday, October 4, 2026
+const daysAgo = (days) => {
+  const date = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
 
 /** Minimal stand-in for chrome.storage.local. */
 function fakeStorage() {
@@ -28,72 +24,83 @@ function fakeStorage() {
 }
 
 const record = (overrides) => ({
-  id: Math.random().toString(36),
-  createdAt: daysAgo(0),
-  title: "Event",
-  category: "other",
-  source: "screenshot",
+  id: Math.random().toString(36).slice(2),
+  addedOn: daysAgo(0),
   eventDate: "2026-10-10",
-  startTime: "10:00",
-  site: "example.com",
+  category: "other",
+  inputType: "screenshot",
   ...overrides,
 });
 
 describe("createRecord", () => {
-  test("keeps only safe, known values", () => {
+  test("keeps only the day added, event date, category, and capture type", () => {
     const created = createRecord(
-      { title: "  Yoga  ", category: "fitness", date: "2026-10-05", startTime: "07:30", allDay: false },
-      { source: "highlight", pageUrl: "https://www.instagram.com/p/123?utm=x" },
+      {
+        title: "Secret meeting",
+        category: "fitness",
+        date: "2026-10-05",
+        startTime: "07:30",
+        location: "Room 1",
+        details: "private notes",
+      },
+      { inputType: "text" },
       NOW
     );
-    assert.equal(created.title, "Yoga");
+    assert.deepEqual(Object.keys(created).sort(), ["addedOn", "category", "eventDate", "id", "inputType"]);
+    assert.equal(created.addedOn, "2026-10-04");
+    assert.equal(created.eventDate, "2026-10-05");
     assert.equal(created.category, "fitness");
-    assert.equal(created.source, "highlight");
-    assert.equal(created.startTime, "07:30");
-    assert.equal(created.site, "instagram.com");
-    assert.equal(created.createdAt, NOW.toISOString());
+    assert.equal(created.inputType, "text");
+    assert.doesNotMatch(JSON.stringify(created), /Secret|Room|private|07:30/);
   });
 
-  test("coerces unexpected input to defaults", () => {
-    const created = createRecord(
-      { title: "x".repeat(200), category: "hacked", date: "not a date", startTime: "7pm", allDay: false },
-      { source: "evil", pageUrl: "::::" },
-      NOW
-    );
-    assert.equal(created.title.length, 80);
+  test("coerces unexpected input to safe defaults", () => {
+    const created = createRecord({ category: "hacker", date: "2026-02-31" }, { inputType: "evil" }, NOW);
     assert.equal(created.category, "other");
-    assert.equal(created.source, "screenshot");
+    assert.equal(created.inputType, "text");
     assert.equal(created.eventDate, "2026-10-04");
-    assert.equal(created.startTime, null);
-    assert.equal(created.site, "unknown");
-  });
-
-  test("all-day events have no start time", () => {
-    const created = createRecord(
-      { title: "A", category: "other", date: "2026-10-05", startTime: "09:00", allDay: true },
-      { source: "screenshot" },
-      NOW
-    );
-    assert.equal(created.startTime, null);
   });
 });
 
-describe("timeOfDayBucket", () => {
-  test("buckets by start time", () => {
-    assert.equal(timeOfDayBucket("11:59"), "morning");
-    assert.equal(timeOfDayBucket("12:00"), "afternoon");
-    assert.equal(timeOfDayBucket("17:00"), "evening");
-    assert.equal(timeOfDayBucket("21:30"), "night");
-    assert.equal(timeOfDayBucket(null), "all-day");
+describe("sanitizeRecord", () => {
+  test("removes titles, sites, and times from records saved by older versions", () => {
+    const old = {
+      id: "old-1",
+      createdAt: "2026-10-01T12:00:00.000Z",
+      title: "Fall Mixer",
+      category: "social",
+      source: "highlight",
+      eventDate: "2026-10-16",
+      startTime: "19:00",
+      site: "instagram.com",
+    };
+    const clean = sanitizeRecord(old);
+    // The day it was added, on this computer's clock (Oct 1 in the Americas, Oct 2 in New Zealand).
+    const added = new Date(old.createdAt);
+    const localDay = `${added.getFullYear()}-${String(added.getMonth() + 1).padStart(2, "0")}-${String(added.getDate()).padStart(2, "0")}`;
+    assert.deepEqual(clean, {
+      id: "old-1",
+      addedOn: localDay,
+      eventDate: "2026-10-16",
+      category: "social",
+      inputType: "text",
+    });
+  });
+
+  test("keeps the sample flag and rejects junk", () => {
+    assert.equal(sanitizeRecord(record({ sample: true })).sample, true);
+    assert.equal(sanitizeRecord(null), null);
+    assert.equal(sanitizeRecord({ addedOn: "yesterday", inputType: "text" }), null);
+    assert.equal(sanitizeRecord({ addedOn: "2026-10-01", inputType: "telepathy" }), null);
   });
 });
 
 describe("summarize", () => {
   const records = [
-    record({ category: "fitness", createdAt: daysAgo(0), site: "a.com" }),
-    record({ category: "fitness", createdAt: daysAgo(1), source: "highlight", site: "a.com" }),
-    record({ category: "social", createdAt: daysAgo(2), startTime: "19:00", site: "b.com" }),
-    record({ category: "work", createdAt: daysAgo(9), startTime: null, site: "c.com" }),
+    record({ category: "fitness", addedOn: daysAgo(0), eventDate: "2026-10-08" }), // Thursday
+    record({ category: "fitness", addedOn: daysAgo(1), inputType: "text", eventDate: "2026-10-15" }), // Thursday
+    record({ category: "social", addedOn: daysAgo(2), inputType: "image", eventDate: "2026-10-10" }), // Saturday
+    record({ category: "work", addedOn: daysAgo(9), eventDate: "2026-10-05" }), // Monday
   ];
   const summary = summarize(records, { now: NOW, days: 14 });
 
@@ -118,7 +125,7 @@ describe("summarize", () => {
     assert.equal(summary.topCategory.id, "fitness");
   });
 
-  test("builds a daily series ending today", () => {
+  test("builds a daily series of days added, ending today", () => {
     assert.equal(summary.byDay.length, 14);
     assert.deepEqual(summary.byDay.at(-1), { day: "2026-10-04", count: 1 });
     assert.equal(
@@ -127,66 +134,52 @@ describe("summarize", () => {
     );
   });
 
-  test("breaks down by time of day, source, and site", () => {
-    const bucket = (id) => summary.byTimeOfDay.find((entry) => entry.id === id).count;
-    assert.equal(bucket("morning"), 2);
-    assert.equal(bucket("evening"), 1);
-    assert.equal(bucket("all-day"), 1);
-    assert.deepEqual(summary.bySource, [
-      { source: "screenshot", count: 3 },
-      { source: "highlight", count: 1 },
-    ]);
-    assert.deepEqual(summary.topSites[0], { site: "a.com", count: 2 });
+  test("finds the busiest day of the week from the events' dates", () => {
+    assert.equal(summary.busiestWeekday.label, "Thursday");
+    assert.equal(summary.busiestWeekday.count, 2);
+    assert.deepEqual(
+      summary.byWeekday.map((weekday) => weekday.short),
+      ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    );
+  });
+
+  test("splits by how events were captured", () => {
+    assert.deepEqual(
+      summary.byInputType.map(({ inputType, count }) => [inputType, count]),
+      [
+        ["text", 1],
+        ["screenshot", 2],
+        ["image", 1],
+      ]
+    );
   });
 
   test("handles no data", () => {
     const empty = summarize([], { now: NOW });
     assert.equal(empty.total, 0);
     assert.equal(empty.topCategory, null);
+    assert.equal(empty.busiestWeekday, null);
   });
 });
 
 describe("buildSampleRecords", () => {
-  test("creates 10 sample events within the last two weeks", () => {
+  test("creates the 10 sample events within the last two weeks, without titles", () => {
     const samples = buildSampleRecords(NOW);
     assert.equal(samples.length, 10);
-    assert.ok(samples.every((sample) => sample.sample === true));
+    assert.ok(samples.every((sample) => sample.sample === true && !("title" in sample)));
     assert.equal(summarize(samples, { now: NOW, days: 14 }).total, 10);
     assert.ok(samples.some((sample) => sample.category === "fitness"));
     assert.ok(samples.some((sample) => sample.category === "before-lunch"));
+    assert.ok(samples.every((sample) => sanitizeRecord(sample) !== null));
   });
 });
 
 describe("toCsv", () => {
-  test("quotes cells and neutralizes formulas", () => {
-    const csv = toCsv([record({ title: '=HYPERLINK("x")', category: "fitness" })]);
+  test("exports only the stored fields", () => {
+    const csv = toCsv([record({ category: "social", inputType: "image", eventDate: "2026-10-16" })]);
     const [header, row] = csv.split("\n");
-    assert.match(header, /^created_at,title,category/);
-    assert.match(row, /"'=HYPERLINK\(""x""\)"/);
-    assert.match(row, /"Fitness"/);
-  });
-});
-
-describe("findDuplicate", () => {
-  test("finds an earlier event with the same title and date", () => {
-    const records = [
-      record({ id: "old", title: "Fall Mixer!", eventDate: "2026-10-16", createdAt: daysAgo(3) }),
-      record({ id: "new", title: "fall mixer", eventDate: "2026-10-16", createdAt: daysAgo(1) }),
-      record({ id: "other-day", title: "Fall Mixer", eventDate: "2026-10-17" }),
-    ];
-    assert.equal(findDuplicate(records, { title: "FALL MIXER", date: "2026-10-16" }).id, "new");
-    assert.equal(findDuplicate(records, { title: "Spring Mixer", date: "2026-10-16" }), null);
-  });
-
-  test("matches titles that were shortened when stored, and ignores samples", () => {
-    const long = "A".repeat(100);
-    const records = [
-      record({ title: `${"A".repeat(79)}…`, eventDate: "2026-10-16" }),
-      record({ title: "Morning yoga", eventDate: "2026-10-16", sample: true }),
-    ];
-    assert.ok(findDuplicate(records, { title: long, date: "2026-10-16" }));
-    assert.equal(findDuplicate(records, { title: "Morning yoga", date: "2026-10-16" }), null);
-    assert.equal(findDuplicate(records, { title: "", date: "2026-10-16" }), null);
+    assert.equal(header, "added_on,event_date,category,input_type,sample");
+    assert.equal(row, '"2026-10-04","2026-10-16","Social","image","no"');
   });
 });
 
@@ -205,9 +198,33 @@ describe("analytics store", () => {
     );
   });
 
-  test("caps stored records, dropping the oldest", async () => {
+  test("never stores extra fields, even if given them", async () => {
     const storage = fakeStorage();
+    await createAnalyticsStore(storage).addRecord({ ...record({ id: "x" }), title: "Leaked title", site: "a.com" });
+    assert.doesNotMatch(JSON.stringify(storage.data), /Leaked|a\.com/);
+  });
+
+  test("rewrites records saved by older versions without their titles", async () => {
+    const storage = fakeStorage();
+    storage.data.analyticsRecords = [
+      {
+        id: "1",
+        createdAt: "2026-10-01T12:00:00Z",
+        title: "Fall Mixer",
+        site: "x.com",
+        source: "screenshot",
+        category: "social",
+      },
+    ];
     const store = createAnalyticsStore(storage);
+    assert.equal(await store.removeOldFields(), true);
+    assert.doesNotMatch(JSON.stringify(storage.data), /Fall Mixer|x\.com/);
+    assert.equal(await store.removeOldFields(), false); // nothing left to change
+    assert.equal((await store.getRecords())[0].inputType, "screenshot");
+  });
+
+  test("caps stored records, dropping the oldest", async () => {
+    const store = createAnalyticsStore(fakeStorage());
     await store.addRecords(Array.from({ length: MAX_RECORDS + 3 }, (_, index) => record({ id: String(index) })));
     const stored = await store.getRecords();
     assert.equal(stored.length, MAX_RECORDS);

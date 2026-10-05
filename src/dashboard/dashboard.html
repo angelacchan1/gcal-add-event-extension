@@ -78,42 +78,28 @@
           </article>
 
           <article class="panel">
-            <header class="panel-head"><h2>Time of day</h2></header>
-            <div id="time-chart" class="chart short"></div>
+            <header class="panel-head"><h2>Busiest days of the week</h2></header>
+            <div id="weekday-chart" class="chart short"></div>
           </article>
 
-          <article class="panel">
+          <article class="panel span-2">
             <header class="panel-head"><h2>How events were captured</h2></header>
             <div id="source-chart"></div>
           </article>
 
-          <article class="panel">
-            <header class="panel-head"><h2>Top sites</h2></header>
-            <div id="sites-chart"></div>
-          </article>
-
           <article class="panel span-2">
             <header class="panel-head">
-              <h2>Recent events</h2>
+              <h2>Recent activity</h2>
               <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
-              <input
-                id="search"
-                class="search"
-                type="search"
-                placeholder="Search titles and sites"
-                aria-label="Search recent events"
-              />
             </header>
             <div class="table-wrap">
               <table class="table">
                 <thead>
                   <tr>
-                    <th scope="col">Event</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Event date</th>
-                    <th scope="col">Captured by</th>
-                    <th scope="col">Site</th>
                     <th scope="col">Added</th>
+                    <th scope="col">Event date</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Captured by</th>
                   </tr>
                 </thead>
                 <tbody id="recent-table"></tbody>
@@ -132,8 +118,8 @@
         <div class="empty-card">
           <h2>No events yet</h2>
           <p class="muted">
-            Events show up here after someone right-clicks a page and adds an event. Load sample data to preview the
-            dashboard.
+            Events show up here after someone adds one. Only the date, category, and how it was captured are kept, never
+            titles or text. Load sample data to preview the dashboard.
           </p>
           <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
         </div>
@@ -172,7 +158,9 @@
         </section>
         <section class="dialog-section">
           <h3>Erase analytics</h3>
-          <p class="muted small">Deletes every recorded event in this browser. The passcode stays the same.</p>
+          <p class="muted small">
+            Deletes every recorded event in this browser, and the "already added" history. The passcode stays the same.
+          </p>
           <div class="dialog-actions">
             <button id="erase-button" class="button danger" type="button">Erase all analytics</button>
           </div>
@@ -199,7 +187,9 @@
 
     <script src="../lib/dom.js"></script>
     <script src="../lib/categories.js"></script>
+    <script src="../lib/fingerprints.js"></script>
     <script src="../lib/category-memory.js"></script>
+    <script src="../lib/event-history.js"></script>
     <script src="../lib/analytics.js"></script>
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/admin-auth.js"></script>

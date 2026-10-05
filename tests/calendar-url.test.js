@@ -1,6 +1,6 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { buildCalendarUrl, validateEvent, isCalendarUrl } = require("../src/lib/calendar-url.js");
+const { buildCalendarUrl, checkEvent, prepareEvent, isCalendarUrl } = require("../src/lib/calendar-url.js");
 
 const BASE_EVENT = {
   title: "Fall Mixer",
@@ -52,8 +52,12 @@ describe("buildCalendarUrl", () => {
     assert.equal(params.get("details").length, 1500);
   });
 
-  test("throws a readable error for invalid events", () => {
-    assert.throws(() => buildCalendarUrl({ ...BASE_EVENT, title: "", date: "" }), /Add a title\. Pick a date\./);
+  test("still builds a link for incomplete events, leaving the rest to Google Calendar", () => {
+    const params = paramsOf(buildCalendarUrl({ ...BASE_EVENT, title: "", date: "" }));
+    assert.equal(params.get("action"), "TEMPLATE");
+    assert.equal(params.has("text"), false);
+    assert.equal(params.has("dates"), false);
+    assert.equal(params.get("location"), "Willard Straight Hall");
   });
 });
 
@@ -77,25 +81,51 @@ describe("buildCalendarUrl: end dates, time zones, repeats", () => {
   });
 });
 
-describe("validateEvent", () => {
-  test("requires times unless the event is all day", () => {
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, startTime: "" }), ["Pick a start time, or choose All day."]);
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, startTime: "", endTime: "", allDay: true }), []);
+describe("checkEvent", () => {
+  const NOW = new Date(2026, 9, 4, 12, 0);
+  const messages = (event) => checkEvent(event, { now: NOW }).map((warning) => warning.message);
+
+  test("a complete event has nothing to check", () => {
+    assert.deepEqual(messages(BASE_EVENT), []);
   });
 
-  test("rejects events that end before they start", () => {
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, endDate: "2026-10-16", endTime: "18:00" }), [
-      "The event ends before it starts.",
+  test("explains what happens when details are missing", () => {
+    assert.deepEqual(messages({ ...BASE_EVENT, title: "  " }), [
+      "No title, so Google Calendar will show “(No title)”.",
     ]);
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, allDay: true, endDate: "2026-10-15" }), [
-      "The event ends before it starts.",
+    assert.match(messages({ ...BASE_EVENT, date: "" })[0], /^No date/);
+    assert.deepEqual(messages({ ...BASE_EVENT, startTime: "" }), [
+      "No start time, so it will be added as an all-day event.",
+    ]);
+    assert.deepEqual(messages({ ...BASE_EVENT, endTime: "" }), ["No end time, so it will be 1 hour long."]);
+  });
+
+  test("flags events that end before they start, and fixes them in the link", () => {
+    const event = { ...BASE_EVENT, endDate: "2026-10-16", endTime: "18:00" };
+    assert.deepEqual(messages(event), ["The end is before the start, so it will be 1 hour long."]);
+    assert.equal(paramsOf(buildCalendarUrl(event, "UTC")).get("dates"), "20261016T190000/20261016T200000");
+    assert.deepEqual(messages({ ...BASE_EVENT, allDay: true, endDate: "2026-10-15" }), [
+      "The end date is before the start, so it will be a one-day event.",
     ]);
   });
 
-  test("rejects unknown time zones and bad repeats", () => {
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, timeZone: "Nowhere/Land" }), ["Pick a valid time zone."]);
+  test("flags unknown time zones, bad repeats, and past dates", () => {
+    assert.deepEqual(messages({ ...BASE_EVENT, timeZone: "Nowhere/Land" }), [
+      "Unknown time zone, so your own time zone will be used.",
+    ]);
     const repeat = { freq: "WEEKLY", interval: 1, byDay: [], until: "2026-10-01" };
-    assert.deepEqual(validateEvent({ ...BASE_EVENT, repeat }), ["The repeat end date is before the event starts."]);
+    assert.deepEqual(messages({ ...BASE_EVENT, repeat }), [
+      "The repeat end date is before the event starts, so it will repeat with no end date.",
+    ]);
+    assert.deepEqual(messages({ ...BASE_EVENT, date: "2026-09-01", endDate: "2026-09-01" }), [
+      "This date has already passed.",
+    ]);
+  });
+
+  test("prepareEvent applies the same fallbacks", () => {
+    const ready = prepareEvent({ ...BASE_EVENT, startTime: "" });
+    assert.equal(ready.allDay, true);
+    assert.equal(ready.startTime, "");
   });
 });
 

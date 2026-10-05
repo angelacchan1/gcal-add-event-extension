@@ -1,0 +1,93 @@
+/**
+ * Toolbar popup: start a capture on this page, open the "Add from an image
+ * or text" page (also by pasting an image here or typing a quick event),
+ * and links to the privacy page and the admin dashboard.
+ */
+(function () {
+  "use strict";
+
+  const { settings, imageInput } = globalThis.SnapCal;
+  const IMPORT_PAGE = "src/import/import.html";
+  const PRIVACY_PAGE = "site/privacy.html";
+  /** @type {(id: string) => any} element types vary by id */
+  const $ = (id) => document.getElementById(id);
+  const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
+
+  async function applyTheme() {
+    try {
+      const { theme } = await settings.createSettingsStore(chrome.storage.local).get();
+      if (theme !== "system") document.documentElement.dataset.theme = theme;
+    } catch {
+      // The system theme still applies.
+    }
+  }
+
+  async function showShortcut() {
+    try {
+      const commands = await chrome.commands.getAll();
+      const shortcut = commands.find((command) => command.name === "start-snap")?.shortcut ?? "";
+      $("shortcut-hint").textContent = shortcut;
+      $("shortcut-hint").hidden = !shortcut;
+    } catch {
+      $("shortcut-hint").hidden = true;
+    }
+  }
+
+  /** @param {string} message */
+  function showError(message) {
+    $("popup-message").textContent = message;
+    $("popup-message").hidden = !message;
+  }
+
+  /**
+   * Opens the image-and-text page, handing it something to start with.
+   * @param {{ kind: "image", dataUrl: string } | { kind: "text", text: string } | null} pending
+   */
+  async function openImportPage(pending) {
+    if (pending) await chrome.storage.session.set({ pendingImport: pending });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(IMPORT_PAGE) });
+    window.close();
+  }
+
+  async function pickOnPage() {
+    showError("");
+    $("pick-button").disabled = true;
+    try {
+      const response = await chrome.runtime.sendMessage({ type: "START_SNAP", mode: "auto" });
+      if (!response?.ok) throw new Error(response?.error ?? "Couldn't start.");
+      window.close();
+    } catch (error) {
+      showError(`${error.message} Try “Add from an image or text” instead.`);
+    } finally {
+      $("pick-button").disabled = false;
+    }
+  }
+
+  $("pick-button").addEventListener("click", pickOnPage);
+  $("import-button").addEventListener("click", () => openImportPage(null));
+  $("quick-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const text = $("quick-input").value.trim();
+    if (!text) return $("quick-input").focus();
+    openImportPage({ kind: "text", text });
+  });
+  document.addEventListener("paste", async (event) => {
+    const file = imageInput.imageFromClipboard(event);
+    if (!file) return; // pasted text goes into the quick-add box as usual
+    event.preventDefault();
+    try {
+      await openImportPage({ kind: "image", dataUrl: await imageInput.toDataUrl(file) });
+    } catch (error) {
+      showError(error.message);
+    }
+  });
+  $("privacy-button").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL(PRIVACY_PAGE) }));
+  $("admin-button").addEventListener("click", () => {
+    chrome.runtime.openOptionsPage();
+    window.close();
+  });
+
+  $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
+  applyTheme();
+  showShortcut();
+})();

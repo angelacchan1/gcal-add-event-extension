@@ -103,18 +103,72 @@
       return buildDate(Number(match[1]) - 1, Number(match[2]), match[3], now);
     }
 
+    // 11.21.26 (dots need a year, so prices and version numbers aren't read as dates)
+    if ((match = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\b/))) {
+      return buildDate(Number(match[1]) - 1, Number(match[2]), match[3], now);
+    }
+
     const today = startOfDay(now);
-    if (/\btomorrow\b/i.test(text)) return new Date(today.getTime() + MS_PER_DAY);
+    if (TOMORROW.test(text)) return new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
     if (/\b(today|tonight)\b/i.test(text)) return today;
+
+    // "Friday the 23rd" or "on the 23rd": the next date with that day of the month.
+    const dayOfMonth = new RegExp(
+      `\\b(?:${WEEKDAY_PATTERN}\\s*,?\\s+)?(?:on\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b`,
+      "i"
+    );
+    if ((match = text.match(dayOfMonth))) {
+      const found = nextDayOfMonth(Number(match[2]), match[1], today);
+      if (found) return found;
+    }
 
     const weekday = new RegExp(`\\b(next\\s+)?${WEEKDAY_PATTERN}`, "i");
     if ((match = text.match(weekday))) {
-      const targetDay = WEEKDAY_ABBREVIATIONS.indexOf(match[2].slice(0, 3).toLowerCase());
-      let daysAhead = (targetDay - today.getDay() + 7) % 7;
-      if (match[1] && daysAhead === 0) daysAhead = 7;
-      return new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysAhead);
+      return weekdayDate(match[2], Boolean(match[1]), today);
     }
 
+    return null;
+  }
+
+  const TOMORROW = /\b(?:tomorrow|tmrw|tmr|tomorow|2morrow)\b/i;
+
+  /**
+   * The coming date for a weekday name. "next Thursday" means the Thursday of
+   * the following week (Sunday–Saturday), so on a Sunday it's 11 days away,
+   * not 4; on a Friday, "next Tuesday" is the coming Tuesday.
+   *
+   * @param {string} name "Thu", "thursday", …
+   * @param {boolean} isNext whether the text said "next"
+   * @param {Date} today start of today
+   * @returns {Date}
+   */
+  function weekdayDate(name, isNext, today) {
+    const targetDay = WEEKDAY_ABBREVIATIONS.indexOf(name.slice(0, 3).toLowerCase());
+    let daysAhead = (targetDay - today.getDay() + 7) % 7;
+    if (isNext) {
+      if (daysAhead === 0) daysAhead = 7;
+      const inThisWeek = today.getDay() + daysAhead <= 6;
+      if (inThisWeek) daysAhead += 7;
+    }
+    return new Date(today.getFullYear(), today.getMonth(), today.getDate() + daysAhead);
+  }
+
+  /**
+   * The next date (today or later) with the given day of the month, matching
+   * the weekday too when one was named ("Friday the 23rd").
+   * @param {number} day
+   * @param {string|undefined} weekdayName
+   * @param {Date} today
+   * @returns {Date|null}
+   */
+  function nextDayOfMonth(day, weekdayName, today) {
+    if (day < 1 || day > 31) return null;
+    const wantedWeekday = weekdayName ? WEEKDAY_ABBREVIATIONS.indexOf(weekdayName.slice(0, 3).toLowerCase()) : -1;
+    for (let monthOffset = 0; monthOffset < 14; monthOffset += 1) {
+      const candidate = new Date(today.getFullYear(), today.getMonth() + monthOffset, day);
+      if (candidate.getDate() !== day || candidate < today) continue;
+      if (wantedWeekday === -1 || candidate.getDay() === wantedWeekday) return candidate;
+    }
     return null;
   }
 
@@ -255,7 +309,7 @@
    * Converts a 12- or 24-hour clock reading to minutes since midnight.
    * @param {string} hourText
    * @param {string|undefined} minuteText
-   * @param {string|undefined} meridiem "am", "p.m.", etc.
+   * @param {string} [meridiem] "am", "p.m.", etc.
    * @returns {number|null} null for impossible times like 13pm or 9:75
    */
   function toMinutes(hourText, minuteText, meridiem) {
@@ -325,18 +379,104 @@
     return { date: addDays(isoDate, Math.floor(total / 1440)), time: formatTime(total) };
   }
 
+  // Words that say which half of the day an unlabeled time ("at 7", "6-8") is in.
+  const MORNING_WORDS = /\b(?:morning|breakfast|brunch|coffee|sunrise|am)\b/i;
+  const EVENING_WORDS =
+    /\b(?:evening|night|tonight|dinner|supper|party|concert|show|drinks|movie|gala|formal|due|deadline)\b/i;
+
+  /**
+   * Guesses am/pm for a clock hour written without one, from the hour and the
+   * words around it. Student events at 1–6 are afternoons; 7–9 are usually
+   * evenings; 10–11 are usually mornings.
+   * @param {number} hour 1–12
+   * @param {string} text
+   * @returns {"am"|"pm"}
+   */
+  function guessMeridiem(hour, text) {
+    if (hour === 12 || hour <= 6) return "pm";
+    if (MORNING_WORDS.test(text)) return "am";
+    if (EVENING_WORDS.test(text)) return "pm";
+    return hour <= 9 ? "pm" : "am";
+  }
+
+  /** A time like "18:00" or "07:30" is clearly on a 24-hour clock. */
+  const isTwentyFourHour = (hourText) => hourText.length === 2 && (hourText.startsWith("0") || Number(hourText) > 12);
+
+  /**
+   * @param {RegExpMatchArray} match
+   * @param {number} groupOffset where startHour sits in the match
+   */
+  function twelveHourRangeFrom(match, groupOffset = 1) {
+    const [startHour, startMinute, startMeridiem, endHour, endMinute, endMeridiem] = match.slice(
+      groupOffset,
+      groupOffset + 6
+    );
+    const end = toMinutes(endHour, endMinute, endMeridiem);
+    let start = toMinutes(startHour, startMinute, startMeridiem || endMeridiem);
+    // "11-1pm" means 11am to 1pm: if borrowing the end's am/pm puts the
+    // start after the end, the start must be in the other half of the day.
+    if (!startMeridiem && start !== null && end !== null && start > end) {
+      start = toMinutes(startHour, startMinute, endMeridiem.toLowerCase().startsWith("p") ? "am" : "pm");
+    }
+    return start !== null && end !== null ? { start: formatTime(start), end: formatTime(end) } : null;
+  }
+
+  /**
+   * A range written with no am/pm at all ("6-8", "11-1", "3:00-4:30").
+   * @returns {{ start: string, end: string, guessed: string } | null}
+   */
+  function bareRangeFrom(startHour, startMinute, endHour, endMinute, text, written) {
+    const from = Number(startHour);
+    const to = Number(endHour);
+    if (from < 1 || from > 12 || to < 1 || to > 12 || from === to) return null;
+    let startMeridiem;
+    let endMeridiem;
+    if (to < from) {
+      // Crosses noon: 11-1, 10-4.
+      startMeridiem = from === 12 ? "pm" : "am";
+      endMeridiem = "pm";
+    } else {
+      startMeridiem = guessMeridiem(from, text);
+      endMeridiem = startMeridiem === "am" && to === 12 ? "pm" : startMeridiem;
+    }
+    const start = toMinutes(startHour, startMinute, startMeridiem);
+    const end = toMinutes(endHour, endMinute, endMeridiem);
+    return start !== null && end !== null ? { start: formatTime(start), end: formatTime(end), guessed: written } : null;
+  }
+
   /**
    * Finds a start (and, if written, end) time.
    *
    * Handles "7-9pm", "7:30 PM – 9 PM", "11 to 1pm", "18:00-20:00",
-   * single times with a colon or am/pm, and "noon". Bare numbers like
-   * "16" are ignored so day-of-month digits aren't mistaken for times.
+   * "between 9 and 11 am", "noon–2pm", single times with a colon or am/pm,
+   * "noon", and times without am/pm after a date or "at" ("at 7", "6-8").
+   * Bare numbers like "16" are ignored so day-of-month digits aren't
+   * mistaken for times.
    *
    * @param {string} text
-   * @returns {{ start: string|null, end: string|null }}
+   * @returns {{ start: string|null, end: string|null, guessed?: string|null }}
+   *   `guessed` holds the text whose am/pm was guessed, so the card can ask the user to check it
    */
   function findTimeRange(text) {
     let match;
+
+    const fromNoon = new RegExp(
+      `\\b(noon|midnight)\\s*${RANGE_SEPARATOR}\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(?:${MERIDIEM_PATTERN})?`,
+      "i"
+    );
+    if ((match = text.match(fromNoon))) {
+      const end = toMinutes(match[2], match[3], match[4] ?? (match[1].toLowerCase() === "noon" ? "pm" : "am"));
+      if (end !== null) return { start: match[1].toLowerCase() === "noon" ? "12:00" : "00:00", end: formatTime(end) };
+    }
+
+    const between = new RegExp(
+      `\\bbetween\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(?:${MERIDIEM_PATTERN})?\\s+and\\s+(\\d{1,2})(?::(\\d{2}))?\\s*${MERIDIEM_PATTERN}`,
+      "i"
+    );
+    if ((match = text.match(between))) {
+      const range = twelveHourRangeFrom(match);
+      if (range) return range;
+    }
 
     const twelveHourRange = new RegExp(
       `\\b(\\d{1,2})(?::(\\d{2}))?\\s*(?:${MERIDIEM_PATTERN})?\\s*${RANGE_SEPARATOR}\\s*` +
@@ -344,33 +484,103 @@
       "i"
     );
     if ((match = text.match(twelveHourRange))) {
-      const [, startHour, startMinute, startMeridiem, endHour, endMinute, endMeridiem] = match;
-      const end = toMinutes(endHour, endMinute, endMeridiem);
-      let start = toMinutes(startHour, startMinute, startMeridiem || endMeridiem);
-      // "11-1pm" means 11am to 1pm: if borrowing the end's am/pm puts the
-      // start after the end, the start must be in the other half of the day.
-      if (!startMeridiem && start !== null && end !== null && start > end) {
-        start = toMinutes(startHour, startMinute, endMeridiem.toLowerCase().startsWith("p") ? "am" : "pm");
-      }
-      if (start !== null && end !== null) return { start: formatTime(start), end: formatTime(end) };
+      const range = twelveHourRangeFrom(match);
+      if (range) return range;
     }
 
     if ((match = text.match(/\b(\d{1,2}):(\d{2})\s*(?:-|–|—|to)\s*(\d{1,2}):(\d{2})\b/))) {
-      const start = toMinutes(match[1], match[2]);
-      const end = toMinutes(match[3], match[4]);
-      if (start !== null && end !== null) return { start: formatTime(start), end: formatTime(end) };
+      if (isTwentyFourHour(match[1]) || isTwentyFourHour(match[3])) {
+        const start = toMinutes(match[1], match[2]);
+        const end = toMinutes(match[3], match[4]);
+        if (start !== null && end !== null) return { start: formatTime(start), end: formatTime(end) };
+      } else {
+        const range = bareRangeFrom(match[1], match[2], match[3], match[4], text, match[0]);
+        if (range) return range;
+      }
     }
 
     const twelveHourSingle = new RegExp(`\\b(\\d{1,2})(?::(\\d{2}))?\\s*${MERIDIEM_PATTERN}`, "i");
-    if ((match = text.match(twelveHourSingle)) || (match = text.match(/\b(\d{1,2}):(\d{2})\b/))) {
+    if ((match = text.match(twelveHourSingle))) {
       const start = toMinutes(match[1], match[2], match[3]);
       if (start !== null) return { start: formatTime(start), end: null };
+    }
+
+    const bareRange = findBareRange(text);
+    if (bareRange) return bareRange;
+
+    if ((match = text.match(/\b(\d{1,2}):(\d{2})\b/))) {
+      if (isTwentyFourHour(match[1])) {
+        const start = toMinutes(match[1], match[2]);
+        if (start !== null) return { start: formatTime(start), end: null };
+      } else {
+        const hour = Number(match[1]);
+        const start = hour >= 1 && hour <= 12 ? toMinutes(match[1], match[2], guessMeridiem(hour, text)) : null;
+        if (start !== null) return { start: formatTime(start), end: null, guessed: match[0] };
+      }
     }
 
     if (/\bnoon\b/i.test(text)) return { start: "12:00", end: null };
     if (/\bmidnight\b/i.test(text)) return { start: "00:00", end: null };
 
+    // "at 7", "@ 8": an hour on its own after "at".
+    const bareHour =
+      /\b(?:at|@)\s*(\d{1,2})\b(?!\s*(?::|\d|%|\/|\.\d|(?:st|nd|rd|th|people|persons|min|mins|minutes|hours|hrs|pm|am|p\.m|a\.m)\b))/i;
+    if ((match = text.match(bareHour))) {
+      const hour = Number(match[1]);
+      if (hour >= 1 && hour <= 12) {
+        return {
+          start: formatTime(toMinutes(match[1], "0", guessMeridiem(hour, text))),
+          end: null,
+          guessed: match[0].trim(),
+        };
+      }
+    }
+
     return { start: null, end: null };
+  }
+
+  /**
+   * "6-8" or "11–1" with no am/pm and no colon, but not dates such as
+   * "Nov 25–29", "16-18 October", or "10/16-10/18".
+   * @param {string} text
+   */
+  function findBareRange(text) {
+    const pattern = /(^|[^\d/.:])(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})(?![\d/:.%]|\s*(?:am|pm|a\.m|p\.m)\b)/gi;
+    const monthBefore = new RegExp(`${MONTH_PATTERN}\\s*$`, "i");
+    const monthAfter = new RegExp(`^\\s*(?:of\\s+)?${MONTH_PATTERN}`, "i");
+    for (const match of text.matchAll(pattern)) {
+      const index = match.index + match[1].length;
+      const before = text.slice(Math.max(0, index - 12), index);
+      const after = text.slice(index + match[0].length - match[1].length);
+      if (monthBefore.test(before) || monthAfter.test(after)) continue;
+      const range = bareRangeFrom(match[2], "0", match[3], "0", text, match[0].slice(match[1].length).trim());
+      if (range) return range;
+    }
+    return null;
+  }
+
+  /**
+   * A span with a time on each end: "Oct 17 9:00 AM – Oct 18 5:00 PM".
+   * @param {string} text
+   * @param {Date} [now]
+   * @returns {{ start: Date, startTime: string, end: Date, endTime: string } | null}
+   */
+  function findDateTimeSpan(text, now = new Date()) {
+    const day = `${MONTH_PATTERN}\\s+(\\d{1,2})${ORDINAL}(?:,?\\s*(\\d{4}))?`;
+    const time = `(\\d{1,2})(?::(\\d{2}))?\\s*${MERIDIEM_PATTERN}`;
+    const pattern = new RegExp(
+      `\\b${day},?\\s+(?:at\\s+|@\\s*)?${time}\\s*(?:-|–|—|to|until|till)\\s*(?:${WEEKDAY_PATTERN},?\\s+)?${day},?\\s+(?:at\\s+|@\\s*)?${time}`,
+      "i"
+    );
+    const match = text.match(pattern);
+    if (!match) return null;
+    const [, month1, day1, year1, hour1, minute1, meridiem1, , month2, day2, year2, hour2, minute2, meridiem2] = match;
+    const start = buildDate(monthIndexFromName(month1), Number(day1), year1 ?? year2, now);
+    const startMinutes = toMinutes(hour1, minute1, meridiem1);
+    const endMinutes = toMinutes(hour2, minute2, meridiem2);
+    const span = completeSpan(start, monthIndexFromName(month2), Number(day2), year2);
+    if (!span || startMinutes === null || endMinutes === null) return null;
+    return { start: span.start, startTime: formatTime(startMinutes), end: span.end, endTime: formatTime(endMinutes) };
   }
 
   const api = {
@@ -383,6 +593,7 @@
     daysBetween,
     findDate,
     findDateRange,
+    findDateTimeSpan,
     findTimeRange,
     addMinutes,
     minutesBetween,

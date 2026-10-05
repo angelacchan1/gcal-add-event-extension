@@ -15,7 +15,6 @@
   const COVERAGE_SAMPLES_PER_SIDE = 6;
 
   /**
-   * @typedef {{ left: number, top: number, right: number, bottom: number }} Box
    * @typedef {{ text: string, top: number, left: number }} TextPiece
    */
 
@@ -96,7 +95,7 @@
    * @returns {TextPiece[]}
    */
   function collectImageAltText(selection, doc) {
-    return Array.from(doc.querySelectorAll("img[alt]"))
+    return Array.from(/** @type {NodeListOf<HTMLImageElement>} */ (doc.querySelectorAll("img[alt]")))
       .map((image) => ({ image, rect: image.getBoundingClientRect() }))
       .filter(({ image, rect }) => image.alt.trim() && overlaps(rect, selection))
       .map(({ image, rect }) => ({ text: image.alt.trim(), top: rect.top, left: rect.left }));
@@ -129,7 +128,7 @@
     const pieces = [...collectTextNodes(selection, doc), ...collectImageAltText(selection, doc)];
     if (depth >= 3) return pieces;
 
-    for (const frame of doc.querySelectorAll("iframe, frame")) {
+    for (const frame of /** @type {NodeListOf<HTMLIFrameElement>} */ (doc.querySelectorAll("iframe, frame"))) {
       const rect = frame.getBoundingClientRect();
       const innerDoc = overlaps(rect, selection) ? readableFrameDocument(frame) : null;
       if (!innerDoc) continue;

@@ -1,14 +1,15 @@
 /**
- * Content-script entry point. Runs one of two flows, chosen by background.js:
+ * Content-script entry point. Runs one flow, chosen by background.js:
  *
  *  screenshot: click an event or drag a box → read the page text in it (and
  *              the text inside pictures, with OCR) + capture an image → event card
  *  highlight:  use the highlighted text → event card
+ *  image:      read one picture on the page (right-click → "Add event from this image")
  *  auto:       highlight when text is highlighted, screenshot otherwise
  *
- * Either way, the page's own event data (schema.org) fills in exact details
- * when it describes the captured event, categories follow what the user has
- * taught, and the card warns about events already added.
+ * Every flow ends the same way: the page's own event data (schema.org) fills
+ * in exact details when it matches, categories follow what the user taught,
+ * and the card checks for problems and earlier copies before adding.
  *
  * Each module only does its own job; this file wires them together.
  */
@@ -22,18 +23,13 @@
     screenshot,
     progress,
     eventParser,
-    calendarUrl,
-    settings,
-    categoryMemory,
     pageEvents,
     structuredData,
-    analyticsStore,
+    calendarActions,
   } = SnapCal;
 
   // When at least this share of the box is pictures (a flyer), read the pictures with OCR.
   const PICTURE_COVERAGE_FOR_OCR = 0.4;
-  // Below this OCR confidence (0–100) the result is mostly noise, so it isn't used.
-  const MIN_OCR_CONFIDENCE = 35;
   const LOG_PREFIX = "[GCal Add Event]";
 
   // The shortcut can fire while a snap is already on screen; ignore repeats.
@@ -43,53 +39,10 @@
   const request = SnapCal.pendingRequest ?? { mode: "screenshot" };
   delete SnapCal.pendingRequest;
 
-  const settingsStore = settings.createSettingsStore(chrome.storage.local);
-  const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local);
-  const recordStore = analyticsStore.createAnalyticsStore(chrome.storage.local);
-
-  /**
-   * Reads saved preferences and history. Each falls back to a default on its
-   * own, so a storage problem never stops the card from opening.
-   */
-  async function loadContext() {
-    const [theme, memory, records] = await Promise.all([
-      settingsStore.get().then(
-        (value) => value.theme,
-        () => "system"
-      ),
-      memoryStore.get().catch(() => undefined),
-      recordStore.getRecords().catch(() => []),
-    ]);
-    return { theme, memory, records };
-  }
-
-  /**
-   * Asks the background worker to open each event and log it. Going through
-   * the extension (instead of window.open) avoids popup blockers.
-   * @param {object[]} events
-   * @param {string} source
-   */
-  async function sendToCalendar(events, source) {
-    // Build every link first, so one bad event can't leave the others half-added.
-    const urls = events.map((event) => calendarUrl.buildCalendarUrl(event));
-    for (const [position, event] of events.entries()) {
-      const response = await chrome.runtime.sendMessage({
-        type: "OPEN_CALENDAR",
-        url: urls[position],
-        event,
-        source,
-        position,
-        // Lets the background learn when the user changes a suggested category.
-        suggestedCategory: event.suggestedCategory,
-      });
-      if (!response?.ok) throw new Error(response?.error ?? "Couldn't open Google Calendar. Try again.");
-    }
-  }
-
   /**
    * Reads the page's own event data. Microdata items inside the box (for a
    * screenshot) are known to be the captured events even before matching names.
-   * @param {import("../lib/selection-geometry.js").Box|null} box
+   * @param {Box|null} box
    */
   function readPageEvents(box) {
     try {
@@ -114,28 +67,22 @@
   }
 
   /**
-   * @param {object} draft
-   * @param {import("../lib/category-memory.js").CategoryMemory|undefined} memory
-   */
-  function withCategory(draft, memory) {
-    const { id, learned } = categoryMemory.suggest(draft, memory);
-    return { ...draft, category: id, suggestedCategory: id, categoryLearned: learned };
-  }
-
-  /**
    * @param {string} text
-   * @param {{ source: "screenshot"|"highlight", imageDataUrl?: string|null, readFromImage?: boolean, box?: object|null }} options
+   * @param {{ source: "screenshot"|"highlight"|"image", imageDataUrl?: string|null, readFromImage?: boolean, box?: Box|null }} options
    */
   async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null }) {
-    const context = await loadContext();
     const page = readPageEvents(box);
     const { drafts: found, usedPageData } = structuredData.applyPageEvents(eventParser.parseEvents(text), page.all, {
       capturedText: text,
       inBox: page.inBox,
     });
-    const drafts = found.map((draft) => withCategory(draft, context.memory));
-    const combined =
-      drafts.length > 1 && !usedPageData ? withCategory(eventParser.parseEvent(text), context.memory) : null;
+    const [drafts, combined, theme] = await Promise.all([
+      calendarActions.withCategories(found),
+      found.length > 1 && !usedPageData
+        ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft)
+        : Promise.resolve(null),
+      calendarActions.loadTheme(),
+    ]);
 
     await SnapCal.eventPanel.openEventPanel(drafts, {
       source,
@@ -143,9 +90,9 @@
       readFromImage,
       imageDataUrl,
       combinedDraft: combined,
-      theme: context.theme,
-      records: context.records,
-      onSubmit: (events) => sendToCalendar(events, source),
+      theme,
+      findEarlierCopy: calendarActions.findEarlierCopy,
+      onSubmit: (events) => calendarActions.sendToCalendar(events, source),
     });
   }
 
@@ -168,25 +115,14 @@
     }
   }
 
-  /**
-   * Reads the text inside a picture with the bundled OCR engine (on this computer).
-   * @param {string} imageDataUrl
-   * @returns {Promise<string>} "" when nothing legible was found
-   */
-  async function readTextInImage(imageDataUrl) {
-    const response = await chrome.runtime.sendMessage({ type: "OCR_IMAGE", dataUrl: imageDataUrl });
-    if (!response?.ok) throw new Error(response?.error ?? "OCR failed.");
-    return response.confidence >= MIN_OCR_CONFIDENCE ? response.text.trim() : "";
-  }
-
-  /**
-   * Highlight flow. Prefers the live selection because it keeps line breaks;
-   * Chrome's menu text collapses them. Text highlighted inside a frame is
-   * read by the background and arrives with the request.
-   */
-  async function runHighlightFlow() {
-    const text = (request.fromFrame ? "" : liveSelectionText()) || request.selectionText?.trim() || "";
-    await openCard(text, { source: "highlight", box: request.fromFrame ? null : selectionBox() });
+  /** @param {string} imageDataUrl */
+  function readImageWithProgress(imageDataUrl) {
+    return progress
+      .withProgress("Reading the text in the image…", () => calendarActions.readTextInImage(imageDataUrl))
+      .catch((error) => {
+        console.warn(LOG_PREFIX, "OCR failed:", error);
+        return "";
+      });
   }
 
   /** Where the highlighted text is on screen, so page event data there can be matched by position. */
@@ -199,10 +135,22 @@
       : null;
   }
 
-  async function runScreenshotFlow() {
-    const box = await selectionOverlay.selectRegion();
-    if (!box) return;
+  /**
+   * Highlight flow. Prefers the live selection because it keeps line breaks;
+   * Chrome's menu text collapses them. Text highlighted inside a frame is
+   * read by the background and arrives with the request.
+   */
+  async function runHighlightFlow() {
+    const text = (request.fromFrame ? "" : liveSelectionText()) || request.selectionText?.trim() || "";
+    await openCard(text, { source: "highlight", box: request.fromFrame ? null : selectionBox() });
+  }
 
+  /**
+   * Captures a box of the page and reads it.
+   * @param {Box} box
+   * @param {{ source: "screenshot"|"image", forceOcr?: boolean, extraText?: string }} options
+   */
+  async function captureAndRead(box, { source, forceOcr = false, extraText = "" }) {
     const pageText = attempt(() => textExtractor.extractTextInBox(box), "", "read text from the selection");
     const coverage = attempt(() => textExtractor.pictureCoverage(box), 0, "measure pictures in the selection");
 
@@ -213,30 +161,63 @@
       return null;
     });
 
-    let imageText = "";
-    if (images && (!pageText || coverage >= PICTURE_COVERAGE_FOR_OCR)) {
-      imageText = await progress
-        .withProgress("Reading the text in the image…", () => readTextInImage(images.ocr))
-        .catch((error) => {
-          console.warn(LOG_PREFIX, "OCR failed:", error);
-          return "";
-        });
-    }
+    const needsOcr = images && (forceOcr || !pageText || coverage >= PICTURE_COVERAGE_FOR_OCR);
+    const imageText = needsOcr ? await readImageWithProgress(images.ocr) : "";
 
     // A flyer's own words come first; the page's text (captions, alt text) fills in the rest.
-    const text = [imageText, pageText].filter(Boolean).join("\n");
+    const text = [imageText, forceOcr ? extraText : pageText].filter(Boolean).join("\n");
     await openCard(text, {
-      source: "screenshot",
+      source,
       imageDataUrl: images?.preview ?? null,
       readFromImage: Boolean(imageText),
       box,
     });
   }
 
-  const mode = request.mode === "auto" ? (liveSelectionText() ? "highlight" : "screenshot") : request.mode;
-  const flow = mode === "highlight" ? runHighlightFlow : runScreenshotFlow;
+  async function runScreenshotFlow() {
+    const box = await selectionOverlay.selectRegion();
+    if (box) await captureAndRead(box, { source: "screenshot" });
+  }
 
-  flow()
+  /**
+   * The picture that was right-clicked: the largest one showing that address.
+   * @param {string} srcUrl
+   * @returns {HTMLImageElement|null}
+   */
+  function findImage(srcUrl) {
+    const area = (image) => image.getBoundingClientRect().width * image.getBoundingClientRect().height;
+    return (
+      Array.from(document.images)
+        .filter((image) => srcUrl && (image.currentSrc === srcUrl || image.src === srcUrl) && area(image) > 0)
+        .sort((a, b) => area(b) - area(a))[0] ?? null
+    );
+  }
+
+  const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+
+  /** Right-click → "Add event from this image". */
+  async function runImageFlow() {
+    const image = findImage(request.srcUrl ?? "");
+    // If the picture can't be found (a CSS background, say), let the user pick the area instead.
+    if (!image) return runScreenshotFlow();
+
+    image.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    await nextFrame();
+    await nextFrame();
+    const rect = image.getBoundingClientRect();
+    const box = {
+      left: Math.max(0, rect.left),
+      top: Math.max(0, rect.top),
+      right: Math.min(window.innerWidth, rect.right),
+      bottom: Math.min(window.innerHeight, rect.bottom),
+    };
+    await captureAndRead(box, { source: "image", forceOcr: true, extraText: image.alt?.trim() ?? "" });
+  }
+
+  const FLOWS = { highlight: runHighlightFlow, screenshot: runScreenshotFlow, image: runImageFlow };
+  const mode = request.mode === "auto" ? (liveSelectionText() ? "highlight" : "screenshot") : request.mode;
+
+  (FLOWS[mode] ?? runScreenshotFlow)()
     .catch((error) => console.error(LOG_PREFIX, error))
     .finally(() => {
       SnapCal.isRunning = false;

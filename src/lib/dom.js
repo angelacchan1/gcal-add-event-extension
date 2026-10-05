@@ -26,7 +26,9 @@
       else node[key] = value;
     }
     node.append(
-      ...children.filter((child) => child !== null && child !== undefined && child !== false && child !== "")
+      .../** @type {Array<Node|string>} */ (
+        children.filter((child) => child !== null && child !== undefined && child !== false && child !== "")
+      )
     );
     return node;
   }

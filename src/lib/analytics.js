@@ -1,5 +1,10 @@
 /**
- * Analytics records and the math behind the dashboard.
+ * Analytics records and the math behind the admin dashboard.
+ *
+ * Privacy rule: a record holds only the day it was added, the event's date,
+ * its category, and how it was captured. Never the title, the page text, the
+ * site, the time, or a screenshot.
+ *
  * Pure functions with an injectable clock, so every number is unit tested.
  */
 (function (global) {
@@ -8,94 +13,103 @@
   /** @type {typeof import("./categories.js")} */
   const categories = typeof require === "function" ? require("./categories.js") : global.SnapCal.categories;
 
-  const MS_PER_DAY = 24 * 60 * 60 * 1000;
-  const MAX_TITLE_LENGTH = 80;
-  const SOURCES = Object.freeze(["screenshot", "highlight"]);
+  const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-  const TIME_OF_DAY_BUCKETS = Object.freeze([
-    { id: "morning", label: "Morning", range: "before 12pm" },
-    { id: "afternoon", label: "Afternoon", range: "12–5pm" },
-    { id: "evening", label: "Evening", range: "5–9pm" },
-    { id: "night", label: "Night", range: "after 9pm" },
-    { id: "all-day", label: "All day", range: "no time" },
+  /** How an event was captured. */
+  const INPUT_TYPES = Object.freeze(["text", "screenshot", "image"]);
+  const INPUT_TYPE_LABELS = Object.freeze({
+    text: "Highlighted text",
+    screenshot: "Screenshot",
+    image: "Pasted image",
+  });
+  // Records saved before version 0.5 used `source` with these values.
+  const LEGACY_SOURCES = Object.freeze({ highlight: "text", screenshot: "screenshot" });
+
+  // Monday first, like a week view.
+  const WEEKDAYS = Object.freeze([
+    { index: 1, label: "Monday", short: "Mon" },
+    { index: 2, label: "Tuesday", short: "Tue" },
+    { index: 3, label: "Wednesday", short: "Wed" },
+    { index: 4, label: "Thursday", short: "Thu" },
+    { index: 5, label: "Friday", short: "Fri" },
+    { index: 6, label: "Saturday", short: "Sat" },
+    { index: 0, label: "Sunday", short: "Sun" },
   ]);
-
-  /**
-   * One row per event a user sent to Google Calendar.
-   * Stores only what the dashboard shows: no captured page text or screenshots.
-   *
-   * @typedef {Object} EventRecord
-   * @property {string} id
-   * @property {string} createdAt   ISO timestamp when the user clicked Add
-   * @property {string} title       trimmed to 80 characters
-   * @property {string} category    category id
-   * @property {"screenshot"|"highlight"} source
-   * @property {string} eventDate   YYYY-MM-DD
-   * @property {string|null} startTime HH:MM, null for all-day
-   * @property {string} site        hostname the event came from
-   * @property {boolean} [sample]   true for demo data
-   */
 
   /** @param {Date} date */
   const isoDay = (date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-  /** @param {Date} now */
-  const startOfDay = (now) => new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  /** @param {string} day YYYY-MM-DD, read as a local date */
+  const parseDay = (day) => {
+    const [year, month, date] = day.split("-").map(Number);
+    return new Date(year, month - 1, date);
+  };
 
-  /** @param {string|undefined} pageUrl */
-  function hostnameOf(pageUrl) {
-    try {
-      return new URL(pageUrl).hostname.replace(/^www\./, "");
-    } catch {
-      return "unknown";
-    }
-  }
+  /** @param {unknown} value */
+  const isRealDay = (value) => typeof value === "string" && ISO_DAY.test(value) && isoDay(parseDay(value)) === value;
 
   function createId() {
     return globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   }
 
   /**
-   * Builds a sanitized record from what the event card submitted.
-   * Anything unexpected is coerced to a safe default instead of being stored as-is.
+   * Builds a record from what the event card submitted. Anything unexpected
+   * becomes a safe default instead of being stored as-is.
    *
-   * @param {{ title: string, category: string, date: string, startTime: string, allDay: boolean }} event
-   * @param {{ source: string, pageUrl?: string }} meta
+   * @param {{ category?: string, date?: string }} event
+   * @param {{ inputType?: string }} meta
    * @param {Date} [now]
    * @returns {EventRecord}
    */
-  function createRecord(event, meta, now = new Date()) {
-    const title = String(event.title ?? "").trim();
+  function createRecord(event, { inputType }, now = new Date()) {
+    const today = isoDay(now);
     return {
       id: createId(),
-      createdAt: now.toISOString(),
-      title: title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH - 1)}…` : title,
-      category: categories.isValidCategory(event.category) ? event.category : categories.DEFAULT_CATEGORY_ID,
-      source: SOURCES.includes(meta.source) ? meta.source : "screenshot",
-      eventDate: /^\d{4}-\d{2}-\d{2}$/.test(event.date ?? "") ? event.date : isoDay(now),
-      startTime: !event.allDay && /^\d{2}:\d{2}$/.test(event.startTime ?? "") ? event.startTime : null,
-      site: hostnameOf(meta.pageUrl),
+      addedOn: today,
+      eventDate: isRealDay(event?.date) ? event.date : today,
+      category: categories.isValidCategory(event?.category) ? event.category : categories.DEFAULT_CATEGORY_ID,
+      inputType: INPUT_TYPES.includes(inputType) ? /** @type {InputType} */ (inputType) : "text",
     };
   }
 
   /**
-   * @param {string|null} startTime
-   * @returns {string} time-of-day bucket id
+   * Keeps only the allowed fields of a stored record, converting records saved
+   * by older versions (which also held titles, sites, and times). Returns null
+   * for anything that can't be a record.
+   *
+   * @param {unknown} raw
+   * @returns {EventRecord|null}
    */
-  function timeOfDayBucket(startTime) {
-    if (!startTime) return "all-day";
-    if (startTime < "12:00") return "morning";
-    if (startTime < "17:00") return "afternoon";
-    if (startTime < "21:00") return "evening";
-    return "night";
+  function sanitizeRecord(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const value = /** @type {Record<string, any>} */ (raw);
+    let addedOn = value.addedOn;
+    if (!isRealDay(addedOn) && typeof value.createdAt === "string" && !Number.isNaN(Date.parse(value.createdAt))) {
+      addedOn = isoDay(new Date(value.createdAt));
+    }
+    if (!isRealDay(addedOn)) return null;
+
+    const inputType = INPUT_TYPES.includes(value.inputType) ? value.inputType : LEGACY_SOURCES[value.source];
+    if (!inputType) return null;
+
+    /** @type {EventRecord} */
+    const record = {
+      id: typeof value.id === "string" && value.id ? value.id.slice(0, 64) : createId(),
+      addedOn,
+      eventDate: isRealDay(value.eventDate) ? value.eventDate : addedOn,
+      category: categories.isValidCategory(value.category) ? value.category : categories.DEFAULT_CATEGORY_ID,
+      inputType,
+    };
+    if (value.sample === true) record.sample = true;
+    return record;
   }
 
   /**
    * @template T
    * @param {T[]} items
-   * @param {(item: T) => string} keyOf
-   * @returns {Map<string, number>}
+   * @param {(item: T) => string|number} keyOf
+   * @returns {Map<string|number, number>}
    */
   function countBy(items, keyOf) {
     const counts = new Map();
@@ -112,20 +126,15 @@
    * @param {number} [options.days] length of the daily trend window
    */
   function summarize(records, { now = new Date(), days = 14 } = {}) {
-    const today = startOfDay(now);
-    const createdDay = (record) => isoDay(new Date(record.createdAt));
-
-    const dayKeys = Array.from({ length: days }, (_, index) =>
-      isoDay(new Date(today.getTime() - (days - 1 - index) * MS_PER_DAY))
-    );
-    const perDay = countBy(records, createdDay);
-    const weekAgo = isoDay(new Date(today.getTime() - 6 * MS_PER_DAY));
-    const twoWeeksAgo = isoDay(new Date(today.getTime() - 13 * MS_PER_DAY));
-    const thisWeek = records.filter((record) => createdDay(record) >= weekAgo).length;
-    const lastWeek = records.filter((record) => {
-      const day = createdDay(record);
-      return day >= twoWeeksAgo && day < weekAgo;
-    }).length;
+    const today = parseDay(isoDay(now));
+    // Calendar arithmetic (not 24-hour steps), so weeks with a daylight-saving change still line up.
+    const daysBefore = (count) => isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - count));
+    const dayKeys = Array.from({ length: days }, (_, index) => daysBefore(days - 1 - index));
+    const perDay = countBy(records, (record) => record.addedOn);
+    const weekAgo = daysBefore(6);
+    const twoWeeksAgo = daysBefore(13);
+    const thisWeek = records.filter((record) => record.addedOn >= weekAgo).length;
+    const lastWeek = records.filter((record) => record.addedOn >= twoWeeksAgo && record.addedOn < weekAgo).length;
 
     const perCategory = countBy(records, (record) => record.category);
     const byCategory = categories.CATEGORIES.map((category) => ({
@@ -135,9 +144,12 @@
     }));
     const topCategory = [...byCategory].sort((a, b) => b.count - a.count)[0];
 
-    const perBucket = countBy(records, (record) => timeOfDayBucket(record.startTime));
-    const perSource = countBy(records, (record) => record.source);
-    const perSite = countBy(records, (record) => record.site);
+    // "Busiest day" is the weekday the user's events fall on most, from the events' own dates.
+    const perWeekday = countBy(records, (record) => parseDay(record.eventDate).getDay());
+    const byWeekday = WEEKDAYS.map((weekday) => ({ ...weekday, count: perWeekday.get(weekday.index) ?? 0 }));
+    const busiest = [...byWeekday].sort((a, b) => b.count - a.count)[0];
+
+    const perInputType = countBy(records, (record) => record.inputType);
 
     return {
       total: records.length,
@@ -146,78 +158,54 @@
       topCategory: topCategory && topCategory.count > 0 ? topCategory : null,
       byCategory,
       byDay: dayKeys.map((day) => ({ day, count: perDay.get(day) ?? 0 })),
-      byTimeOfDay: TIME_OF_DAY_BUCKETS.map((bucket) => ({ ...bucket, count: perBucket.get(bucket.id) ?? 0 })),
-      bySource: SOURCES.map((source) => ({ source, count: perSource.get(source) ?? 0 })),
-      topSites: [...perSite.entries()]
-        .map(([site, count]) => ({ site, count }))
-        .sort((a, b) => b.count - a.count || a.site.localeCompare(b.site))
-        .slice(0, 5),
+      byWeekday,
+      busiestWeekday: busiest && busiest.count > 0 ? busiest : null,
+      byInputType: INPUT_TYPES.map((inputType) => ({
+        inputType,
+        label: INPUT_TYPE_LABELS[inputType],
+        count: perInputType.get(inputType) ?? 0,
+      })),
     };
   }
 
   /**
-   * Ten realistic demo events spread over the last two weeks, so the dashboard
-   * can be previewed before real usage. Marked `sample: true` for easy removal.
-   *
-   * @param {Date} [now]
-   * @returns {EventRecord[]}
+   * The ten demo events (the user's examples), spread over the last two weeks
+   * so the dashboard can be previewed. Titles are here only to describe each
+   * sample; like real records, the samples don't store them.
    */
-  function buildSampleRecords(now = new Date()) {
-    const samples = [
-      ["Morning yoga", "fitness", "screenshot", "07:30", 0, "instagram.com"],
-      ["Coffee chat with advisor", "before-lunch", "highlight", "10:00", 1, "mail.google.com"],
-      ["CS 4780 lecture", "academic", "screenshot", "11:40", 1, "canvas.cornell.edu"],
-      ["Spin class", "fitness", "screenshot", "06:45", 2, "instagram.com"],
-      ["Club fall mixer", "social", "highlight", "19:00", 3, "campusgroups.com"],
-      ["Team standup", "work", "highlight", "09:15", 4, "slack.com"],
-      ["Brunch with roommates", "before-lunch", "screenshot", "11:00", 6, "instagram.com"],
-      ["Midterm review session", "academic", "highlight", "18:30", 8, "canvas.cornell.edu"],
-      ["5K fun run", "fitness", "screenshot", null, 10, "eventbrite.com"],
-      ["Career fair", "other", "highlight", "13:00", 12, "handshake.com"],
-    ];
-    return samples.map(([title, category, source, startTime, daysAgo, site], index) => {
-      const created = new Date(now.getTime() - daysAgo * MS_PER_DAY - index * 60_000);
-      const eventDay = new Date(created.getTime() + 3 * MS_PER_DAY);
-      return {
-        id: `sample-${index + 1}`,
-        createdAt: created.toISOString(),
-        title,
-        category,
-        source,
-        eventDate: isoDay(eventDay),
-        startTime,
-        site,
-        sample: true,
-      };
-    });
-  }
-
-  /** @param {string} title lower-case letters and digits only, for comparing titles */
-  const comparableTitle = (title) =>
-    String(title ?? "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, " ")
-      .trim();
+  const SAMPLE_EVENTS = Object.freeze([
+    { title: "Morning yoga", category: "fitness", inputType: "screenshot", daysAgo: 0 },
+    { title: "Coffee chat with advisor", category: "before-lunch", inputType: "text", daysAgo: 1 },
+    { title: "CS 4780 lecture", category: "academic", inputType: "screenshot", daysAgo: 1 },
+    { title: "Spin class", category: "fitness", inputType: "screenshot", daysAgo: 2 },
+    { title: "Club fall mixer", category: "social", inputType: "text", daysAgo: 3 },
+    { title: "Team standup", category: "work", inputType: "text", daysAgo: 4 },
+    { title: "Brunch with roommates", category: "before-lunch", inputType: "screenshot", daysAgo: 6 },
+    { title: "Midterm review session", category: "academic", inputType: "text", daysAgo: 8 },
+    { title: "5K fun run", category: "fitness", inputType: "screenshot", daysAgo: 10 },
+    { title: "Career fair", category: "other", inputType: "image", daysAgo: 12 },
+  ]);
 
   /**
-   * Finds an earlier record of the same event (same title and date), so the
-   * card can say "You already added this". Sample data doesn't count.
-   *
-   * @param {EventRecord[]} records
-   * @param {{ title: string, date: string }} event
-   * @returns {EventRecord|null} the most recent match
+   * @param {Date} [now]
+   * @returns {EventRecord[]} marked `sample: true` for easy removal
    */
-  function findDuplicate(records, event) {
-    const title = comparableTitle(event?.title);
-    if (!title || !event.date) return null;
-    const matches = records.filter((record) => {
-      if (record.sample || record.eventDate !== event.date) return false;
-      // Stored titles are cut at 80 characters and end with "…" when shortened.
-      const truncated = String(record.title ?? "").endsWith("…");
-      const stored = comparableTitle(String(record.title ?? "").replace(/…$/, ""));
-      return stored === title || (truncated && stored.length > 0 && title.startsWith(stored));
+  function buildSampleRecords(now = new Date()) {
+    const today = parseDay(isoDay(now));
+    return SAMPLE_EVENTS.map(({ category, inputType, daysAgo }, index) => {
+      /** @type {EventRecord} */
+      const sample = {
+        id: `sample-${index + 1}`,
+        addedOn: "",
+        eventDate: "",
+        category,
+        inputType: /** @type {InputType} */ (inputType),
+        sample: true,
+      };
+      const added = new Date(today.getFullYear(), today.getMonth(), today.getDate() - daysAgo);
+      const eventDay = new Date(added.getFullYear(), added.getMonth(), added.getDate() + 3 + (index % 3));
+      return { ...sample, addedOn: isoDay(added), eventDate: isoDay(eventDay) };
     });
-    return matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
   }
 
   /**
@@ -236,16 +224,14 @@
    * @returns {string}
    */
   function toCsv(records) {
-    const header = ["created_at", "title", "category", "source", "event_date", "start_time", "site"];
+    const header = ["added_on", "event_date", "category", "input_type", "sample"];
     const rows = records.map((record) =>
       [
-        record.createdAt,
-        record.title,
-        categories.categoryLabel(record.category),
-        record.source,
+        record.addedOn,
         record.eventDate,
-        record.startTime ?? "all day",
-        record.site,
+        categories.categoryLabel(record.category),
+        record.inputType,
+        record.sample ? "yes" : "no",
       ]
         .map(csvCell)
         .join(",")
@@ -254,13 +240,15 @@
   }
 
   const api = {
+    INPUT_TYPES,
+    INPUT_TYPE_LABELS,
+    WEEKDAYS,
+    SAMPLE_EVENTS,
     createRecord,
+    sanitizeRecord,
     summarize,
     buildSampleRecords,
-    findDuplicate,
     toCsv,
-    timeOfDayBucket,
-    TIME_OF_DAY_BUCKETS,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;
