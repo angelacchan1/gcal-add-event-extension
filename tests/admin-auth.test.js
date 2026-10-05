@@ -47,4 +47,21 @@ describe("admin passcode", () => {
   test("returns false when no passcode has been set", async () => {
     assert.equal(await createAdminAuth(fakeStorage()).verifyPasscode("anything"), false);
   });
+
+  test("changes the passcode only with the current one", async () => {
+    const auth = createAdminAuth(fakeStorage());
+    await auth.setPasscode("first-passcode");
+    await assert.rejects(auth.changePasscode("wrong-passcode", "second-passcode"), /current passcode isn't right/);
+    await auth.changePasscode("first-passcode", "second-passcode");
+    assert.equal(await auth.verifyPasscode("second-passcode"), true);
+    assert.equal(await auth.verifyPasscode("first-passcode"), false);
+  });
+
+  test("clears the passcode so a new one can be created", async () => {
+    const auth = createAdminAuth(fakeStorage());
+    await auth.setPasscode("forgotten-one");
+    await auth.clearPasscode();
+    assert.equal(await auth.hasPasscode(), false);
+    assert.equal(await auth.verifyPasscode("forgotten-one"), false);
+  });
 });

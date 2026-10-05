@@ -3,7 +3,7 @@
  * uses chrome.storage.local while tests use an in-memory fake.
  *
  * Swapping this for a remote store (a server the admin owns) later only means
- * writing another object with the same four methods.
+ * writing another object with the same methods.
  */
 (function (global) {
   "use strict";
@@ -42,6 +42,9 @@
       /** @param {(record: import("./analytics.js").EventRecord) => boolean} shouldRemove */
       async removeWhere(shouldRemove) {
         await saveRecords((await getRecords()).filter((record) => !shouldRemove(record)));
+      },
+      async clear() {
+        await saveRecords([]);
       },
     };
   }

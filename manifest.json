@@ -1,15 +1,18 @@
 {
   "manifest_version": 3,
   "name": "GCal Add Event Extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Right-click any event on a page — highlight it or screenshot it — and add it to Google Calendar in one click.",
-  "minimum_chrome_version": "111",
-  "permissions": ["activeTab", "scripting", "contextMenus", "storage"],
+  "minimum_chrome_version": "123",
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen"],
   "background": {
     "service_worker": "src/background.js"
   },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
   "action": {
-    "default_title": "Snap an event to Google Calendar",
+    "default_title": "Add an event to Google Calendar",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",
@@ -30,7 +33,7 @@
         "default": "Ctrl+Shift+4",
         "mac": "MacCtrl+Shift+4"
       },
-      "description": "Drag a box around an event to add it to Google Calendar"
+      "description": "Add the highlighted event, or drag a box around one"
     }
   }
 }

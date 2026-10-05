@@ -3,19 +3,27 @@
  *
  * Flow: passcode gate → load records from chrome.storage.local → render.
  * Re-renders live whenever a new event is logged.
+ * Also: theme switch, search, settings (change passcode, erase data), and a
+ * reset for a forgotten passcode (which erases the data it protected).
  */
 (function (global) {
   "use strict";
 
-  const { dom, categories, analytics, analyticsStore, adminAuth, charts } = global.SnapCal;
+  const { dom, categories, analytics, analyticsStore, adminAuth, charts, settings } = global.SnapCal;
   const { el } = dom;
 
   const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
   const auth = adminAuth.createAdminAuth(chrome.storage.local);
+  const settingsStore = settings.createSettingsStore(chrome.storage.local);
 
   const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
   const RANGE_OPTIONS = [7, 14, 30];
-  const RECENT_ROW_LIMIT = 12;
+  const THEME_OPTIONS = [
+    { value: "system", label: ["Auto"] },
+    { value: "light", label: ["Light"] },
+    { value: "dark", label: ["Dark"] },
+  ];
+  const TABLE_PAGE_SIZE = 12;
   const FAILED_ATTEMPT_DELAY_MS = 600;
 
   const SOURCE_DISPLAY = {
@@ -23,7 +31,7 @@
     highlight: { label: "Highlighted text", color: "var(--cat-before-lunch)" },
   };
 
-  const state = { range: 14, category: "all", records: [] };
+  const state = { range: 14, category: "all", records: [], search: "", visibleRows: TABLE_PAGE_SIZE, theme: "system" };
   const $ = (id) => document.getElementById(id);
   const tooltip = charts.createTooltip($("tooltip"));
 
@@ -58,6 +66,46 @@
   const categoryColor = (id) => `var(--cat-${categories.isValidCategory(id) ? id : "other"})`;
   const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
 
+  // ---------- Theme ----------
+
+  /** @param {"system"|"light"|"dark"} theme */
+  function applyTheme(theme) {
+    state.theme = theme;
+    if (theme === "system") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = theme;
+  }
+
+  // ---------- Dialogs ----------
+
+  /**
+   * Asks the admin to confirm something that can't be undone.
+   * @param {{ title: string, message: string, confirmLabel: string }} options
+   * @returns {Promise<boolean>}
+   */
+  function confirmAction({ title, message, confirmLabel }) {
+    const dialog = $("confirm-dialog");
+    $("confirm-title").textContent = title;
+    $("confirm-message").textContent = message;
+    $("confirm-accept").textContent = confirmLabel;
+    dialog.returnValue = "";
+    dialog.showModal();
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+    });
+  }
+
+  /**
+   * @param {string} id element id of a message paragraph
+   * @param {string} message "" hides it
+   * @param {"error"|"success"} kind
+   */
+  function showMessage(id, message, kind = "error") {
+    const node = $(id);
+    node.textContent = message;
+    node.className = kind === "error" ? "form-error" : "form-success";
+    node.hidden = !message;
+  }
+
   // ---------- Admin gate ----------
 
   async function isUnlocked() {
@@ -74,8 +122,23 @@
     $("gate-confirm-field").hidden = !isSetup;
     $("gate-passcode").autocomplete = isSetup ? "new-password" : "current-password";
     $("gate-submit").textContent = isSetup ? "Create passcode" : "Unlock";
+    $("forgot-button").hidden = isSetup;
     $("gate").hidden = false;
     $("gate-passcode").focus();
+
+    // Without a recovery email, the only safe reset also erases the data the passcode protected.
+    $("forgot-button").addEventListener("click", async () => {
+      const confirmed = await confirmAction({
+        title: "Reset the dashboard?",
+        message:
+          "This erases the passcode and all analytics recorded in this browser. You can then create a new passcode. This can't be undone.",
+        confirmLabel: "Erase and reset",
+      });
+      if (!confirmed) return;
+      await store.clear();
+      await auth.clearPasscode();
+      location.reload();
+    });
 
     let failedAttempts = 0;
     const showGateError = (message) => {
@@ -148,6 +211,19 @@
     return sync;
   }
 
+  function setUpThemeSwitch() {
+    const syncTheme = renderRadioGroup(
+      $("theme-switch"),
+      THEME_OPTIONS,
+      () => state.theme,
+      async (theme) => {
+        applyTheme(theme);
+        syncTheme();
+        await settingsStore.update({ theme });
+      }
+    );
+  }
+
   function setUpFilters() {
     const syncRange = renderRadioGroup(
       $("range-filter"),
@@ -155,6 +231,7 @@
       () => state.range,
       (days) => {
         state.range = days;
+        state.visibleRows = TABLE_PAGE_SIZE;
         syncRange();
         render();
       }
@@ -174,6 +251,7 @@
       () => state.category,
       (id) => {
         state.category = id;
+        state.visibleRows = TABLE_PAGE_SIZE;
         syncCategory();
         render();
       }
@@ -286,10 +364,29 @@
     }
   }
 
+  /**
+   * @param {object} record
+   * @param {string} query lower-case search text
+   */
+  const matchesSearch = (record, query) =>
+    !query ||
+    [record.title, record.site, categories.categoryLabel(record.category)].some((value) =>
+      String(value ?? "")
+        .toLowerCase()
+        .includes(query)
+    );
+
   function renderRecentTable(records) {
-    const rows = [...records]
+    const query = state.search.trim().toLowerCase();
+    const matching = records.filter((record) => matchesSearch(record, query));
+    const shown = Math.min(state.visibleRows, matching.length);
+    $("table-foot").hidden = matching.length === 0;
+    $("table-count").textContent = `Showing ${shown} of ${plural(matching.length, "event")}`;
+    $("show-more-button").hidden = shown >= matching.length;
+
+    const rows = [...matching]
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, RECENT_ROW_LIMIT)
+      .slice(0, state.visibleRows)
       .map((record) =>
         el("tr", {}, [
           el("td", { className: "title" }, [
@@ -312,7 +409,11 @@
     $("recent-table").replaceChildren(
       ...(rows.length > 0
         ? rows
-        : [el("tr", { className: "empty-row" }, [el("td", { colSpan: 6 }, ["No events match these filters."])])])
+        : [
+            el("tr", { className: "empty-row" }, [
+              el("td", { colSpan: 6 }, [query ? "No events match your search." : "No events match these filters."]),
+            ]),
+          ])
     );
   }
 
@@ -354,7 +455,10 @@
   function downloadCsv() {
     const blob = new Blob([analytics.toCsv(state.records)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
-    const link = el("a", { href: url, download: `snap-analytics-${new Date().toISOString().slice(0, 10)}.csv` });
+    const link = el("a", {
+      href: url,
+      download: `gcal-add-event-analytics-${new Date().toISOString().slice(0, 10)}.csv`,
+    });
     document.body.append(link);
     link.click();
     link.remove();
@@ -365,9 +469,64 @@
     await store.addRecords(analytics.buildSampleRecords());
   }
 
+  function setUpSettingsDialog() {
+    const dialog = $("settings-dialog");
+    const passcodeFields = ["current-passcode", "new-passcode", "confirm-passcode"];
+
+    $("settings-button").addEventListener("click", () => {
+      passcodeFields.forEach((id) => ($(id).value = ""));
+      showMessage("passcode-message", "");
+      dialog.showModal();
+      $("current-passcode").focus();
+    });
+    $("settings-close").addEventListener("click", () => dialog.close());
+
+    $("passcode-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const [current, next, confirmation] = passcodeFields.map((id) => $(id).value);
+      $("passcode-submit").disabled = true;
+      showMessage("passcode-message", "");
+      try {
+        const problem = adminAuth.validatePasscode(next);
+        if (problem) throw new Error(problem);
+        if (next !== confirmation) throw new Error("The new passcodes don't match.");
+        await auth.changePasscode(current, next);
+        passcodeFields.forEach((id) => ($(id).value = ""));
+        showMessage("passcode-message", "Passcode changed.", "success");
+      } catch (error) {
+        showMessage("passcode-message", error.message);
+      } finally {
+        $("passcode-submit").disabled = false;
+      }
+    });
+
+    $("erase-button").addEventListener("click", async () => {
+      const confirmed = await confirmAction({
+        title: "Erase all analytics?",
+        message: `This deletes ${plural(state.records.length, "recorded event")} in this browser. This can't be undone.`,
+        confirmLabel: "Erase everything",
+      });
+      if (!confirmed) return;
+      await store.clear();
+      dialog.close();
+    });
+  }
+
   async function showApp() {
     $("app").hidden = false;
+    setUpThemeSwitch();
     setUpFilters();
+    setUpSettingsDialog();
+
+    $("search").addEventListener("input", (event) => {
+      state.search = event.target.value;
+      state.visibleRows = TABLE_PAGE_SIZE;
+      render();
+    });
+    $("show-more-button").addEventListener("click", () => {
+      state.visibleRows += TABLE_PAGE_SIZE;
+      render();
+    });
 
     $("sample-button").addEventListener("click", loadSamples);
     $("empty-sample-button").addEventListener("click", loadSamples);
@@ -389,10 +548,11 @@
 
   async function init() {
     try {
+      applyTheme((await settingsStore.get()).theme);
       if (await isUnlocked()) await showApp();
       else await showGate();
     } catch (error) {
-      console.error("[Snap Analytics]", error);
+      console.error("[GCal Add Event Analytics]", error);
       document.body.replaceChildren(
         el("p", { className: "form-error", style: { margin: "24px" } }, [
           `Couldn't load the dashboard: ${error.message}`,

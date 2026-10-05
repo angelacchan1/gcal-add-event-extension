@@ -118,6 +118,139 @@
     return null;
   }
 
+  // "until"/"till" are left out on purpose: "every Tuesday until Dec 5" is a
+  // repeat end, not a multi-day event.
+  const SPAN_SEPARATOR = "(?:-|–|—|to|through|thru)";
+  const ORDINAL = "(?:st|nd|rd|th)?";
+  // The span's last day can't be the start of a time ("Oct 16 - 7pm", "16-18:00").
+  const NOT_A_TIME = "(?!\\s*(?:a\\.?m\\b|p\\.?m\\b|:\\d))";
+  const MAX_SPAN_DAYS = 366;
+
+  /**
+   * Parses a YYYY-MM-DD string as a local date.
+   * @param {string} isoDate
+   * @returns {Date}
+   */
+  function parseIsoDate(isoDate) {
+    const [year, month, day] = isoDate.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  }
+
+  /**
+   * @param {string} isoDate YYYY-MM-DD
+   * @param {number} days may be negative
+   * @returns {string} YYYY-MM-DD
+   */
+  function addDays(isoDate, days) {
+    const date = parseIsoDate(isoDate);
+    return formatIsoDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + days));
+  }
+
+  /**
+   * Whole days from one date to another (negative when `to` is earlier).
+   * @param {string} from YYYY-MM-DD
+   * @param {string} to YYYY-MM-DD
+   */
+  function daysBetween(from, to) {
+    const [a, b] = [parseIsoDate(from), parseIsoDate(to)];
+    return Math.round(
+      (Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) /
+        MS_PER_DAY
+    );
+  }
+
+  /**
+   * Builds a span's end date in the start's year, rolling into the next year
+   * for spans like "Dec 30 – Jan 2". Rejects backwards or absurdly long spans.
+   *
+   * @param {Date|null} start
+   * @param {number} endMonthIndex
+   * @param {number} endDay
+   * @param {string|undefined} endYearText
+   * @returns {{ start: Date, end: Date } | null}
+   */
+  function completeSpan(start, endMonthIndex, endDay, endYearText) {
+    if (!start) return null;
+    let end = buildDate(endMonthIndex, endDay, endYearText ?? String(start.getFullYear()), start);
+    if (end && !endYearText && end < start)
+      end = buildDate(endMonthIndex, endDay, String(start.getFullYear() + 1), start);
+    if (!end || end <= start) return null;
+    return daysBetween(formatIsoDate(start), formatIsoDate(end)) <= MAX_SPAN_DAYS ? { start, end } : null;
+  }
+
+  /**
+   * Finds a multi-day span: "Oct 16–18", "Oct 30 – Nov 2, 2026",
+   * "16–18 October", "10/16 - 10/18", "2026-10-16 to 2026-10-18".
+   *
+   * @param {string} text
+   * @param {Date} [now]
+   * @returns {{ start: Date, end: Date } | null}
+   */
+  function findDateSpan(text, now = new Date()) {
+    let match;
+
+    const iso = /\b(\d{4})-(\d{2})-(\d{2})\s*(?:–|—|to|through|thru|-)\s*(\d{4})-(\d{2})-(\d{2})\b/i;
+    if ((match = text.match(iso))) {
+      return completeSpan(
+        buildDate(Number(match[2]) - 1, Number(match[3]), match[1], now),
+        Number(match[5]) - 1,
+        Number(match[6]),
+        match[4]
+      );
+    }
+
+    const acrossMonths = new RegExp(
+      `\\b${MONTH_PATTERN}\\s+(\\d{1,2})${ORDINAL}(?:,?\\s*(\\d{4}))?\\s*${SPAN_SEPARATOR}\\s*${MONTH_PATTERN}\\s+(\\d{1,2})${ORDINAL}\\b${NOT_A_TIME}(?:,?\\s*(\\d{4}))?`,
+      "i"
+    );
+    if ((match = text.match(acrossMonths))) {
+      const [, startMonth, startDay, startYear, endMonth, endDay, endYear] = match;
+      const start = buildDate(monthIndexFromName(startMonth), Number(startDay), startYear ?? endYear, now);
+      return completeSpan(start, monthIndexFromName(endMonth), Number(endDay), endYear);
+    }
+
+    const withinMonth = new RegExp(
+      `\\b${MONTH_PATTERN}\\s+(\\d{1,2})${ORDINAL}\\s*${SPAN_SEPARATOR}\\s*(\\d{1,2})${ORDINAL}\\b${NOT_A_TIME}(?:,?\\s*(\\d{4}))?`,
+      "i"
+    );
+    if ((match = text.match(withinMonth))) {
+      const [, month, startDay, endDay, year] = match;
+      const monthIndex = monthIndexFromName(month);
+      return completeSpan(buildDate(monthIndex, Number(startDay), year, now), monthIndex, Number(endDay), year);
+    }
+
+    const dayFirst = new RegExp(
+      `\\b(\\d{1,2})${ORDINAL}\\s*${SPAN_SEPARATOR}\\s*(\\d{1,2})${ORDINAL}\\s+(?:of\\s+)?${MONTH_PATTERN}(?:,?\\s*(\\d{4}))?`,
+      "i"
+    );
+    if ((match = text.match(dayFirst))) {
+      const [, startDay, endDay, month, year] = match;
+      const monthIndex = monthIndexFromName(month);
+      return completeSpan(buildDate(monthIndex, Number(startDay), year, now), monthIndex, Number(endDay), year);
+    }
+
+    const numeric =
+      /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\s*(?:–|—|to|through|thru|-)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/i;
+    if ((match = text.match(numeric))) {
+      const [, startMonth, startDay, startYear, endMonth, endDay, endYear] = match;
+      const start = buildDate(Number(startMonth) - 1, Number(startDay), startYear ?? endYear, now);
+      return completeSpan(start, Number(endMonth) - 1, Number(endDay), endYear);
+    }
+
+    return null;
+  }
+
+  /**
+   * The event's first day and, for multi-day events, its last day.
+   * @param {string} text
+   * @param {Date} [now]
+   * @returns {{ start: Date|null, end: Date|null }}
+   */
+  function findDateRange(text, now = new Date()) {
+    const span = findDateSpan(text, now);
+    return span ?? { start: findDate(text, now), end: null };
+  }
+
   /**
    * Converts a 12- or 24-hour clock reading to minutes since midnight.
    * @param {string} hourText
@@ -160,6 +293,36 @@
   function addMinutes(time, minutesToAdd) {
     const [hours, minutes] = time.split(":").map(Number);
     return formatTime(hours * 60 + minutes + minutesToAdd);
+  }
+
+  /** @param {string} time HH:MM */
+  const clockMinutes = (time) => {
+    const [hours, minutes] = time.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+
+  /**
+   * Minutes from one date and time to another.
+   * @param {string} fromDate YYYY-MM-DD
+   * @param {string} fromTime HH:MM
+   * @param {string} toDate YYYY-MM-DD
+   * @param {string} toTime HH:MM
+   * @returns {number}
+   */
+  function minutesBetween(fromDate, fromTime, toDate, toTime) {
+    return daysBetween(fromDate, toDate) * 1440 + clockMinutes(toTime) - clockMinutes(fromTime);
+  }
+
+  /**
+   * Moves a date and time by some minutes, crossing days as needed.
+   * @param {string} isoDate YYYY-MM-DD
+   * @param {string} time HH:MM
+   * @param {number} minutes
+   * @returns {{ date: string, time: string }}
+   */
+  function shiftDateTime(isoDate, time, minutes) {
+    const total = clockMinutes(time) + minutes;
+    return { date: addDays(isoDate, Math.floor(total / 1440)), time: formatTime(total) };
   }
 
   /**
@@ -213,10 +376,17 @@
   const api = {
     MONTH_PATTERN,
     WEEKDAY_PATTERN,
+    WEEKDAY_ABBREVIATIONS,
     formatIsoDate,
+    parseIsoDate,
+    addDays,
+    daysBetween,
     findDate,
+    findDateRange,
     findTimeRange,
     addMinutes,
+    minutesBetween,
+    shiftDateTime,
   };
 
   if (typeof module === "object" && module.exports) module.exports = api;

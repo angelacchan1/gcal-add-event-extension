@@ -24,6 +24,7 @@
         </label>
         <p id="gate-error" class="form-error" role="alert" hidden></p>
         <button id="gate-submit" class="button primary block" type="submit">Unlock</button>
+        <button id="forgot-button" class="link-button" type="button" hidden>Forgot the passcode?</button>
         <p class="fine-print">Only admins need this. People using the extension never sign in.</p>
       </form>
     </main>
@@ -39,8 +40,10 @@
           </div>
         </div>
         <div class="topbar-actions">
+          <div class="segmented compact" id="theme-switch" role="radiogroup" aria-label="Theme"></div>
           <button id="sample-button" class="button ghost" type="button">Load 10 sample events</button>
           <button id="export-button" class="button ghost" type="button">Export CSV</button>
+          <button id="settings-button" class="button ghost" type="button">Settings</button>
           <button id="lock-button" class="button subtle" type="button">Lock</button>
         </div>
       </header>
@@ -93,6 +96,13 @@
             <header class="panel-head">
               <h2>Recent events</h2>
               <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
+              <input
+                id="search"
+                class="search"
+                type="search"
+                placeholder="Search titles and sites"
+                aria-label="Search recent events"
+              />
             </header>
             <div class="table-wrap">
               <table class="table">
@@ -109,6 +119,10 @@
                 <tbody id="recent-table"></tbody>
               </table>
             </div>
+            <footer id="table-foot" class="table-foot">
+              <p class="muted small" id="table-count" aria-live="polite"></p>
+              <button id="show-more-button" class="link-button" type="button">Show more</button>
+            </footer>
           </article>
         </section>
       </main>
@@ -126,6 +140,54 @@
       </section>
     </div>
 
+    <!-- Settings: change the passcode, erase data. -->
+    <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
+      <div class="dialog-body">
+        <h2 id="settings-title">Settings</h2>
+        <form id="passcode-form" class="dialog-section" novalidate>
+          <h3>Change passcode</h3>
+          <label class="field">
+            <span class="label">Current passcode</span>
+            <input id="current-passcode" type="password" autocomplete="current-password" required />
+          </label>
+          <label class="field">
+            <span class="label">New passcode</span>
+            <input id="new-passcode" type="password" autocomplete="new-password" required />
+          </label>
+          <label class="field">
+            <span class="label">Confirm new passcode</span>
+            <input id="confirm-passcode" type="password" autocomplete="new-password" required />
+          </label>
+          <p id="passcode-message" role="status" hidden></p>
+          <div class="dialog-actions">
+            <button id="passcode-submit" class="button primary" type="submit">Change passcode</button>
+          </div>
+        </form>
+        <section class="dialog-section">
+          <h3>Erase analytics</h3>
+          <p class="muted small">Deletes every recorded event in this browser. The passcode stays the same.</p>
+          <div class="dialog-actions">
+            <button id="erase-button" class="button danger" type="button">Erase all analytics</button>
+          </div>
+        </section>
+        <div class="dialog-actions">
+          <button id="settings-close" class="button ghost" type="button">Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Asks before anything that can't be undone. -->
+    <dialog id="confirm-dialog" class="dialog" aria-labelledby="confirm-title">
+      <form method="dialog" class="dialog-body">
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-message" class="muted"></p>
+        <div class="dialog-actions">
+          <button class="button ghost" value="cancel" type="submit">Cancel</button>
+          <button id="confirm-accept" class="button danger" value="confirm" type="submit"></button>
+        </div>
+      </form>
+    </dialog>
+
     <div id="tooltip" class="tooltip" role="status" hidden></div>
 
     <script src="../lib/dom.js"></script>
@@ -133,6 +195,7 @@
     <script src="../lib/analytics.js"></script>
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/admin-auth.js"></script>
+    <script src="../lib/settings.js"></script>
     <script src="charts.js"></script>
     <script src="dashboard.js"></script>
   </body>

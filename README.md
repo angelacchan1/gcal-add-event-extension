@@ -3,9 +3,12 @@
 A Chrome extension that turns any event you see on a web page into a Google Calendar event.
 **Right-click → done.** No sign-up, no login, no API keys.
 
-- **Highlight text** → right-click → **Add "…" to Google Calendar**
-- **Screenshot** → right-click anywhere → **Screenshot an event → Google Calendar** → drag a box around the event
-- Check the card (title, date, time, location, **category**) → **Add to Calendar** → Google Calendar opens pre-filled → **Save**
+- **Highlight text** → right-click → **Add "…" to Google Calendar** (works inside embedded frames too)
+- **Screenshot** → right-click anywhere → **Screenshot an event → Google Calendar** → drag a box around the event.
+  Text inside pictures (flyers, posters) is read with built-in **OCR** that runs on your computer.
+- Check the card (title, start/end, time zone, repeat, location, **category**) → **Add to Calendar** → Google
+  Calendar opens pre-filled → **Save**
+- Highlight or screenshot a **list of events** and the card finds each one: add them one at a time or **Add all**.
 
 Admins get a passcode-protected **analytics dashboard** (right-click the toolbar icon → **Analytics dashboard (admin)**).
 
@@ -22,14 +25,15 @@ After editing code, click the ↻ reload button on the extension card in `chrome
 
 ## Use
 
-| Action                     | How                                                                             |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| Add highlighted text       | Highlight the event → right-click → **Add "…" to Google Calendar**              |
-| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → drag a box   |
-| Shortcut / toolbar icon    | **Ctrl+Shift+4** (Mac: **Control+Shift+4**) or click the icon → screenshot mode |
-| Cancel                     | **Esc**                                                                         |
-| Add the event              | **Add to Calendar**, or **Cmd/Ctrl+Enter**                                      |
-| Open the dashboard (admin) | Right-click the toolbar icon → **Analytics dashboard (admin)** (or **Options**) |
+| Action                     | How                                                                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Add highlighted text       | Highlight the event → right-click → **Add "…" to Google Calendar**                                                                       |
+| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → drag a box                                                            |
+| Shortcut / toolbar icon    | **Ctrl+Shift+4** (Mac: **Control+Shift+4**) or click the icon: uses the highlighted text if there is some, otherwise starts a screenshot |
+| Cancel                     | **Esc**                                                                                                                                  |
+| Add the event              | **Add to Calendar**, or **Cmd/Ctrl+Enter**                                                                                               |
+| Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                                                         |
+| Open the dashboard (admin) | Right-click the toolbar icon → **Analytics dashboard (admin)** (or **Options**)                                                          |
 
 ### Categories
 
@@ -47,9 +51,19 @@ Every event gets one category, suggested automatically and changeable in the car
 ### What it understands
 
 - **Dates:** `Oct 16`, `October 16, 2026`, `16 Oct`, `10/16`, `2026-10-16`, `today`, `tomorrow`, `Friday`, `next Tue`
-- **Times:** `7pm`, `7:30 PM`, `7-9pm`, `11-1pm`, `10am to 2pm`, `18:00-20:00`, `noon`
-- **Locations:** `Location: …` / `Where: …` labels, `@ Place`, street addresses, Zoom / Meet / Teams links
+- **Multi-day events:** `Oct 16–18`, `Oct 30 – Nov 2`, `16–18 October`, `10/16 - 10/18`
+- **Times:** `7pm`, `7:30 PM`, `7-9pm`, `11-1pm`, `10am to 2pm`, `18:00-20:00`, `noon`, overnight `10pm-2am`
+- **Time zones:** `7pm ET`, `10:30 AM (PST)`, `19:00 CET`, `2pm Central Time`. The event keeps that zone, so
+  Google Calendar shows it at the right local time.
+- **Repeats:** `every Tuesday`, `Tuesdays & Thursdays`, `every other Wednesday`, `Mon–Fri`, `daily at 6am`,
+  `first Friday of every month`, plus an end: `until Dec 10`, `for 6 weeks`, or a span like `Oct 7 – Dec 9`
+- **Locations:** `Location: …` / `Where: …` labels, `@ Place`, `📍 Place`, street addresses, Zoom / Meet / Teams links
+- **Titles** are cleaned up: `Fall Mixer — Fri, Oct 16 · 7pm` → `Fall Mixer`.
+- Dates on `RSVP by …`, `Register by …`, `Posted …` lines are ignored when finding the event's date.
 - No time → all-day event. No end time → one hour long. A year-less date that's already passed → next year.
+
+The card works like Google Calendar's own editor: moving the start moves the end with it, and "Weekly on
+Tuesday" becomes "Weekly on Wednesday" if you move the event to a Wednesday.
 
 ## Analytics dashboard (admin)
 
@@ -66,7 +80,12 @@ The dashboard is the extension's options page. The first time it's opened, the a
 - Top sites events came from
 - Recent events table
 
-**Tools:** _Load 10 sample events_ (to preview; removable with _Remove sample data_), _Export CSV_, _Lock_.
+**Tools:** _Load 10 sample events_ (to preview; removable with _Remove sample data_), _Export CSV_, _Lock_,
+a **search** box and _Show more_ for the events table, an **Auto / Light / Dark** theme switch (the event card
+uses the same setting), and **Settings** to change the passcode or erase all analytics.
+
+**Forgot the passcode?** The unlock screen has a reset link. Because there's no recovery email, resetting also
+erases the analytics in that browser, so it can't be used to get around the passcode.
 
 **What's recorded per event:** time added, title (max 80 characters), category, capture method, event date,
 start time, and the site's hostname. Captured page text and screenshots are **never** stored.
@@ -77,10 +96,12 @@ start time, and the site's hostname. Captured page text and screenshots are **ne
 
 ## Limitations
 
-- **Highlight mode is a basic version:** it handles one event per selection on regular pages; selections inside
-  iframes and multi-event selections aren't handled yet.
-- **Screenshot mode** reads the page's real text (and image alt text) inside the box and shows the screenshot
-  as a preview. Text that only exists inside an image (e.g. a flyer) isn't read yet (needs OCR).
+- **Frames from other sites:** Chrome doesn't let extensions read them directly. Highlighting there still works
+  (using Chrome's copy of the text, without line breaks), and screenshots of them are read with OCR.
+- **OCR** reads printed English text well; handwriting, heavily stylized fonts, or very small text may need fixing
+  in the card. The first read after starting Chrome takes about a second longer while the engine loads.
+- **Splitting lists into events** is a best guess from the layout. If it splits something that's really one event,
+  click **Make it one event**.
 - Chrome blocks extensions on `chrome://` pages, the Chrome Web Store, and its built-in PDF viewer. The toolbar
   icon shows a red **!** there.
 
@@ -92,20 +113,22 @@ right-click menu / shortcut / icon
       ▼
 background.js ── injects content scripts into the active tab with { mode: screenshot | highlight }
       │
-      ├── highlight:  selected text
+      ├── highlight:  selected text (read from the frame it's in when needed)
       └── screenshot: selection-overlay.js → box
-                      text-extractor.js → text inside the box
-                      screenshot.js → captureVisibleTab, cropped to the box (preview)
+                      text-extractor.js → page text inside the box (+ same-site frames), share of pictures
+                      screenshot.js → captureVisibleTab, cropped to the box (preview + sharp copy for OCR)
+                      mostly pictures? → offscreen/ocr.js reads the text with Tesseract (on this computer)
       │
       ▼
-event-parser.js + date-parser.js → title, date, times, location
+event-parser.js → one or more drafts: title, dates, times, location
+  date-parser.js, time-zones.js, recurrence.js → dates and spans, time zone, repeat rule
 categories.js → suggested category
       │
       ▼
-event-panel.js ── user reviews / edits / picks category
+event-panel.js ── user reviews / edits / picks category (pages through several events)
       │
       ▼
-calendar-url.js ── validated Google Calendar TEMPLATE link
+calendar-url.js ── validated Google Calendar TEMPLATE link (dates, ctz, recur=RRULE)
       │
       ▼
 background.js ── opens it (calendar.google.com only) and logs an analytics record
@@ -118,22 +141,29 @@ dashboard/ ── admin views analytics (passcode-gated, live-updating)
 
 ```
 manifest.json                   Extension config (Manifest V3)
-src/background.js               Service worker: menus, shortcut, injection, capture, opening Calendar, logging
+src/background.js               Service worker: menus, shortcut, injection, capture, OCR, opening Calendar, logging
 src/lib/                        Shared logic (all pure logic is unit tested)
-  date-parser.js                Dates and times from free text
-  event-parser.js               Builds an event draft (title, location, …)
+  date-parser.js                Dates, multi-day spans, and times from free text
+  time-zones.js                 Time zones in text ("7pm ET") and zone conversions
+  recurrence.js                 Repeating events: detection, menu choices, RRULE
+  event-parser.js               Builds event drafts (title, location, …) and splits lists of events
   categories.js                 Category list + keyword/time suggestions
   calendar-url.js               Validates the event and builds the Calendar link
+  settings.js                   Theme setting shared by the card and dashboard
   analytics.js                  Analytics records, summaries, sample data, CSV export
   analytics-store.js            Record storage (injected storage area; swappable for a server)
   admin-auth.js                 Admin passcode (salted PBKDF2-SHA256)
   dom.js                        Tiny safe DOM helpers
 src/content/                    Runs inside the web page
   selection-overlay.js          Drag-to-select overlay
-  text-extractor.js             Reads text inside the selected box
+  text-extractor.js             Reads text inside the selected box; measures how much is pictures
   screenshot.js                 Crops the tab capture to the box
+  progress.js                   "Reading the text in the image…" indicator
   event-panel.js                The event card (shadow DOM, light/dark)
   main.js                       Wires the steps together for each mode
+src/offscreen/                  Hidden page that runs OCR (the service worker can't run it itself)
+vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
+scripts/vendor-ocr.js           Copies the OCR engine from node_modules into vendor/
 src/dashboard/                  Admin analytics page (options page)
   dashboard.html / .css / .js
   charts.js                     Dependency-free chart components
@@ -144,8 +174,11 @@ icons/                          Toolbar and store icons
 ### Design decisions
 
 - **No login for users.** Everything works from the right-click menu.
-- **Minimal permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`. No host permissions: the
-  extension can only touch a page after the user right-clicks, presses the shortcut, or clicks the icon there.
+- **Minimal permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR). No host
+  permissions: the extension can only touch a page after the user right-clicks, presses the shortcut, or clicks
+  the icon there.
+- **OCR stays on the device.** Tesseract.js and its English model ship inside the extension (about 7 MB), so
+  screenshots are never uploaded. The engine starts on demand and shuts down after a minute of not being used.
 - **No credentials.** Uses Google Calendar's public create-event link, not the Calendar API.
 - **Safe rendering.** Page text is only set via `textContent` / `value`, never `innerHTML`. UI lives in a closed
   shadow DOM. The background only opens `https://calendar.google.com/calendar/render` links.
@@ -155,15 +188,16 @@ icons/                          Toolbar and store icons
   server-side auth once analytics move to a backend.
 - **Accessible charts.** Validated color-blind-safe palette in fixed category order, direct labels, keyboard
   focus and tooltips on every bar, and a table view.
-- **No build step, no runtime dependencies.** Each file registers on `globalThis.SnapCal` in the browser and uses
-  `module.exports` under Node for tests.
+- **No build step.** Each file registers on `globalThis.SnapCal` in the browser and uses `module.exports` under
+  Node for tests. The only third-party code is the bundled OCR engine in `vendor/` (Apache-2.0, licenses included).
 
 ## Development
 
 Requires Node.js 20+.
 
 ```bash
-npm install          # dev tools only (ESLint, Prettier)
+npm install          # dev tools (ESLint, Prettier) and the OCR packages
+npm run vendor       # copy the OCR engine into vendor/ (only needed after updating tesseract.js)
 npm test             # unit tests
 npm run lint         # ESLint
 npm run format       # Prettier
@@ -173,7 +207,8 @@ npm run package      # zip for the Chrome Web Store
 
 ## Roadmap
 
-- [ ] Highlight mode: multi-event selections, iframes
-- [ ] OCR for text inside images (bundled Tesseract.js)
-- [ ] Backend for cross-user analytics (replace `analytics-store.js` with a remote store)
-- [ ] Recurring events ("every Tuesday")
+- [x] Highlight mode: multi-event selections, iframes
+- [x] OCR for text inside images (bundled Tesseract.js)
+- [x] Recurring events ("every Tuesday")
+- [ ] Backend for cross-user analytics (replace `analytics-store.js` with a remote store). Needs a server and
+      hosting account, and a privacy policy, since events would leave the user's browser.

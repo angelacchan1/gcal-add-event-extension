@@ -1,68 +1,45 @@
 /* ---------- Design tokens ---------- */
+/* Each color is light-dark(light value, dark value). The theme follows the system
+   unless the admin picks Light or Dark, which sets data-theme on <html>. */
 :root {
-  color-scheme: light;
-  --bg: #f3f6fc;
-  --bg-glow: rgba(59, 130, 246, 0.12);
-  --surface: #ffffff;
-  --surface-muted: #f1f5fb;
-  --border: #e1e8f4;
-  --text: #0f172a;
-  --text-secondary: #42526e;
-  --text-muted: #6b7a94;
-  --accent: #2563eb;
-  --accent-strong: #1d4ed8;
-  --accent-soft: #e8f0fe;
-  --focus: rgba(37, 99, 235, 0.3);
-  --grid: #e9eef7;
-  --good: #067647;
-  --good-bg: #e7f6ee;
-  --bad: #b42318;
-  --bad-bg: #fdecec;
-  --shadow: 0 1px 2px rgba(15, 35, 95, 0.05), 0 8px 24px -12px rgba(15, 35, 95, 0.15);
+  color-scheme: light dark;
+  --bg: light-dark(#f3f6fc, #070d1c);
+  --bg-glow: light-dark(rgba(59, 130, 246, 0.12), rgba(37, 99, 235, 0.22));
+  --surface: light-dark(#ffffff, #0d1528);
+  --surface-muted: light-dark(#f1f5fb, #131e37);
+  --border: light-dark(#e1e8f4, #1d2a47);
+  --text: light-dark(#0f172a, #e6edf9);
+  --text-secondary: light-dark(#42526e, #b6c2d9);
+  --text-muted: light-dark(#6b7a94, #8392ae);
+  --accent: light-dark(#2563eb, #60a5fa);
+  --accent-strong: light-dark(#1d4ed8, #93c5fd);
+  --accent-soft: light-dark(#e8f0fe, #172a4f);
+  --focus: light-dark(rgba(37, 99, 235, 0.3), rgba(96, 165, 250, 0.35));
+  --grid: light-dark(#e9eef7, #1a2742);
+  --good: light-dark(#067647, #6ce9a6);
+  --good-bg: light-dark(#e7f6ee, #0e2e22);
+  --bad: light-dark(#b42318, #fca5a5);
+  --bad-bg: light-dark(#fdecec, #3b1518);
+  --shadow:
+    0 1px 2px light-dark(rgba(15, 35, 95, 0.05), rgba(0, 0, 0, 0.3)),
+    0 8px 24px -12px light-dark(rgba(15, 35, 95, 0.15), rgba(0, 0, 0, 0.6));
+  --backdrop: light-dark(rgba(15, 23, 42, 0.35), rgba(0, 0, 0, 0.6));
 
-  /* Category colors: validated palette (fixed order, light steps). */
-  --cat-fitness: #2a78d6;
-  --cat-before-lunch: #eb6834;
-  --cat-academic: #1baf7a;
-  --cat-social: #eda100;
-  --cat-work: #e87ba4;
-  --cat-other: #94a3b8;
-  --series: #2a78d6;
-  --series-hover: #1c5cab;
+  /* Category colors: validated palette in a fixed order (light steps, then dark steps checked against #111a2e). */
+  --cat-fitness: light-dark(#2a78d6, #3987e5);
+  --cat-before-lunch: light-dark(#eb6834, #d95926);
+  --cat-academic: light-dark(#1baf7a, #199e70);
+  --cat-social: light-dark(#eda100, #c98500);
+  --cat-work: light-dark(#e87ba4, #d55181);
+  --cat-other: light-dark(#94a3b8, #64748b);
+  --series: light-dark(#2a78d6, #3987e5);
+  --series-hover: light-dark(#1c5cab, #6da7ec);
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --bg: #070d1c;
-    --bg-glow: rgba(37, 99, 235, 0.22);
-    --surface: #0d1528;
-    --surface-muted: #131e37;
-    --border: #1d2a47;
-    --text: #e6edf9;
-    --text-secondary: #b6c2d9;
-    --text-muted: #8392ae;
-    --accent: #60a5fa;
-    --accent-strong: #93c5fd;
-    --accent-soft: #172a4f;
-    --focus: rgba(96, 165, 250, 0.35);
-    --grid: #1a2742;
-    --good: #6ce9a6;
-    --good-bg: #0e2e22;
-    --bad: #fca5a5;
-    --bad-bg: #3b1518;
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -16px rgba(0, 0, 0, 0.6);
-
-    /* Same hues, dark steps (validated against #111a2e). */
-    --cat-fitness: #3987e5;
-    --cat-before-lunch: #d95926;
-    --cat-academic: #199e70;
-    --cat-social: #c98500;
-    --cat-work: #d55181;
-    --cat-other: #64748b;
-    --series: #3987e5;
-    --series-hover: #6da7ec;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 /* ---------- Base ---------- */
@@ -186,7 +163,8 @@ h2 {
   font-weight: 600;
   color: var(--text-secondary);
 }
-input {
+input,
+select {
   width: 100%;
   padding: 11px 12px;
   border: 1px solid var(--border);
@@ -195,18 +173,31 @@ input {
   color: var(--text);
   font: inherit;
 }
-input:focus {
+input:focus,
+select:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--focus);
 }
-.form-error {
+.form-error,
+.form-success {
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--bad-bg);
   color: var(--bad);
   font-size: 13px;
   text-align: left;
+}
+.form-success {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.button.danger {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.button.danger:hover {
+  border-color: var(--bad);
 }
 
 /* ---------- Admin gate ---------- */
@@ -238,6 +229,9 @@ input:focus {
   font-size: 12px;
   color: var(--text-muted);
 }
+.gate-card .link-button {
+  justify-self: center;
+}
 
 /* ---------- Layout ---------- */
 .topbar {
@@ -268,8 +262,13 @@ input:focus {
 }
 .topbar-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.segmented.compact button {
+  padding: 5px 10px;
+  font-size: 12px;
 }
 .content,
 .empty {
@@ -484,7 +483,8 @@ input:focus {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding: 0 12%;
+  min-width: 0;
+  padding: 0; /* percentage padding would be measured against the whole chart, so the bar sets its own width */
   border: 0;
   background: transparent;
   cursor: default;
@@ -495,7 +495,7 @@ input:focus {
   background: var(--surface-muted);
 }
 .bar {
-  width: 100%;
+  width: 76%;
   max-width: 44px;
   min-height: 0;
   border-radius: 4px 4px 0 0;
@@ -662,6 +662,62 @@ input:focus {
   color: var(--text-muted);
   padding: 28px;
 }
+.search {
+  width: min(260px, 100%);
+  padding: 7px 12px;
+  font-size: 13px;
+}
+.table-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+.table-foot[hidden] {
+  display: none;
+}
+
+/* ---------- Dialogs ---------- */
+.dialog {
+  width: min(440px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.45);
+}
+.dialog::backdrop {
+  background: var(--backdrop);
+  backdrop-filter: blur(2px);
+}
+.dialog-body {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+.dialog-body h2 {
+  font-size: 17px;
+}
+.dialog-body h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+.dialog-section {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
 
 /* ---------- Empty state ---------- */
 .empty {
@@ -723,6 +779,12 @@ input:focus {
   }
   .topbar {
     flex-wrap: wrap;
+  }
+  .panel-head {
+    flex-wrap: wrap;
+  }
+  .search {
+    width: 100%;
   }
   .kpis {
     grid-template-columns: 1fr;

@@ -184,6 +184,13 @@ describe("analytics store", () => {
     assert.equal(stored[0].id, "3");
   });
 
+  test("erases every record", async () => {
+    const store = createAnalyticsStore(fakeStorage());
+    await store.addRecords(buildSampleRecords(NOW));
+    await store.clear();
+    assert.deepEqual(await store.getRecords(), []);
+  });
+
   test("returns an empty list for missing or corrupted data", async () => {
     const storage = fakeStorage();
     storage.data.analyticsRecords = "corrupted";

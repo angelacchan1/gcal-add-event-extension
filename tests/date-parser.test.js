@@ -1,6 +1,16 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { findDate, findTimeRange, formatIsoDate, addMinutes } = require("../src/lib/date-parser.js");
+const {
+  findDate,
+  findDateRange,
+  findTimeRange,
+  formatIsoDate,
+  addMinutes,
+  addDays,
+  daysBetween,
+  minutesBetween,
+  shiftDateTime,
+} = require("../src/lib/date-parser.js");
 
 // Sunday, October 4, 2026 — a fixed "today" so tests never depend on the clock.
 const NOW = new Date(2026, 9, 4, 12, 0);
@@ -75,8 +85,50 @@ describe("findTimeRange", () => {
   });
 });
 
-describe("addMinutes", () => {
-  test("wraps past midnight", () => {
+describe("findDateRange", () => {
+  const rangeOf = (text) => {
+    const { start, end } = findDateRange(text, NOW);
+    return [start && formatIsoDate(start), end && formatIsoDate(end)];
+  };
+
+  test("reads multi-day spans", () => {
+    assert.deepEqual(rangeOf("Fall Break Oct 16–18"), ["2026-10-16", "2026-10-18"]);
+    assert.deepEqual(rangeOf("October 16-18, 2027"), ["2027-10-16", "2027-10-18"]);
+    assert.deepEqual(rangeOf("Oct 30 – Nov 2"), ["2026-10-30", "2026-11-02"]);
+    assert.deepEqual(rangeOf("16 to 18 October"), ["2026-10-16", "2026-10-18"]);
+    assert.deepEqual(rangeOf("10/16 - 10/18"), ["2026-10-16", "2026-10-18"]);
+    assert.deepEqual(rangeOf("2026-10-16 to 2026-10-18"), ["2026-10-16", "2026-10-18"]);
+  });
+
+  test("rolls into the next year for spans across New Year", () => {
+    assert.deepEqual(rangeOf("Winter break Dec 30 – Jan 2"), ["2026-12-30", "2027-01-02"]);
+  });
+
+  test("doesn't mistake a time for the end of a span", () => {
+    assert.deepEqual(rangeOf("Oct 16 - 7pm"), ["2026-10-16", null]);
+    assert.deepEqual(rangeOf("Oct 16 7-9pm"), ["2026-10-16", null]);
+    assert.deepEqual(rangeOf("Oct 16-18:00"), ["2026-10-16", null]);
+  });
+
+  test("falls back to a single date", () => {
+    assert.deepEqual(rangeOf("Fri, Oct 16 · 7pm"), ["2026-10-16", null]);
+    assert.deepEqual(rangeOf("nothing here"), [null, null]);
+  });
+});
+
+describe("date arithmetic", () => {
+  test("adds days across months and years", () => {
+    assert.equal(addDays("2026-12-31", 1), "2027-01-01");
+    assert.equal(addDays("2026-03-01", -1), "2026-02-28");
+    assert.equal(daysBetween("2026-10-16", "2026-11-02"), 17);
+  });
+
+  test("measures and shifts date-times", () => {
+    assert.equal(minutesBetween("2026-10-16", "22:00", "2026-10-17", "01:00"), 180);
+    assert.deepEqual(shiftDateTime("2026-10-16", "23:30", 90), { date: "2026-10-17", time: "01:00" });
+  });
+
+  test("addMinutes wraps past midnight", () => {
     assert.equal(addMinutes("23:30", 60), "00:30");
   });
 });

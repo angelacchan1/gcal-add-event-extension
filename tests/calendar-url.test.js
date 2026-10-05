@@ -57,10 +57,45 @@ describe("buildCalendarUrl", () => {
   });
 });
 
+describe("buildCalendarUrl: end dates, time zones, repeats", () => {
+  test("spans several days for multi-day events", () => {
+    const allDay = paramsOf(buildCalendarUrl({ ...BASE_EVENT, allDay: true, endDate: "2026-10-18" }));
+    assert.equal(allDay.get("dates"), "20261016/20261019");
+    const timed = paramsOf(buildCalendarUrl({ ...BASE_EVENT, endDate: "2026-10-18", endTime: "17:00" }, "UTC"));
+    assert.equal(timed.get("dates"), "20261016T190000/20261018T170000");
+  });
+
+  test("uses the event's own time zone over the default", () => {
+    const params = paramsOf(buildCalendarUrl({ ...BASE_EVENT, timeZone: "Europe/Paris" }, "America/New_York"));
+    assert.equal(params.get("ctz"), "Europe/Paris");
+  });
+
+  test("adds a repeat rule", () => {
+    const repeat = { freq: "WEEKLY", interval: 1, byDay: ["FR"], until: "2026-12-11" };
+    const params = paramsOf(buildCalendarUrl({ ...BASE_EVENT, repeat }, "America/New_York"));
+    assert.equal(params.get("recur"), "RRULE:FREQ=WEEKLY;BYDAY=FR;UNTIL=20261212T045959Z");
+  });
+});
+
 describe("validateEvent", () => {
   test("requires times unless the event is all day", () => {
     assert.deepEqual(validateEvent({ ...BASE_EVENT, startTime: "" }), ["Pick a start time, or choose All day."]);
     assert.deepEqual(validateEvent({ ...BASE_EVENT, startTime: "", endTime: "", allDay: true }), []);
+  });
+
+  test("rejects events that end before they start", () => {
+    assert.deepEqual(validateEvent({ ...BASE_EVENT, endDate: "2026-10-16", endTime: "18:00" }), [
+      "The event ends before it starts.",
+    ]);
+    assert.deepEqual(validateEvent({ ...BASE_EVENT, allDay: true, endDate: "2026-10-15" }), [
+      "The event ends before it starts.",
+    ]);
+  });
+
+  test("rejects unknown time zones and bad repeats", () => {
+    assert.deepEqual(validateEvent({ ...BASE_EVENT, timeZone: "Nowhere/Land" }), ["Pick a valid time zone."]);
+    const repeat = { freq: "WEEKLY", interval: 1, byDay: [], until: "2026-10-01" };
+    assert.deepEqual(validateEvent({ ...BASE_EVENT, repeat }), ["The repeat end date is before the event starts."]);
   });
 });
 

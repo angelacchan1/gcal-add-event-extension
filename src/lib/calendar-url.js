@@ -7,6 +7,12 @@
 (function (global) {
   "use strict";
 
+  const load = (name, file) => (typeof require === "function" ? require(file) : global.SnapCal[name]);
+  /** @type {typeof import("./recurrence.js")} */
+  const recurrence = load("recurrence", "./recurrence.js");
+  /** @type {typeof import("./time-zones.js")} */
+  const timeZones = load("timeZones", "./time-zones.js");
+
   const CALENDAR_BASE_URL = "https://calendar.google.com/calendar/render";
   // Browsers and Google both cap URL length; keep the details field well under it.
   const MAX_DETAILS_LENGTH = 1500;
@@ -33,17 +39,31 @@
 
   /**
    * Formats the `dates` parameter Google expects.
-   * All-day:  20261016/20261017       (end date is exclusive)
-   * Timed:    20261016T190000/20261016T210000  (local time + ctz param)
+   * All-day:  20261016/20261019       (end date is exclusive)
+   * Timed:    20261016T190000/20261016T210000  (wall-clock time + ctz param)
    *
-   * @param {{ date: string, startTime: string, endTime: string, allDay: boolean }} event
+   * @param {{ date: string, endDate?: string, startTime: string, endTime: string, allDay: boolean }} event
    * @returns {string}
    */
-  function formatDatesParam({ date, startTime, endTime, allDay }) {
-    if (allDay) return `${shiftCompactDate(date, 0)}/${shiftCompactDate(date, 1)}`;
-    // An end earlier than the start means the event runs past midnight.
-    const endDayOffset = endTime <= startTime ? 1 : 0;
-    return `${shiftCompactDate(date, 0)}T${compactTime(startTime)}/${shiftCompactDate(date, endDayOffset)}T${compactTime(endTime)}`;
+  function formatDatesParam({ date, endDate, startTime, endTime, allDay }) {
+    if (allDay) return `${shiftCompactDate(date, 0)}/${shiftCompactDate(endDate || date, 1)}`;
+    // Without an end date, an end earlier than the start means the event runs past midnight.
+    const endDayOffset = endDate ? 0 : endTime <= startTime ? 1 : 0;
+    const endDay = shiftCompactDate(endDate || date, endDayOffset);
+    return `${shiftCompactDate(date, 0)}T${compactTime(startTime)}/${endDay}T${compactTime(endTime)}`;
+  }
+
+  /**
+   * @param {import("./event-parser.js").EventDraft} event
+   * @returns {string|null} a problem with the end, or null
+   */
+  function endProblem(event) {
+    if (!event.endDate) return null;
+    if (!ISO_DATE.test(event.endDate)) return "Pick an end date.";
+    const endsBeforeStart = event.allDay
+      ? event.endDate < event.date
+      : `${event.endDate}T${event.endTime}` <= `${event.date}T${event.startTime}`;
+    return endsBeforeStart ? "The event ends before it starts." : null;
   }
 
   /**
@@ -59,6 +79,12 @@
       if (!CLOCK_TIME.test(event.startTime ?? "")) problems.push("Pick a start time, or choose All day.");
       if (!CLOCK_TIME.test(event.endTime ?? "")) problems.push("Pick an end time, or choose All day.");
     }
+    if (problems.length === 0) {
+      const end = endProblem(event);
+      if (end) problems.push(end);
+    }
+    if (event.timeZone && !timeZones.isValidTimeZone(event.timeZone)) problems.push("Pick a valid time zone.");
+    problems.push(...recurrence.validateRecurrence(event.repeat, event.date));
     return problems;
   }
 
@@ -71,20 +97,24 @@
   /**
    * Builds the Google Calendar link for a validated event.
    * @param {import("./event-parser.js").EventDraft} event
-   * @param {string} [timeZone] IANA zone; defaults to the browser's
+   * @param {string} [defaultTimeZone] IANA zone used when the event doesn't name one; defaults to the browser's
    * @returns {string}
    * @throws {Error} if the event fails validation
    */
-  function buildCalendarUrl(event, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  function buildCalendarUrl(event, defaultTimeZone = timeZones.browserTimeZone()) {
     const problems = validateEvent(event);
     if (problems.length > 0) throw new Error(problems.join(" "));
 
+    const timeZone = event.timeZone || defaultTimeZone;
     const params = new URLSearchParams({
       action: "TEMPLATE",
       text: clip(event.title, MAX_FIELD_LENGTH),
       dates: formatDatesParam(event),
     });
     if (!event.allDay && timeZone) params.set("ctz", timeZone);
+    if (event.repeat) {
+      params.set("recur", recurrence.toRRule(event.repeat, { date: event.date, allDay: event.allDay, timeZone }));
+    }
     if (event.location?.trim()) params.set("location", clip(event.location, MAX_FIELD_LENGTH));
     if (event.details?.trim()) params.set("details", clip(event.details, MAX_DETAILS_LENGTH));
 

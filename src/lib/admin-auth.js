@@ -51,32 +51,50 @@
    * @param {{ get(key: string): Promise<Record<string, any>>, set(items: Record<string, any>): Promise<void> }} storageArea
    */
   function createAdminAuth(storageArea) {
-    return {
-      async hasPasscode() {
-        const stored = await storageArea.get(STORAGE_KEY);
-        return Boolean(stored[STORAGE_KEY]?.hash);
-      },
+    async function hasPasscode() {
+      const stored = await storageArea.get(STORAGE_KEY);
+      return Boolean(stored[STORAGE_KEY]?.hash);
+    }
 
-      /** @param {string} passcode */
-      async setPasscode(passcode) {
-        const problem = validatePasscode(passcode);
-        if (problem) throw new Error(problem);
-        const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
-        const hash = await deriveHash(passcode, salt, ITERATIONS);
-        await storageArea.set({ [STORAGE_KEY]: { hash, salt: toHex(salt), iterations: ITERATIONS } });
-      },
+    /** @param {string} passcode */
+    async function setPasscode(passcode) {
+      const problem = validatePasscode(passcode);
+      if (problem) throw new Error(problem);
+      const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+      const hash = await deriveHash(passcode, salt, ITERATIONS);
+      await storageArea.set({ [STORAGE_KEY]: { hash, salt: toHex(salt), iterations: ITERATIONS } });
+    }
 
-      /**
-       * @param {string} passcode
-       * @returns {Promise<boolean>}
-       */
-      async verifyPasscode(passcode) {
-        const stored = (await storageArea.get(STORAGE_KEY))[STORAGE_KEY];
-        if (!stored?.hash || typeof passcode !== "string") return false;
-        const hash = await deriveHash(passcode, fromHex(stored.salt), stored.iterations);
-        return constantTimeEqual(hash, stored.hash);
-      },
-    };
+    /**
+     * @param {string} passcode
+     * @returns {Promise<boolean>}
+     */
+    async function verifyPasscode(passcode) {
+      const stored = (await storageArea.get(STORAGE_KEY))[STORAGE_KEY];
+      if (!stored?.hash || typeof passcode !== "string") return false;
+      const hash = await deriveHash(passcode, fromHex(stored.salt), stored.iterations);
+      return constantTimeEqual(hash, stored.hash);
+    }
+
+    /**
+     * Replaces the passcode; the current one must be right.
+     * @param {string} currentPasscode
+     * @param {string} newPasscode
+     */
+    async function changePasscode(currentPasscode, newPasscode) {
+      if (!(await verifyPasscode(currentPasscode))) throw new Error("Your current passcode isn't right.");
+      await setPasscode(newPasscode);
+    }
+
+    /**
+     * Forgets the passcode so a new one can be created. Callers must erase the
+     * data it protects at the same time, or this would bypass the gate.
+     */
+    async function clearPasscode() {
+      await storageArea.set({ [STORAGE_KEY]: null });
+    }
+
+    return { hasPasscode, setPasscode, verifyPasscode, changePasscode, clearPasscode };
   }
 
   const api = { createAdminAuth, validatePasscode, MIN_PASSCODE_LENGTH };
