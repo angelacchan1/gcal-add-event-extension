@@ -27,6 +27,12 @@ describe("suggestCategory", () => {
     assert.equal(suggestCategory({ title: "Classical concert" }), "social"); // "concert", not "class"
     assert.equal(suggestCategory({ title: "Labor Day" }), "other"); // "Labor" is not "lab"
   });
+
+  test("music nights and markets are Social", () => {
+    assert.equal(suggestCategory({ title: "Jazz on the Quad" }), "social");
+    assert.equal(suggestCategory({ title: "Night Market" }), "social");
+    assert.equal(suggestCategory({ title: "Live music at the pub" }), "social");
+  });
 });
 
 describe("category helpers", () => {

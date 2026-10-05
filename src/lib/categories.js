@@ -43,7 +43,7 @@
     {
       id: "social",
       pattern:
-        /\b(party|mixer|dinner|lunch|drinks|brunch|birthday|social|hangout|hang out|concert|game night|board games|festival|potluck|happy hour|formal|gala|banquet|movie|movies|film screening|open mic|karaoke|trivia|costume|picnic|bonfire|showcase|reception|meetup|meet-up)\b/i,
+        /\b(party|mixer|dinner|lunch|drinks|brunch|birthday|social|hangout|hang out|concert|jazz|live music|game night|board games|festival|potluck|happy hour|formal|gala|banquet|movie|movies|film screening|open mic|karaoke|trivia|costume|picnic|bonfire|night market|farmers market|showcase|reception|meetup|meet-up)\b/i,
     },
   ];
 

@@ -42,6 +42,19 @@ describe("tidyTitle", () => {
     assert.equal(tidyTitle("blood drive!"), "Blood drive");
     assert.equal(tidyTitle("Bake sale is"), "Bake sale");
   });
+
+  test("drops a month abbreviation left over from a date column", () => {
+    assert.equal(tidyTitle("Oct Jazz on the Quad"), "Jazz on the Quad");
+    assert.equal(tidyTitle("OCT Night Market"), "Night Market");
+    assert.equal(tidyTitle("Dec. Holiday Party"), "Holiday Party");
+  });
+
+  test("keeps titles that start with a full month name or a lowercase word", () => {
+    assert.equal(tidyTitle("May Day Parade"), "May Day Parade");
+    assert.equal(tidyTitle("March Madness Watch Party"), "March Madness Watch Party");
+    assert.equal(tidyTitle("Octopus Cafe Opening"), "Octopus Cafe Opening");
+    assert.equal(tidyTitle("Oct"), "Oct");
+  });
 });
 
 describe("titleFromLine", () => {

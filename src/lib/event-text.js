@@ -86,6 +86,9 @@
 
   const EMOJI = /\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\u{20E3}/gu;
   const TRAILING_FILLER = /(?:\s+(?:is|are|will|be|on|at|from|by|this|next|starting|beginning|in|to|@|the))+\s*$/i;
+  // A month left over from a date column beside the title ("OCT" above "16" reads as "Oct Jazz on the Quad").
+  // Only abbreviations: full names start real titles ("May Day Parade", "March Madness").
+  const LEADING_MONTH_ABBREVIATION = /^(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(?=\p{Lu})/iu;
 
   /** "PUMPKIN CARVING NIGHT" → "Pumpkin Carving Night" (short words stay as they are). */
   function titleCase(text) {
@@ -104,6 +107,7 @@
       .replace(/^[\s,;:·|•~@\-–—!?]+|[\s,;:·|•~@\-–—(]+$/g, "")
       .replace(/[!?.]+$/g, "")
       .replace(TRAILING_FILLER, "")
+      .replace(LEADING_MONTH_ABBREVIATION, "")
       .trim();
     const letters = title.replace(/[^\p{L}]/gu, "");
     if (letters.length > 3 && letters === letters.toUpperCase() && /\s/.test(title)) title = titleCase(title);
