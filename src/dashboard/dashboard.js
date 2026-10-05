@@ -1,0 +1,405 @@
+/**
+ * Admin analytics dashboard (the extension's options page).
+ *
+ * Flow: passcode gate → load records from chrome.storage.local → render.
+ * Re-renders live whenever a new event is logged.
+ */
+(function (global) {
+  "use strict";
+
+  const { dom, categories, analytics, analyticsStore, adminAuth, charts } = global.SnapCal;
+  const { el } = dom;
+
+  const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
+  const auth = adminAuth.createAdminAuth(chrome.storage.local);
+
+  const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
+  const RANGE_OPTIONS = [7, 14, 30];
+  const RECENT_ROW_LIMIT = 12;
+  const FAILED_ATTEMPT_DELAY_MS = 600;
+
+  const SOURCE_DISPLAY = {
+    screenshot: { label: "Screenshot", color: "var(--cat-fitness)" },
+    highlight: { label: "Highlighted text", color: "var(--cat-before-lunch)" },
+  };
+
+  const state = { range: 14, category: "all", records: [] };
+  const $ = (id) => document.getElementById(id);
+  const tooltip = charts.createTooltip($("tooltip"));
+
+  // ---------- Formatting ----------
+
+  const dayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  const fullDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+
+  /** @param {string} isoDay YYYY-MM-DD, read as a local date */
+  const parseLocalDay = (isoDay) => {
+    const [year, month, day] = isoDay.split("-").map(Number);
+    return new Date(year, month - 1, day);
+  };
+
+  /** @param {string} isoTimestamp */
+  function relativeTime(isoTimestamp) {
+    const minutes = Math.round((new Date(isoTimestamp).getTime() - Date.now()) / 60_000);
+    if (Math.abs(minutes) < 60) return relativeFormatter.format(minutes, "minute");
+    const hours = Math.round(minutes / 60);
+    if (Math.abs(hours) < 24) return relativeFormatter.format(hours, "hour");
+    return relativeFormatter.format(Math.round(hours / 24), "day");
+  }
+
+  /** @param {string|null} time HH:MM */
+  function formatClock(time) {
+    if (!time) return "All day";
+    const [hours, minutes] = time.split(":").map(Number);
+    return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+
+  const categoryColor = (id) => `var(--cat-${categories.isValidCategory(id) ? id : "other"})`;
+  const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
+
+  // ---------- Admin gate ----------
+
+  async function isUnlocked() {
+    const stored = await chrome.storage.session.get(SESSION_UNLOCK_KEY);
+    return stored[SESSION_UNLOCK_KEY] === true;
+  }
+
+  async function showGate() {
+    const isSetup = !(await auth.hasPasscode());
+    $("gate-title").textContent = isSetup ? "Create an admin passcode" : "Admin dashboard";
+    $("gate-subtitle").textContent = isSetup
+      ? "Set this once. You'll need it to open the analytics dashboard."
+      : "Enter the admin passcode to view analytics.";
+    $("gate-confirm-field").hidden = !isSetup;
+    $("gate-passcode").autocomplete = isSetup ? "new-password" : "current-password";
+    $("gate-submit").textContent = isSetup ? "Create passcode" : "Unlock";
+    $("gate").hidden = false;
+    $("gate-passcode").focus();
+
+    let failedAttempts = 0;
+    const showGateError = (message) => {
+      $("gate-error").textContent = message;
+      $("gate-error").hidden = !message;
+    };
+
+    $("gate-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const passcode = $("gate-passcode").value;
+      const submit = $("gate-submit");
+      submit.disabled = true;
+      showGateError("");
+
+      try {
+        if (isSetup) {
+          const problem = adminAuth.validatePasscode(passcode);
+          if (problem) throw new Error(problem);
+          if (passcode !== $("gate-confirm").value) throw new Error("The passcodes don't match.");
+          await auth.setPasscode(passcode);
+        } else if (!(await auth.verifyPasscode(passcode))) {
+          failedAttempts += 1;
+          // Slow down repeated guesses.
+          await new Promise((resolve) => setTimeout(resolve, failedAttempts * FAILED_ATTEMPT_DELAY_MS));
+          throw new Error("That passcode isn't right.");
+        }
+        await chrome.storage.session.set({ [SESSION_UNLOCK_KEY]: true });
+        $("gate").hidden = true;
+        await showApp();
+      } catch (error) {
+        showGateError(error.message);
+        $("gate-passcode").select();
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  // ---------- Filters ----------
+
+  /**
+   * Builds a radio group of buttons with arrow-key navigation.
+   * @param {HTMLElement} container
+   * @param {{ value: any, label: (string|Node)[], className?: string }[]} options
+   * @param {() => any} getSelected
+   * @param {(value: any) => void} onSelect
+   */
+  function renderRadioGroup(container, options, getSelected, onSelect) {
+    const buttons = options.map((option, index) => {
+      const button = el("button", { type: "button", role: "radio", className: option.className ?? "" }, option.label);
+      button.addEventListener("click", () => onSelect(option.value));
+      button.addEventListener("keydown", (event) => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const next = (index + step + options.length) % options.length;
+        onSelect(options[next].value);
+        buttons[next].focus();
+      });
+      return button;
+    });
+    const sync = () =>
+      buttons.forEach((button, index) => {
+        const checked = options[index].value === getSelected();
+        button.setAttribute("aria-checked", String(checked));
+        button.tabIndex = checked ? 0 : -1;
+      });
+    container.replaceChildren(...buttons);
+    sync();
+    return sync;
+  }
+
+  function setUpFilters() {
+    const syncRange = renderRadioGroup(
+      $("range-filter"),
+      RANGE_OPTIONS.map((days) => ({ value: days, label: [`${days} days`] })),
+      () => state.range,
+      (days) => {
+        state.range = days;
+        syncRange();
+        render();
+      }
+    );
+
+    const categoryOptions = [
+      { value: "all", label: ["All"], className: "chip" },
+      ...categories.CATEGORIES.map((category) => ({
+        value: category.id,
+        className: "chip",
+        label: [el("span", { className: "dot", style: { background: categoryColor(category.id) } }), category.label],
+      })),
+    ];
+    const syncCategory = renderRadioGroup(
+      $("category-filter"),
+      categoryOptions,
+      () => state.category,
+      (id) => {
+        state.category = id;
+        syncCategory();
+        render();
+      }
+    );
+  }
+
+  // ---------- Rendering ----------
+
+  function renderKpis(rangeSummary, weekSummary) {
+    const { thisWeek, lastWeek } = weekSummary;
+    const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
+    const screenshotCount = rangeSummary.bySource.find((part) => part.source === "screenshot").count;
+    const screenshotShare = rangeSummary.total === 0 ? 0 : Math.round((screenshotCount / rangeSummary.total) * 100);
+
+    const tile = ({ label, value, foot, featured = false }) =>
+      el("article", { className: `kpi${featured ? " featured" : ""}` }, [
+        el("p", { className: "kpi-label" }, [label]),
+        el("p", { className: "kpi-value" }, [value]),
+        el("p", { className: "kpi-foot" }, foot),
+      ]);
+
+    $("kpis").replaceChildren(
+      tile({
+        label: "Events added",
+        value: String(rangeSummary.total),
+        foot: [`in the last ${state.range} days`],
+        featured: true,
+      }),
+      tile({
+        label: "This week",
+        value: String(thisWeek),
+        foot:
+          change === null
+            ? ["no data for the week before"]
+            : [
+                el("span", { className: `delta ${change >= 0 ? "up" : "down"}` }, [
+                  `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}%`,
+                ]),
+                "vs. last week",
+              ],
+      }),
+      tile({
+        label: "Top category",
+        value: rangeSummary.topCategory?.label ?? "—",
+        foot: rangeSummary.topCategory ? [plural(rangeSummary.topCategory.count, "event")] : ["no events yet"],
+      }),
+      tile({
+        label: "Captured by screenshot",
+        value: `${screenshotShare}%`,
+        foot: [`${100 - screenshotShare}% from highlighted text`],
+      })
+    );
+  }
+
+  function renderTrend(rangeSummary) {
+    const labelEvery = state.range <= 7 ? 1 : state.range <= 14 ? 2 : 5;
+    const lastIndex = rangeSummary.byDay.length - 1;
+    charts.renderColumnChart(
+      $("trend-chart"),
+      rangeSummary.byDay.map(({ day, count }, index) => {
+        const date = parseLocalDay(day);
+        const showLabel = (lastIndex - index) % labelEvery === 0;
+        return {
+          label: dayFormatter.format(date),
+          axisLabel: showLabel ? dayFormatter.format(date) : "",
+          title: fullDayFormatter.format(date),
+          value: count,
+        };
+      }),
+      { tooltip, unit: ["event", "events"] }
+    );
+    const peak = [...rangeSummary.byDay].sort((a, b) => b.count - a.count)[0];
+    $("trend-caption").textContent =
+      peak && peak.count > 0 ? `Busiest day: ${fullDayFormatter.format(parseLocalDay(peak.day))} (${peak.count})` : "";
+  }
+
+  function renderBreakdowns(rangeSummary, categorySummary) {
+    charts.renderBarList(
+      $("category-chart"),
+      categorySummary.byCategory.map((category) => ({
+        label: category.label,
+        value: category.count,
+        color: categoryColor(category.id),
+      }))
+    );
+
+    charts.renderColumnChart(
+      $("time-chart"),
+      rangeSummary.byTimeOfDay.map((bucket) => ({
+        label: bucket.label,
+        title: `${bucket.label} (${bucket.range})`,
+        value: bucket.count,
+      })),
+      { tooltip, unit: ["event", "events"] }
+    );
+
+    charts.renderSplit(
+      $("source-chart"),
+      rangeSummary.bySource.map(({ source, count }) => ({ ...SOURCE_DISPLAY[source], value: count }))
+    );
+
+    const sites = rangeSummary.topSites;
+    if (sites.length === 0) {
+      $("sites-chart").replaceChildren(el("p", { className: "muted small" }, ["No sites in this range."]));
+    } else {
+      charts.renderBarList(
+        $("sites-chart"),
+        sites.map(({ site, count }) => ({ label: site, value: count, color: "var(--series)" }))
+      );
+    }
+  }
+
+  function renderRecentTable(records) {
+    const rows = [...records]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, RECENT_ROW_LIMIT)
+      .map((record) =>
+        el("tr", {}, [
+          el("td", { className: "title" }, [
+            record.title || "Untitled",
+            record.sample ? el("span", { className: "tag-sample" }, ["Sample"]) : null,
+          ]),
+          el("td", {}, [
+            el("span", { className: "pill" }, [
+              el("span", { className: "dot", style: { background: categoryColor(record.category) } }),
+              categories.categoryLabel(record.category),
+            ]),
+          ]),
+          el("td", {}, [`${dayFormatter.format(parseLocalDay(record.eventDate))} · ${formatClock(record.startTime)}`]),
+          el("td", {}, [SOURCE_DISPLAY[record.source]?.label ?? record.source]),
+          el("td", {}, [record.site]),
+          el("td", { title: new Date(record.createdAt).toLocaleString() }, [relativeTime(record.createdAt)]),
+        ])
+      );
+
+    $("recent-table").replaceChildren(
+      ...(rows.length > 0
+        ? rows
+        : [el("tr", { className: "empty-row" }, [el("td", { colSpan: 6 }, ["No events match these filters."])])])
+    );
+  }
+
+  function render() {
+    const now = new Date();
+    const hasData = state.records.length > 0;
+    document.querySelector(".content").hidden = !hasData;
+    $("empty").hidden = hasData;
+    $("sample-button").hidden = state.records.some((record) => record.sample);
+    $("clear-samples-button").hidden = !state.records.some((record) => record.sample);
+    if (!hasData) return;
+
+    const rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (state.range - 1));
+    const inRange = state.records.filter((record) => new Date(record.createdAt) >= rangeStart);
+    const matchesCategory = (record) => state.category === "all" || record.category === state.category;
+
+    const filtered = inRange.filter(matchesCategory);
+    const rangeSummary = analytics.summarize(filtered, { now, days: state.range });
+    const weekSummary = analytics.summarize(state.records.filter(matchesCategory), { now });
+    // The category breakdown ignores the category filter so it always compares all categories.
+    const categorySummary = analytics.summarize(inRange, { now, days: state.range });
+
+    const categoryName = state.category === "all" ? "All categories" : categories.categoryLabel(state.category);
+    $("range-caption").textContent = `${categoryName} · last ${state.range} days`;
+
+    renderKpis(rangeSummary, weekSummary);
+    renderTrend(rangeSummary);
+    renderBreakdowns(rangeSummary, categorySummary);
+    renderRecentTable(filtered);
+  }
+
+  // ---------- Actions ----------
+
+  async function reloadRecords() {
+    state.records = await store.getRecords();
+    render();
+  }
+
+  function downloadCsv() {
+    const blob = new Blob([analytics.toCsv(state.records)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = el("a", { href: url, download: `snap-analytics-${new Date().toISOString().slice(0, 10)}.csv` });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function loadSamples() {
+    await store.addRecords(analytics.buildSampleRecords());
+  }
+
+  async function showApp() {
+    $("app").hidden = false;
+    setUpFilters();
+
+    $("sample-button").addEventListener("click", loadSamples);
+    $("empty-sample-button").addEventListener("click", loadSamples);
+    $("clear-samples-button").addEventListener("click", () => store.removeWhere((record) => record.sample === true));
+    $("export-button").addEventListener("click", downloadCsv);
+    $("lock-button").addEventListener("click", async () => {
+      await chrome.storage.session.remove(SESSION_UNLOCK_KEY);
+      location.reload();
+    });
+
+    // Live updates: any change to the records (new event, samples, clearing) re-renders.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[analyticsStore.STORAGE_KEY]) reloadRecords();
+    });
+    window.addEventListener("scroll", tooltip.hide, { passive: true });
+
+    await reloadRecords();
+  }
+
+  async function init() {
+    try {
+      if (await isUnlocked()) await showApp();
+      else await showGate();
+    } catch (error) {
+      console.error("[Snap Analytics]", error);
+      document.body.replaceChildren(
+        el("p", { className: "form-error", style: { margin: "24px" } }, [
+          `Couldn't load the dashboard: ${error.message}`,
+        ])
+      );
+    }
+  }
+
+  init();
+})(globalThis);

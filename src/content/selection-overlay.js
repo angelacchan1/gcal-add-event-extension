@@ -13,21 +13,22 @@
     .layer {
       position: fixed; inset: 0; z-index: 2147483646;
       cursor: crosshair; user-select: none;
-      background: rgba(15, 23, 42, 0.35);
+      background: rgba(12, 26, 66, 0.38);
     }
     .layer.dragging { background: transparent; }
     .box {
       position: fixed; display: none; pointer-events: none;
-      border: 2px solid #1a73e8; border-radius: 4px;
-      background: rgba(26, 115, 232, 0.08);
-      box-shadow: 0 0 0 100vmax rgba(15, 23, 42, 0.35);
+      border: 2px solid #3b82f6; border-radius: 10px;
+      background: rgba(59, 130, 246, 0.08);
+      box-shadow: 0 0 0 100vmax rgba(12, 26, 66, 0.38), 0 0 0 6px rgba(59, 130, 246, 0.18);
     }
     .hint {
       position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
-      padding: 8px 14px; border-radius: 999px;
-      background: #1f2937; color: #f9fafb;
-      font: 500 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+      padding: 9px 16px; border-radius: 999px;
+      background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff;
+      font: 500 13px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      box-shadow: 0 10px 30px -8px rgba(15, 35, 95, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       pointer-events: none; white-space: nowrap;
     }
     .hint kbd {

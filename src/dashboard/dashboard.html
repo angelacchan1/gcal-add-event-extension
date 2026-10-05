@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GCal Add Event Analytics</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <link rel="stylesheet" href="dashboard.css" />
+  </head>
+  <body>
+    <!-- Admin gate: shown until the passcode is entered (or created on first visit). -->
+    <main id="gate" class="gate" hidden>
+      <form id="gate-form" class="gate-card" novalidate>
+        <img src="../../icons/icon-128.png" alt="" width="56" height="56" class="gate-logo" />
+        <h1 id="gate-title">Admin dashboard</h1>
+        <p id="gate-subtitle" class="muted"></p>
+        <label class="field">
+          <span class="label">Passcode</span>
+          <input id="gate-passcode" type="password" autocomplete="current-password" required />
+        </label>
+        <label id="gate-confirm-field" class="field" hidden>
+          <span class="label">Confirm passcode</span>
+          <input id="gate-confirm" type="password" autocomplete="new-password" />
+        </label>
+        <p id="gate-error" class="form-error" role="alert" hidden></p>
+        <button id="gate-submit" class="button primary block" type="submit">Unlock</button>
+        <p class="fine-print">Only admins need this. People using the extension never sign in.</p>
+      </form>
+    </main>
+
+    <!-- Dashboard -->
+    <div id="app" class="app" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <img src="../../icons/icon-48.png" alt="" width="32" height="32" />
+          <div>
+            <p class="brand-name">GCal Add Event Extension</p>
+            <p class="brand-sub">Analytics</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="sample-button" class="button ghost" type="button">Load 10 sample events</button>
+          <button id="export-button" class="button ghost" type="button">Export CSV</button>
+          <button id="lock-button" class="button subtle" type="button">Lock</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <section class="hero">
+          <div>
+            <h1>Overview</h1>
+            <p class="muted" id="range-caption"></p>
+          </div>
+          <!-- All filters live in one row above the charts. -->
+          <div class="filters" role="toolbar" aria-label="Filters">
+            <div class="segmented" id="range-filter" role="radiogroup" aria-label="Date range"></div>
+            <div class="chip-row" id="category-filter" role="radiogroup" aria-label="Category"></div>
+          </div>
+        </section>
+
+        <section class="kpis" id="kpis" aria-label="Key numbers"></section>
+
+        <section class="grid">
+          <article class="panel span-2">
+            <header class="panel-head">
+              <h2>Events added per day</h2>
+              <p class="muted small" id="trend-caption"></p>
+            </header>
+            <div id="trend-chart" class="chart"></div>
+          </article>
+
+          <article class="panel">
+            <header class="panel-head"><h2>By category</h2></header>
+            <div id="category-chart"></div>
+          </article>
+
+          <article class="panel">
+            <header class="panel-head"><h2>Time of day</h2></header>
+            <div id="time-chart" class="chart short"></div>
+          </article>
+
+          <article class="panel">
+            <header class="panel-head"><h2>How events were captured</h2></header>
+            <div id="source-chart"></div>
+          </article>
+
+          <article class="panel">
+            <header class="panel-head"><h2>Top sites</h2></header>
+            <div id="sites-chart"></div>
+          </article>
+
+          <article class="panel span-2">
+            <header class="panel-head">
+              <h2>Recent events</h2>
+              <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
+            </header>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Event</th>
+                    <th scope="col">Category</th>
+                    <th scope="col">Event date</th>
+                    <th scope="col">Captured by</th>
+                    <th scope="col">Site</th>
+                    <th scope="col">Added</th>
+                  </tr>
+                </thead>
+                <tbody id="recent-table"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </main>
+
+      <!-- Empty state, shown when there is no data at all. -->
+      <section id="empty" class="empty" hidden>
+        <div class="empty-card">
+          <h2>No events yet</h2>
+          <p class="muted">
+            Events show up here after someone right-clicks a page and adds an event. Load sample data to preview the
+            dashboard.
+          </p>
+          <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
+        </div>
+      </section>
+    </div>
+
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+
+    <script src="../lib/dom.js"></script>
+    <script src="../lib/categories.js"></script>
+    <script src="../lib/analytics.js"></script>
+    <script src="../lib/analytics-store.js"></script>
+    <script src="../lib/admin-auth.js"></script>
+    <script src="charts.js"></script>
+    <script src="dashboard.js"></script>
+  </body>
+</html>

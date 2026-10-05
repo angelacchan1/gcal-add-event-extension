@@ -1,0 +1,46 @@
+const { test, describe } = require("node:test");
+const assert = require("node:assert/strict");
+const { suggestCategory, categoryLabel, isValidCategory, CATEGORIES } = require("../src/lib/categories.js");
+
+describe("suggestCategory", () => {
+  test("matches keywords in the title or details", () => {
+    assert.equal(suggestCategory({ title: "Morning Yoga Flow" }), "fitness");
+    assert.equal(suggestCategory({ title: "CS 4780", details: "Lecture in Gates G01" }), "academic");
+    assert.equal(suggestCategory({ title: "Team standup" }), "work");
+    assert.equal(suggestCategory({ title: "Fall mixer" }), "social");
+  });
+
+  test("keywords win over time of day", () => {
+    assert.equal(suggestCategory({ title: "Spin class", startTime: "07:00" }), "fitness");
+  });
+
+  test("falls back to Before lunch for morning events", () => {
+    assert.equal(suggestCategory({ title: "Coffee with Sam", startTime: "10:30" }), "before-lunch");
+    assert.equal(suggestCategory({ title: "Coffee with Sam", startTime: "12:00" }), "other");
+  });
+
+  test("all-day events without keywords are Other", () => {
+    assert.equal(suggestCategory({ title: "Something", startTime: "", allDay: true }), "other");
+  });
+
+  test("doesn't match keywords inside other words", () => {
+    assert.equal(suggestCategory({ title: "Classical concert" }), "social"); // "concert", not "class"
+    assert.equal(suggestCategory({ title: "Labor Day picnic" }), "other"); // "Labor" is not "lab"
+  });
+});
+
+describe("category helpers", () => {
+  test("labels and validation", () => {
+    assert.equal(categoryLabel("before-lunch"), "Before lunch");
+    assert.equal(categoryLabel("nonsense"), "Other");
+    assert.equal(isValidCategory("fitness"), true);
+    assert.equal(isValidCategory("<script>"), false);
+  });
+
+  test("category order is fixed (dashboard colors depend on it)", () => {
+    assert.deepEqual(
+      CATEGORIES.map((category) => category.id),
+      ["fitness", "before-lunch", "academic", "social", "work", "other"]
+    );
+  });
+});
