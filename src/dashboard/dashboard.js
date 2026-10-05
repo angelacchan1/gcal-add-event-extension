@@ -3,8 +3,12 @@
  *
  * Flow: passcode gate → load records from chrome.storage.local → render.
  * Re-renders live whenever a new event is logged.
- * Also: theme switch, search, settings (change passcode, erase data), and a
- * reset for a forgotten passcode (which erases the data it protected).
+ *
+ * Interactive: choosing a day in the calendar filters Activity to that day's
+ * events; choosing a category (in the chips or the category breakdown)
+ * filters everything; the side rail follows the section in view.
+ * Also: theme switch, settings (change passcode, erase data), and a reset for
+ * a forgotten passcode (which erases the data it protected).
  */
 (function (global) {
   "use strict";
@@ -49,7 +53,17 @@
     image: "var(--cat-academic)",
   };
 
-  const state = { range: 14, category: "all", records: [], visibleRows: TABLE_PAGE_SIZE, theme: "system" };
+  const state = {
+    range: 14,
+    category: "all",
+    /** @type {string|null} an event date chosen in the calendar */
+    day: null,
+    records: [],
+    visibleRows: TABLE_PAGE_SIZE,
+    theme: "system",
+  };
+  /** Re-syncs the category chips after the category changes elsewhere (set up in setUpFilters). */
+  let syncCategoryChips = () => {};
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const tooltip = charts.createTooltip($("tooltip"));
@@ -58,6 +72,8 @@
 
   const dayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
   const fullDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const longDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
+  const monthFormatter = new Intl.DateTimeFormat(undefined, { month: "short" });
   const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
   /** @param {string} isoDay YYYY-MM-DD, read as a local date */
@@ -235,6 +251,7 @@
       () => state.range,
       (days) => {
         state.range = days;
+        state.day = null;
         state.visibleRows = TABLE_PAGE_SIZE;
         syncRange();
         render();
@@ -249,48 +266,45 @@
         label: [el("span", { className: "dot", style: { background: categoryColor(category.id) } }), category.label],
       })),
     ];
-    const syncCategory = renderRadioGroup(
-      $("category-filter"),
-      categoryOptions,
-      () => state.category,
-      (id) => {
-        state.category = id;
-        state.visibleRows = TABLE_PAGE_SIZE;
-        syncCategory();
-        render();
-      }
-    );
+    syncCategoryChips = renderRadioGroup($("category-filter"), categoryOptions, () => state.category, setCategory);
+  }
+
+  /** @param {string} id a category id, or "all" */
+  function setCategory(id) {
+    state.category = id;
+    state.visibleRows = TABLE_PAGE_SIZE;
+    syncCategoryChips();
+    render();
   }
 
   // ---------- Rendering ----------
 
-  function renderKpis(rangeSummary, weekSummary) {
+  /** The big "events added" number and three stat rows. */
+  function renderOverview(rangeSummary, weekSummary) {
     const { thisWeek, lastWeek } = weekSummary;
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
     const busiest = rangeSummary.busiestWeekday;
 
+    const total = $("total-number");
+    total.textContent = String(rangeSummary.total);
+    countUp(total, "total", rangeSummary.total, "");
+    $("total-foot").textContent = `in the last ${state.range} days`;
+
     /**
-     * Numbers count up from where they were, so changes in a filter are easy to follow.
-     * @param {{ label: string, value?: string, count?: number, suffix?: string, foot: Array<Node|string>, featured?: boolean }} options
+     * @param {{ label: string, value?: string, count?: number, foot: Array<Node|string> }} options
      */
-    const tile = ({ label, value, count, suffix = "", foot, featured = false }) => {
-      const valueNode = el("p", { className: "kpi-value" }, [value ?? `${count}${suffix}`]);
-      if (count !== undefined) countUp(valueNode, label, count, suffix);
-      return el("article", { className: `kpi${featured ? " featured" : ""}` }, [
+    const stat = ({ label, value, count, foot }) => {
+      const valueNode = el("p", { className: "stat-value" }, [value ?? String(count)]);
+      if (count !== undefined) countUp(valueNode, label, count, "");
+      return el("div", { className: "stat" }, [
         el("p", { className: "kpi-label" }, [label]),
         valueNode,
-        el("p", { className: "kpi-foot" }, foot),
+        el("p", { className: "stat-foot" }, foot),
       ]);
     };
 
     $("kpis").replaceChildren(
-      tile({
-        label: "Events added",
-        count: rangeSummary.total,
-        foot: [`in the last ${state.range} days`],
-        featured: true,
-      }),
-      tile({
+      stat({
         label: "This week",
         count: thisWeek,
         foot:
@@ -300,15 +314,15 @@
                 el("span", { className: `delta ${change >= 0 ? "up" : "down"}` }, [
                   `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}%`,
                 ]),
-                "vs. last week",
+                " vs. last week",
               ],
       }),
-      tile({
+      stat({
         label: "Top category",
         value: rangeSummary.topCategory?.label ?? "—",
         foot: rangeSummary.topCategory ? [plural(rangeSummary.topCategory.count, "event")] : ["no events yet"],
       }),
-      tile({
+      stat({
         label: "Busiest day",
         value: busiest?.label ?? "—",
         foot: busiest ? [`${plural(busiest.count, "event")} fall on ${busiest.label}s`] : ["no events yet"],
@@ -362,21 +376,65 @@
       peak && peak.count > 0 ? `Busiest day: ${fullDayFormatter.format(parseLocalDay(peak.day))} (${peak.count})` : "";
   }
 
+  /** @param {EventRecord[]} records filtered by range and category */
+  function renderCalendar(records) {
+    const calendar = analytics.eventCalendar(records, { now: new Date(), days: state.range });
+    charts.renderCalendar($("calendar-chart"), calendar, {
+      tooltip,
+      selectedDay: state.day,
+      onSelect: (day) => {
+        state.day = state.day === day ? null : day;
+        state.visibleRows = TABLE_PAGE_SIZE;
+        render();
+      },
+      formatDay: (day) => {
+        const date = parseLocalDay(day);
+        return {
+          number: String(date.getDate()),
+          month: monthFormatter.format(date),
+          full: longDayFormatter.format(date),
+        };
+      },
+      weekdayLabels: analytics.WEEKDAYS.map((weekday) => weekday.short),
+    });
+    $("calendar-outside").textContent =
+      calendar.outside > 0 ? `${plural(calendar.outside, "event")} fall outside this view.` : "";
+
+    const chosen = state.day && calendar.weeks.flat().find((cell) => cell.day === state.day);
+    $("calendar-selection").replaceChildren(
+      ...(chosen
+        ? [
+            `${longDayFormatter.format(parseLocalDay(chosen.day))}: ${plural(chosen.count, "event")}. `,
+            el("a", { href: "#activity" }, ["See them in Activity"]),
+          ]
+        : [])
+    );
+  }
+
   function renderBreakdowns(rangeSummary, categorySummary) {
-    charts.renderBarList(
+    charts.renderProportion(
       $("category-chart"),
       categorySummary.byCategory.map((category) => ({
+        id: category.id,
         label: category.label,
         value: category.count,
         color: categoryColor(category.id),
-      }))
+      })),
+      { selected: state.category, onSelect: (id) => setCategory(state.category === id ? "all" : id) }
     );
 
+    const busiest = rangeSummary.busiestWeekday;
     charts.renderColumnChart(
       $("weekday-chart"),
-      rangeSummary.byWeekday.map((weekday) => ({ label: weekday.short, title: weekday.label, value: weekday.count })),
+      rangeSummary.byWeekday.map((weekday) => ({
+        label: weekday.short,
+        title: weekday.label,
+        value: weekday.count,
+        highlight: busiest?.index === weekday.index,
+      })),
       { tooltip, unit: ["event", "events"] }
     );
+    $("weekday-caption").textContent = busiest ? `Most events fall on ${busiest.label}s` : "";
 
     charts.renderSplit(
       $("source-chart"),
@@ -398,8 +456,16 @@
     return relativeFormatter.format(-days, "day");
   }
 
-  /** @param {EventRecord[]} records */
-  function renderRecentTable(records) {
+  /** @param {EventRecord[]} filtered records in range and category */
+  function renderRecentTable(filtered) {
+    const records = state.day ? filtered.filter((record) => record.eventDate === state.day) : filtered;
+    $("day-filter").hidden = !state.day;
+    if (state.day) {
+      $("day-filter-text").textContent = `Events on ${longDayFormatter.format(parseLocalDay(state.day))}: ${plural(
+        records.length,
+        "event"
+      )}`;
+    }
     const shown = Math.min(state.visibleRows, records.length);
     $("table-foot").hidden = records.length === 0;
     $("table-count").textContent = `Showing ${shown} of ${plural(records.length, "event")}`;
@@ -435,6 +501,7 @@
   }
 
   function render() {
+    tooltip.hide(); // the element it points at is about to be replaced
     const now = new Date();
     const hasData = state.records.length > 0;
     /** @type {HTMLElement} */ (document.querySelector(".content")).hidden = !hasData;
@@ -453,11 +520,14 @@
     // The category breakdown ignores the category filter so it always compares all categories.
     const categorySummary = analytics.summarize(inRange, { now, days: state.range });
 
-    const categoryName = state.category === "all" ? "All categories" : categories.categoryLabel(state.category);
-    $("range-caption").textContent = `${categoryName} · last ${state.range} days`;
+    $("range-caption").textContent =
+      state.category === "all"
+        ? `Last ${state.range} days`
+        : `${categories.categoryLabel(state.category)}, last ${state.range} days`;
 
-    renderKpis(rangeSummary, weekSummary);
+    renderOverview(rangeSummary, weekSummary);
     renderTrend(rangeSummary);
+    renderCalendar(filtered);
     renderBreakdowns(rangeSummary, categorySummary);
     renderRecentTable(filtered);
   }
@@ -544,6 +614,26 @@
     });
   }
 
+  /** Highlights the rail link for the section in view. */
+  function setUpRailTracking() {
+    const links = Array.from(document.querySelectorAll(".rail-nav a"));
+    if (!("IntersectionObserver" in window) || links.length === 0) return;
+    const visible = new Map();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) visible.set(entry.target.id, entry.intersectionRatio);
+        const current = [...visible.entries()].sort((a, b) => b[1] - a[1])[0];
+        links.forEach((link) => {
+          if (current && link instanceof HTMLElement && link.dataset.section === current[0]) {
+            link.setAttribute("aria-current", "true");
+          } else link.removeAttribute("aria-current");
+        });
+      },
+      { threshold: [0, 0.25, 0.5, 0.75, 1] }
+    );
+    document.querySelectorAll(".content > .section").forEach((section) => observer.observe(section));
+  }
+
   async function showApp() {
     $("app").hidden = false;
     const content = /** @type {HTMLElement} */ (document.querySelector(".content"));
@@ -552,6 +642,12 @@
     setUpThemeSwitch();
     setUpFilters();
     setUpSettingsDialog();
+    setUpRailTracking();
+
+    $("day-filter-clear").addEventListener("click", () => {
+      state.day = null;
+      render();
+    });
 
     $("show-more-button").addEventListener("click", () => {
       state.visibleRows += TABLE_PAGE_SIZE;

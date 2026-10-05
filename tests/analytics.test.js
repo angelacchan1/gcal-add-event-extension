@@ -1,6 +1,7 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { createRecord, sanitizeRecord, summarize, buildSampleRecords, toCsv } = require("../src/lib/analytics.js");
+const analytics = require("../src/lib/analytics.js");
+const { createRecord, sanitizeRecord, summarize, buildSampleRecords, toCsv } = analytics;
 const { createAnalyticsStore, MAX_RECORDS } = require("../src/lib/analytics-store.js");
 
 const NOW = new Date(2026, 9, 4, 12, 0); // Sunday, October 4, 2026
@@ -159,6 +160,54 @@ describe("summarize", () => {
     assert.equal(empty.total, 0);
     assert.equal(empty.topCategory, null);
     assert.equal(empty.busiestWeekday, null);
+  });
+});
+
+describe("eventCalendar", () => {
+  // Monday, October 5, 2026
+  const now = new Date(2026, 9, 5, 12);
+  const record = (eventDate, addedOn = "2026-10-01") => ({
+    id: eventDate,
+    addedOn,
+    eventDate,
+    category: "social",
+    inputType: "text",
+  });
+
+  test("lays out whole weeks, Monday first, from the start of the range", () => {
+    const { weeks } = analytics.eventCalendar([], { now, days: 14 });
+    // The range starts Tue, Sep 22, so the grid starts Mon, Sep 21 and ends with today's week.
+    assert.equal(weeks[0][0].day, "2026-09-21");
+    assert.equal(weeks.at(-1)[6].day, "2026-10-11");
+    assert.ok(weeks.every((week) => week.length === 7));
+    assert.equal(weeks[0][0].inRange, false);
+    assert.equal(weeks[0][1].inRange, true);
+  });
+
+  test("counts events on their own dates and marks today", () => {
+    const { weeks, max } = analytics.eventCalendar([record("2026-10-06"), record("2026-10-06"), record("2026-10-09")], {
+      now,
+      days: 7,
+    });
+    const cells = weeks.flat();
+    assert.equal(cells.find((cell) => cell.day === "2026-10-06").count, 2);
+    assert.equal(cells.find((cell) => cell.day === "2026-10-09").count, 1);
+    assert.equal(cells.find((cell) => cell.isToday).day, "2026-10-05");
+    assert.equal(max, 2);
+  });
+
+  test("extends to the latest event, up to the week limit", () => {
+    const { weeks } = analytics.eventCalendar([record("2026-10-20")], { now, days: 7 });
+    assert.ok(weeks.at(-1).some((cell) => cell.day === "2026-10-20"));
+    const far = analytics.eventCalendar([record("2027-06-01")], { now, days: 7 });
+    assert.equal(far.weeks.length, analytics.MAX_CALENDAR_WEEKS);
+    assert.equal(far.outside, 1);
+  });
+
+  test("counts events before the grid as outside", () => {
+    const { outside, max } = analytics.eventCalendar([record("2026-01-01")], { now, days: 7 });
+    assert.equal(outside, 1);
+    assert.equal(max, 0);
   });
 });
 

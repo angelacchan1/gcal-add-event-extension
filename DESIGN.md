@@ -81,9 +81,13 @@ A menu, not an app.
 **Image and text page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text box on the
 left, the event card on the right. Welcoming and clear about privacy.
 
-**Admin dashboard.** An ink featured tile and three white number tiles with mono labels, charts in the category
-palette and a sky series, filters as segmented controls and chips, and a table with mono headers. Professional and
-readable at a glance.
+**Admin dashboard.** The website's bold label style, dark by default with a light "paper" version (it follows the
+Auto/Light/Dark setting). A side rail with numbered sections that light up as you scroll, the range and theme
+switches, and the actions. Five sections with big Syne headings: an Overview led by one huge number, a Calendar of
+when events happen (click a day to filter Activity), Categories as one proportion bar (click a category to filter
+everything), Rhythm (weekday columns with the busiest in amber, and capture shares as large figures), and Activity.
+Counts and percentages use Geist, which reads better than Syne at small sizes. On narrow screens the rail becomes a
+bar across the top.
 
 **Website.** A dark "label" style, interactive and bold. Ground `#0a0c0e`, bone ink `#ede7dc`, and two accents
 taken from the hero photo: amber `#e8913c` (the events page) and sky `#38bdf8` (the extension's card). The accents

@@ -7,7 +7,7 @@
 
   /**
    * Creates an element.
-   *  - `style` takes an object of CSS properties
+   *  - `style` takes an object of CSS properties (custom properties like "--heat" too)
    *  - `aria-*` and `data-*` keys become attributes
    *  - other keys that exist on the element are set as properties (className, value, …)
    *  - strings in `children` become text nodes; falsy children are skipped
@@ -21,7 +21,7 @@
     const node = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
       if (value === undefined || value === null) continue;
-      if (key === "style") Object.assign(node.style, value);
+      if (key === "style") setStyles(node, value);
       else if (key.startsWith("aria-") || key.startsWith("data-") || !(key in node)) node.setAttribute(key, value);
       else node[key] = value;
     }
@@ -31,6 +31,17 @@
       )
     );
     return node;
+  }
+
+  /**
+   * @param {HTMLElement} node
+   * @param {Record<string, string>} styles
+   */
+  function setStyles(node, styles) {
+    for (const [name, value] of Object.entries(styles)) {
+      if (name.startsWith("--")) node.style.setProperty(name, value);
+      else node.style[name] = value;
+    }
   }
 
   /**

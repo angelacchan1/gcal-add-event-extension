@@ -303,9 +303,17 @@ fixed, so it now scores 100% too. Add new real-world misses to the held-out set 
 The dashboard is the extension's options page. The first time it's opened, the admin creates a passcode
 (6+ characters). After that the passcode is required once per browser session. Regular users never see it.
 
-**What it shows** (filter by 7 / 14 / 30 days and by category): events added, this week vs. last week, top
-category, busiest day of the week, events added per day, events by category, busiest days of the week, how events
-were captured (highlighted text, screenshot, pasted image), and a recent-activity table.
+**What it shows** (filter by 7 / 14 / 30 days and by category), in five sections with a side rail that follows
+along:
+
+1. **Overview:** events added as one big number, this week vs. last week, top category, busiest day, and events
+   added per day.
+2. **Calendar:** a month-style grid of when the events happen (by each event's own date). Choose a day to see its
+   events in Activity.
+3. **Categories:** one proportion bar and a row per category. Choose a category to filter the whole dashboard.
+4. **Rhythm:** busiest days of the week (the busiest in amber) and how events were captured (highlighted text,
+   screenshot, pasted image).
+5. **Activity:** the recent-activity table, filtered by the chosen day and category.
 
 **Tools:** _Load 10 sample events_ (removable with _Remove sample data_), _Export CSV_, _Lock_, _Show more_, an
 **Auto / Light / Dark** theme switch (the card, popup, and image page use it too), and **Settings** to change the

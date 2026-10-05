@@ -13,8 +13,16 @@
   <body>
     <!-- Admin gate: shown until the passcode is entered (or created on first visit). -->
     <main id="gate" class="gate" hidden>
-      <form id="gate-form" class="gate-card" novalidate>
-        <img src="../../icons/icon-128.png" alt="" width="56" height="56" class="gate-logo" />
+      <section class="gate-art" aria-hidden="true">
+        <p class="label">GCal Add Event · Admin</p>
+        <p class="gate-word">Analytics<span class="period">.</span></p>
+        <p class="gate-note">
+          Only the day an event was added, its date, its category, and how it was captured. Never titles, text, or
+          sites.
+        </p>
+      </section>
+      <form id="gate-form" class="gate-form" novalidate>
+        <p class="label">Restricted</p>
         <h1 id="gate-title">Admin dashboard</h1>
         <p id="gate-subtitle" class="muted"></p>
         <label class="field">
@@ -34,105 +42,168 @@
 
     <!-- Dashboard -->
     <div id="app" class="app" hidden>
-      <header class="topbar">
-        <div class="brand">
-          <img src="../../icons/icon-48.png" alt="" width="32" height="32" />
-          <div>
-            <p class="brand-name">GCal Add Event Extension</p>
-            <p class="brand-sub">Analytics</p>
-          </div>
+      <aside class="rail" aria-label="Dashboard controls">
+        <div class="rail-brand">
+          <a class="wordmark" href="#overview">GCal Add Event<span class="period">.</span></a>
+          <p class="label">Analytics</p>
         </div>
-        <div class="topbar-actions">
-          <div class="segmented compact" id="theme-switch" role="radiogroup" aria-label="Theme"></div>
-          <button id="sample-button" class="button ghost" type="button">Load 10 sample events</button>
-          <button id="export-button" class="button ghost" type="button">Export CSV</button>
-          <button id="settings-button" class="button ghost" type="button">Settings</button>
-          <button id="lock-button" class="button subtle" type="button">Lock</button>
+
+        <nav class="rail-nav" aria-label="Sections">
+          <a href="#overview" data-section="overview"><span class="num">01</span>Overview</a>
+          <a href="#calendar" data-section="calendar"><span class="num">02</span>Calendar</a>
+          <a href="#categories" data-section="categories"><span class="num">03</span>Categories</a>
+          <a href="#rhythm" data-section="rhythm"><span class="num">04</span>Rhythm</a>
+          <a href="#activity" data-section="activity"><span class="num">05</span>Activity</a>
+        </nav>
+
+        <div class="rail-group">
+          <p class="label" id="range-label">Range</p>
+          <div class="segmented" id="range-filter" role="radiogroup" aria-labelledby="range-label"></div>
         </div>
-      </header>
+        <div class="rail-group">
+          <p class="label" id="theme-label">Theme</p>
+          <div class="segmented" id="theme-switch" role="radiogroup" aria-labelledby="theme-label"></div>
+        </div>
+
+        <div class="rail-actions">
+          <button id="sample-button" class="rail-button" type="button">Load 10 sample events</button>
+          <button id="export-button" class="rail-button" type="button">Export CSV</button>
+          <button id="settings-button" class="rail-button" type="button">Settings</button>
+          <button id="lock-button" class="rail-button" type="button">Lock</button>
+        </div>
+      </aside>
 
       <main class="content">
-        <section class="hero">
-          <div>
-            <h1>Overview</h1>
-            <p class="muted" id="range-caption"></p>
+        <!-- 01 Overview -->
+        <section class="section overview" id="overview" aria-labelledby="overview-title">
+          <header class="section-head">
+            <p class="label"><span class="num">01</span>Overview</p>
+            <h1 class="section-title" id="overview-title">
+              <span id="range-caption">Last 14 days</span><span class="period">.</span>
+            </h1>
+          </header>
+          <div class="chip-row" id="category-filter" role="radiogroup" aria-label="Category"></div>
+
+          <div class="hero">
+            <div class="hero-number">
+              <p class="kpi-label">Events added</p>
+              <p class="big-number" id="total-number" aria-live="polite">0</p>
+              <p class="hero-foot" id="total-foot"></p>
+            </div>
+            <div class="stats" id="kpis" aria-label="Key numbers"></div>
           </div>
-          <!-- All filters live in one row above the charts. -->
-          <div class="filters" role="toolbar" aria-label="Filters">
-            <div class="segmented" id="range-filter" role="radiogroup" aria-label="Date range"></div>
-            <div class="chip-row" id="category-filter" role="radiogroup" aria-label="Category"></div>
+
+          <div class="trend">
+            <div class="mini-head">
+              <p class="kpi-label">Added per day</p>
+              <p class="muted small" id="trend-caption"></p>
+            </div>
+            <div id="trend-chart" class="chart strip"></div>
           </div>
         </section>
 
-        <section class="kpis" id="kpis" aria-label="Key numbers"></section>
-
-        <section class="grid">
-          <article class="panel span-2">
-            <header class="panel-head">
-              <h2>Events added per day</h2>
-              <p class="muted small" id="trend-caption"></p>
-            </header>
-            <div id="trend-chart" class="chart"></div>
-          </article>
-
-          <article class="panel">
-            <header class="panel-head"><h2>By category</h2></header>
-            <div id="category-chart"></div>
-          </article>
-
-          <article class="panel">
-            <header class="panel-head"><h2>Busiest days of the week</h2></header>
-            <div id="weekday-chart" class="chart short"></div>
-          </article>
-
-          <article class="panel span-2">
-            <header class="panel-head"><h2>How events were captured</h2></header>
-            <div id="source-chart"></div>
-          </article>
-
-          <article class="panel span-2">
-            <header class="panel-head">
-              <h2>Recent activity</h2>
-              <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
-            </header>
-            <div class="table-wrap">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th scope="col">Added</th>
-                    <th scope="col">Event date</th>
-                    <th scope="col">Category</th>
-                    <th scope="col">Captured by</th>
-                  </tr>
-                </thead>
-                <tbody id="recent-table"></tbody>
-              </table>
+        <!-- 02 Calendar -->
+        <section class="section" id="calendar" aria-labelledby="calendar-title">
+          <header class="section-head split-head">
+            <div>
+              <p class="label"><span class="num">02</span>Calendar</p>
+              <h2 class="section-title" id="calendar-title">When the events happen<span class="period">.</span></h2>
             </div>
-            <footer id="table-foot" class="table-foot">
-              <p class="muted small" id="table-count" aria-live="polite"></p>
-              <button id="show-more-button" class="link-button" type="button">Show more</button>
-            </footer>
-          </article>
+            <p class="section-note">
+              By each event's own date. Choose a day to see its events in Activity.
+              <span id="calendar-outside"></span>
+            </p>
+          </header>
+          <div id="calendar-chart" class="calendar"></div>
+          <p class="cal-selection" id="calendar-selection" aria-live="polite"></p>
+          <div class="cal-legend" aria-hidden="true">
+            <span>Fewer</span><i style="--heat: 0.15"></i><i style="--heat: 0.45"></i><i style="--heat: 0.75"></i
+            ><i style="--heat: 1"></i><span>More</span>
+          </div>
+        </section>
+
+        <!-- 03 Categories -->
+        <section class="section" id="categories" aria-labelledby="categories-title">
+          <header class="section-head split-head">
+            <div>
+              <p class="label"><span class="num">03</span>Categories</p>
+              <h2 class="section-title" id="categories-title">What kind of events<span class="period">.</span></h2>
+            </div>
+            <p class="section-note">Choose a category to filter the whole dashboard. Choose it again to show all.</p>
+          </header>
+          <div id="category-chart"></div>
+        </section>
+
+        <!-- 04 Rhythm -->
+        <section class="section" id="rhythm" aria-labelledby="rhythm-title">
+          <header class="section-head">
+            <p class="label"><span class="num">04</span>Rhythm</p>
+            <h2 class="section-title" id="rhythm-title">When, and how<span class="period">.</span></h2>
+          </header>
+          <div class="rhythm-grid">
+            <div>
+              <div class="mini-head">
+                <p class="kpi-label">Busiest days of the week</p>
+                <p class="muted small" id="weekday-caption"></p>
+              </div>
+              <div id="weekday-chart" class="chart tall"></div>
+            </div>
+            <div>
+              <div class="mini-head"><p class="kpi-label">How events were captured</p></div>
+              <div id="source-chart"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 05 Activity -->
+        <section class="section" id="activity" aria-labelledby="activity-title">
+          <header class="section-head split-head">
+            <div>
+              <p class="label"><span class="num">05</span>Activity</p>
+              <h2 class="section-title" id="activity-title">Recent activity<span class="period">.</span></h2>
+            </div>
+            <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
+          </header>
+          <p class="day-filter" id="day-filter" hidden>
+            <span id="day-filter-text"></span>
+            <button id="day-filter-clear" class="link-button" type="button">Show all days</button>
+          </p>
+          <div class="table-wrap">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Added</th>
+                  <th scope="col">Event date</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Captured by</th>
+                </tr>
+              </thead>
+              <tbody id="recent-table"></tbody>
+            </table>
+          </div>
+          <footer id="table-foot" class="table-foot">
+            <p class="muted small" id="table-count" aria-live="polite"></p>
+            <button id="show-more-button" class="link-button" type="button">Show more</button>
+          </footer>
         </section>
       </main>
 
       <!-- Empty state, shown when there is no data at all. -->
       <section id="empty" class="empty" hidden>
-        <div class="empty-card">
-          <h2>No events yet</h2>
-          <p class="muted">
-            Events show up here after someone adds one. Only the date, category, and how it was captured are kept, never
-            titles or text. Load sample data to preview the dashboard.
-          </p>
-          <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
-        </div>
+        <p class="label">Nothing recorded yet</p>
+        <h2 class="empty-title">No events yet<span class="period">.</span></h2>
+        <p class="muted">
+          Events show up here after someone adds one. Only the date, category, and how it was captured are kept, never
+          titles or text. Load sample data to preview the dashboard.
+        </p>
+        <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
       </section>
     </div>
 
     <!-- Settings: change the passcode, erase data. -->
     <dialog id="settings-dialog" class="dialog" aria-labelledby="settings-title">
       <div class="dialog-body">
-        <h2 id="settings-title">Settings</h2>
+        <h2 id="settings-title">Settings<span class="period">.</span></h2>
         <form id="passcode-form" class="dialog-section" novalidate>
           <h3>Change passcode</h3>
           <label class="field">

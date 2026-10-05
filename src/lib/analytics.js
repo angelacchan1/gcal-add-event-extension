@@ -168,6 +168,57 @@
     };
   }
 
+  // The calendar shows at most this many weeks, so a far-off event can't stretch it.
+  const MAX_CALENDAR_WEEKS = 8;
+
+  /**
+   * A Monday-first calendar of when events happen (their own dates, not the
+   * day they were added), in whole weeks: from the start of the range through
+   * the latest event date or today, whichever is later, up to
+   * MAX_CALENDAR_WEEKS weeks.
+   *
+   * @param {EventRecord[]} records
+   * @param {Object} [options]
+   * @param {Date} [options.now]
+   * @param {number} [options.days] length of the range
+   * @returns {{ weeks: Array<Array<{ day: string, count: number, isToday: boolean, inRange: boolean }>>, max: number, outside: number }}
+   *   `outside` counts events whose date falls outside the grid
+   */
+  function eventCalendar(records, { now = new Date(), days = 14 } = {}) {
+    const today = parseDay(isoDay(now));
+    const todayKey = isoDay(today);
+    const rangeStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (days - 1));
+    const rangeStartKey = isoDay(rangeStart);
+    const lastKey = records.reduce(
+      (latest, record) => (record.eventDate > latest ? record.eventDate : latest),
+      todayKey
+    );
+    const mondayOffset = (rangeStart.getDay() + 6) % 7;
+    const perDay = countBy(records, (record) => record.eventDate);
+
+    const weeks = [];
+    for (let week = 0; week < MAX_CALENDAR_WEEKS; week += 1) {
+      const cells = Array.from({ length: 7 }, (_, weekday) => {
+        const date = new Date(
+          rangeStart.getFullYear(),
+          rangeStart.getMonth(),
+          rangeStart.getDate() - mondayOffset + week * 7 + weekday
+        );
+        const day = isoDay(date);
+        return { day, count: perDay.get(day) ?? 0, isToday: day === todayKey, inRange: day >= rangeStartKey };
+      });
+      weeks.push(cells);
+      if (cells[6].day >= lastKey) break;
+    }
+
+    const shown = weeks.flat().reduce((sum, cell) => sum + cell.count, 0);
+    return {
+      weeks,
+      max: Math.max(0, ...weeks.flat().map((cell) => cell.count)),
+      outside: records.length - shown,
+    };
+  }
+
   /**
    * The ten demo events (the user's examples), spread over the last two weeks
    * so the dashboard can be previewed. Titles are here only to describe each
@@ -247,6 +298,8 @@
     createRecord,
     sanitizeRecord,
     summarize,
+    eventCalendar,
+    MAX_CALENDAR_WEEKS,
     buildSampleRecords,
     toCsv,
   };
