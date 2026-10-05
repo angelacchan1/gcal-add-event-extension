@@ -1,23 +1,29 @@
 /* GCal Add Event: landing and privacy pages. Light and dark follow the system. */
 :root {
+  /* Same palette as the extension (src/ui/theme.js); this site is deployed on its own, so it keeps a copy. */
   color-scheme: light dark;
-  --bg: light-dark(#f6f8fd, #060b18);
-  --bg-glow: light-dark(rgba(59, 130, 246, 0.16), rgba(37, 99, 235, 0.26));
-  --surface: light-dark(#ffffff, #0d1528);
-  --surface-muted: light-dark(#eef3fb, #121d36);
-  --border: light-dark(#e1e8f4, #1d2a47);
-  --text: light-dark(#0b1324, #e8eefa);
-  --text-secondary: light-dark(#3e4d68, #b7c3da);
-  --text-muted: light-dark(#66758f, #8593ae);
-  --accent: light-dark(#2563eb, #60a5fa);
-  --accent-strong: light-dark(#1d4ed8, #93c5fd);
-  --accent-soft: light-dark(#e8f0fe, #16284c);
-  --focus: light-dark(rgba(37, 99, 235, 0.3), rgba(96, 165, 250, 0.4));
+  --bg: light-dark(#f5f8fc, #0b1120);
+  --surface: light-dark(#ffffff, #111a2b);
+  --surface-muted: light-dark(#f2f6fb, #17223a);
+  --hairline: light-dark(rgba(15, 23, 42, 0.09), rgba(226, 232, 240, 0.1));
+  --border: light-dark(rgba(15, 23, 42, 0.16), rgba(226, 232, 240, 0.18));
+  --text: light-dark(#0f172a, #e8eef7);
+  --text-secondary: light-dark(#3d4a5f, #c0cad9);
+  --text-muted: light-dark(#5a677b, #98a5ba);
+  --accent: #38bdf8;
+  --accent-strong: light-dark(#0369a1, #7dd3fc);
+  --accent-soft: light-dark(#e0f2fe, #0c2d45);
+  --accent-softer: light-dark(#f0f9ff, #0e2236);
+  --on-accent-soft: light-dark(#075985, #bae6fd);
+  --primary: light-dark(#38bdf8, #7dd3fc);
+  --primary-hover: light-dark(#0ea5e9, #bae6fd);
+  --on-primary: #082f49;
+  --focus: light-dark(#0284c7, #7dd3fc);
+  --focus-halo: light-dark(rgba(56, 189, 248, 0.35), rgba(125, 211, 252, 0.3));
   --shadow:
-    0 1px 2px light-dark(rgba(15, 35, 95, 0.05), rgba(0, 0, 0, 0.3)),
-    0 24px 48px -24px light-dark(rgba(15, 35, 95, 0.28), rgba(0, 0, 0, 0.7));
-  --gradient: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
-  --radius: 20px;
+    0 1px 2px light-dark(rgba(15, 23, 42, 0.05), rgba(0, 0, 0, 0.3)),
+    0 22px 48px -24px light-dark(rgba(15, 23, 42, 0.2), rgba(0, 0, 0, 0.6));
+  --radius: 18px;
   --max: 1120px;
 }
 
@@ -32,9 +38,10 @@ body {
   background: var(--bg);
   color: var(--text);
   font:
-    16px/1.6 Inter,
-    system-ui,
-    -apple-system,
+    16px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Text",
+    Inter,
     "Segoe UI",
     Roboto,
     sans-serif;
@@ -45,11 +52,11 @@ img {
   display: block;
 }
 a {
-  color: var(--accent);
+  color: var(--accent-strong);
 }
 :focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
   border-radius: 8px;
 }
 h1,
@@ -136,9 +143,11 @@ p {
   transform: translateY(-1px);
 }
 .button.primary {
-  background: linear-gradient(135deg, #1d4ed8, #2563eb 60%, #3b82f6);
-  color: #ffffff;
-  box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.8);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.button.primary:hover {
+  background: var(--primary-hover);
 }
 .button.ghost {
   background: var(--surface);
@@ -146,7 +155,7 @@ p {
   color: var(--text);
 }
 .button.ghost:hover {
-  border-color: var(--accent);
+  background: var(--surface-muted);
 }
 .button.small {
   padding: 8px 14px;
@@ -168,9 +177,6 @@ p {
   position: relative;
   overflow: hidden;
   padding: 72px 0 56px;
-  background:
-    radial-gradient(900px 480px at 85% 0%, var(--bg-glow), transparent 65%),
-    radial-gradient(700px 420px at 0% 30%, var(--bg-glow), transparent 65%);
 }
 .hero-grid {
   display: grid;
@@ -194,8 +200,7 @@ p {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.18);
+  background: var(--accent);
 }
 .hero h1 {
   margin-top: 18px;
@@ -204,11 +209,13 @@ p {
   font-weight: 800;
   letter-spacing: -0.035em;
 }
+/* The accent stays in the type: a color and an underline rule, no gradient. */
 .hero h1 .accent {
-  background: linear-gradient(120deg, #2563eb, #38bdf8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 0.08em;
+  text-underline-offset: 0.12em;
 }
 .lede {
   margin-top: 18px;
@@ -240,7 +247,7 @@ p {
 .trust svg {
   width: 16px;
   height: 16px;
-  stroke: var(--accent);
+  stroke: var(--accent-strong);
   fill: none;
   stroke-width: 2.4;
   stroke-linecap: round;
@@ -320,7 +327,7 @@ section {
   justify-items: center;
 }
 .kicker {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -365,11 +372,11 @@ section {
     transform 160ms;
 }
 .demo-tab:hover {
-  border-color: var(--accent);
+  background: var(--surface-muted);
 }
 .demo-tab[aria-selected="true"] {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--focus);
+  background: var(--accent-softer);
 }
 .demo-tab strong {
   display: flex;
@@ -384,7 +391,7 @@ section {
   height: 26px;
   border-radius: 8px;
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--on-accent-soft);
   font-size: 13px;
 }
 .demo-tab span:not(.step) {
@@ -505,8 +512,8 @@ section {
   height: 34px;
   margin-bottom: 14px;
   border-radius: 10px;
-  background: var(--gradient);
-  color: #ffffff;
+  background: var(--accent-soft);
+  color: var(--on-accent-soft);
   font-weight: 750;
 }
 .steps h3 {
@@ -523,22 +530,20 @@ section {
   position: relative;
   overflow: hidden;
   padding: 48px;
-  border-radius: 28px;
-  background: var(--gradient);
-  color: #ffffff;
+  border: 1px solid var(--accent-soft);
+  border-radius: 24px;
+  background: var(--accent-softer);
+  color: var(--text);
 }
-.band::after {
+.band::before {
   content: "";
   position: absolute;
-  inset: auto -120px -160px auto;
-  width: 420px;
-  height: 420px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.45), transparent 65%);
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
 }
 .band-grid {
   position: relative;
-  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 32px;
@@ -551,7 +556,7 @@ section {
 }
 .band p {
   margin-top: 12px;
-  color: rgba(255, 255, 255, 0.82);
+  color: var(--text-secondary);
 }
 .band ul {
   display: grid;
@@ -565,21 +570,22 @@ section {
   gap: 12px;
   padding: 14px 16px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
 }
 .band li svg {
   flex: none;
   width: 20px;
   height: 20px;
-  stroke: #ffffff;
+  stroke: var(--accent-strong);
   fill: none;
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .band a {
-  color: #ffffff;
+  color: var(--accent-strong);
   font-weight: 650;
 }
 

@@ -229,6 +229,8 @@ src/popup/                      Toolbar menu
 src/import/                     "Add from an image or text" page
 src/offscreen/                  Hidden page that runs OCR
 src/dashboard/                  Admin analytics page (options page)
+src/ui/theme.js                 The colors (light and dark), shared by every surface
+src/ui/apply-theme.js           Adds the colors and the saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
 site/                           Landing page, privacy page, real screenshots
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
@@ -250,7 +252,10 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.
 - **Plain JavaScript, checked by TypeScript.** No build step: files load as-is in the browser and under Node for tests.
   `src/types.d.ts` plus JSDoc comments let `tsc` type-check everything (`npm run typecheck`).
-- **Accessible.** Keyboard support throughout, visible focus, reduced-motion support, and color-blind-safe charts.
+- **One design system.** Light surfaces, hairlines, and one light sky-blue accent, defined once in
+  `src/ui/theme.js` and documented in [DESIGN.md](DESIGN.md).
+- **Accessible.** Every color pair is tested against WCAG AA contrast (`tests/theme.test.js`), with keyboard
+  support throughout, visible focus, 24px targets, reduced-motion support, and color-blind-safe charts.
 
 ## Development
 

@@ -52,6 +52,7 @@ const CONTENT_SCRIPTS = [
   "src/lib/selection-geometry.js",
   "src/lib/event-summary.js",
   "src/lib/dom.js",
+  "src/ui/theme.js",
   "src/content/text-extractor.js",
   "src/content/screenshot.js",
   "src/content/page-events.js",

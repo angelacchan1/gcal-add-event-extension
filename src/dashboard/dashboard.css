@@ -1,45 +1,9 @@
-/* ---------- Design tokens ---------- */
-/* Each color is light-dark(light value, dark value). The theme follows the system
-   unless the admin picks Light or Dark, which sets data-theme on <html>. */
+/* ---------- Colors ---------- */
+/* Colors come from src/ui/theme.js (added to the page by src/ui/apply-theme.js) and follow the
+   Auto/Light/Dark choice. These are the dashboard's names for a few of them. */
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#f3f6fc, #070d1c);
-  --bg-glow: light-dark(rgba(59, 130, 246, 0.12), rgba(37, 99, 235, 0.22));
-  --surface: light-dark(#ffffff, #0d1528);
-  --surface-muted: light-dark(#f1f5fb, #131e37);
-  --border: light-dark(#e1e8f4, #1d2a47);
-  --text: light-dark(#0f172a, #e6edf9);
-  --text-secondary: light-dark(#42526e, #b6c2d9);
-  --text-muted: light-dark(#6b7a94, #8392ae);
-  --accent: light-dark(#2563eb, #60a5fa);
-  --accent-strong: light-dark(#1d4ed8, #93c5fd);
-  --accent-soft: light-dark(#e8f0fe, #172a4f);
-  --focus: light-dark(rgba(37, 99, 235, 0.3), rgba(96, 165, 250, 0.35));
-  --grid: light-dark(#e9eef7, #1a2742);
-  --good: light-dark(#067647, #6ce9a6);
-  --good-bg: light-dark(#e7f6ee, #0e2e22);
-  --bad: light-dark(#b42318, #fca5a5);
-  --bad-bg: light-dark(#fdecec, #3b1518);
-  --shadow:
-    0 1px 2px light-dark(rgba(15, 35, 95, 0.05), rgba(0, 0, 0, 0.3)),
-    0 8px 24px -12px light-dark(rgba(15, 35, 95, 0.15), rgba(0, 0, 0, 0.6));
-  --backdrop: light-dark(rgba(15, 23, 42, 0.35), rgba(0, 0, 0, 0.6));
-
-  /* Category colors: validated palette in a fixed order (light steps, then dark steps checked against #111a2e). */
-  --cat-fitness: light-dark(#2a78d6, #3987e5);
-  --cat-before-lunch: light-dark(#eb6834, #d95926);
-  --cat-academic: light-dark(#1baf7a, #199e70);
-  --cat-social: light-dark(#eda100, #c98500);
-  --cat-work: light-dark(#e87ba4, #d55181);
-  --cat-other: light-dark(#94a3b8, #64748b);
-  --series: light-dark(#2a78d6, #3987e5);
-  --series-hover: light-dark(#1c5cab, #6da7ec);
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
+  --border: var(--hairline-strong);
+  --grid: var(--hairline);
 }
 
 /* ---------- Base ---------- */
@@ -52,17 +16,9 @@ body {
 }
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(1200px 600px at 85% -10%, var(--bg-glow), transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, var(--bg-glow), transparent 60%), var(--bg);
+  background: var(--bg);
   color: var(--text);
-  font:
-    14px/1.5 Inter,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font: 14px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
 }
 [hidden] {
@@ -90,8 +46,8 @@ h2 {
   font-size: 12px;
 }
 :focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* ---------- Buttons & inputs ---------- */
@@ -116,12 +72,11 @@ h2 {
   transform: scale(0.98);
 }
 .button.primary {
-  background: linear-gradient(135deg, #1d4ed8, #2563eb 60%, #3b82f6);
-  color: #ffffff;
-  box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.7);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 .button.primary:hover {
-  box-shadow: 0 10px 24px -8px rgba(37, 99, 235, 0.85);
+  background: var(--primary-hover);
 }
 .button.ghost {
   background: var(--surface);
@@ -129,12 +84,12 @@ h2 {
   color: var(--text);
 }
 .button.ghost:hover {
-  border-color: var(--accent);
-  color: var(--accent-strong);
+  border-color: var(--field-border);
+  background: var(--surface-muted);
 }
 .button.subtle {
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--on-accent-soft);
 }
 .button.block {
   width: 100%;
@@ -147,7 +102,7 @@ h2 {
   border: 0;
   background: none;
   padding: 0;
-  color: var(--accent);
+  color: var(--accent-strong);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -176,28 +131,28 @@ select {
 input:focus,
 select:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--focus);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 .form-error,
 .form-success {
   padding: 10px 12px;
   border-radius: 12px;
-  background: var(--bad-bg);
-  color: var(--bad);
+  background: var(--error-bg);
+  color: var(--error-text);
   font-size: 13px;
   text-align: left;
 }
 .form-success {
   background: var(--good-bg);
-  color: var(--good);
+  color: var(--good-text);
 }
 .button.danger {
-  background: var(--bad-bg);
-  color: var(--bad);
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 .button.danger:hover {
-  border-color: var(--bad);
+  border-color: var(--error-text);
 }
 
 /* ---------- Admin gate ---------- */
@@ -216,11 +171,10 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 24px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 .gate-logo {
   justify-self: center;
-  filter: drop-shadow(0 8px 16px rgba(37, 99, 235, 0.35));
 }
 .gate-card h1 {
   font-size: 22px;
@@ -338,7 +292,8 @@ select:focus {
 .chip[aria-checked="true"] {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent-strong);
+  color: var(--on-accent-soft);
+  font-weight: 650;
 }
 .dot {
   width: 8px;
@@ -359,23 +314,28 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 18px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
+/* The featured tile is tinted, with a thin sky rule on top instead of a gradient. */
 .kpi.featured {
-  color: #ffffff;
-  border-color: transparent;
-  background:
-    radial-gradient(120% 140% at 100% 0%, rgba(56, 189, 248, 0.55) 0%, transparent 55%),
-    linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #2563eb 100%);
+  position: relative;
+  overflow: hidden;
+  background: var(--accent-softer);
+  border-color: var(--accent-soft);
+}
+.kpi.featured::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
 }
 .kpi-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
-}
-.kpi.featured .kpi-label,
-.kpi.featured .kpi-foot {
-  color: rgba(255, 255, 255, 0.8);
 }
 .kpi-value {
   margin-top: 6px;
@@ -402,11 +362,11 @@ select:focus {
 }
 .delta.up {
   background: var(--good-bg);
-  color: var(--good);
+  color: var(--good-text);
 }
 .delta.down {
-  background: var(--bad-bg);
-  color: var(--bad);
+  background: var(--error-bg);
+  color: var(--error-text);
 }
 
 /* ---------- Panels ---------- */
@@ -420,7 +380,7 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 18px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
   min-width: 0;
 }
 .span-2 {
@@ -651,7 +611,7 @@ select:focus {
   padding: 1px 6px;
   border-radius: 6px;
   background: var(--accent-soft);
-  color: var(--accent-strong);
+  color: var(--on-accent-soft);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -691,7 +651,7 @@ select:focus {
   box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.45);
 }
 .dialog::backdrop {
-  background: var(--backdrop);
+  background: var(--scrim);
   backdrop-filter: blur(2px);
 }
 .dialog-body {
@@ -735,7 +695,7 @@ select:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 24px;
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 
 /* ---------- Tooltip ---------- */

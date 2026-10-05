@@ -6,7 +6,7 @@
 (function () {
   "use strict";
 
-  const { settings, imageInput } = globalThis.SnapCal;
+  const { imageInput } = globalThis.SnapCal;
   const IMPORT_PAGE = "src/import/import.html";
   const PRIVACY_PAGE = "site/privacy.html";
   /** @type {(id: string) => any} element types vary by id */
@@ -15,15 +15,6 @@
   // Pages where Chrome never lets extensions run.
   const PROTECTED_PAGE =
     /^(?:chrome|chrome-extension|chrome-search|chrome-untrusted|devtools|edge|about|view-source):|^https:\/\/(?:chromewebstore\.google\.com|chrome\.google\.com\/webstore)/i;
-
-  async function applyTheme() {
-    try {
-      const { theme } = await settings.createSettingsStore(chrome.storage.local).get();
-      if (theme !== "system") document.documentElement.dataset.theme = theme;
-    } catch {
-      // The system theme still applies.
-    }
-  }
 
   async function showShortcut() {
     try {
@@ -107,7 +98,6 @@
   });
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
-  applyTheme();
   showShortcut();
   checkCurrentPage();
 })();

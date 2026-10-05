@@ -206,11 +206,6 @@
 
   // ---------- Start ----------
 
-  async function applyTheme() {
-    const theme = await calendarActions.loadTheme();
-    if (theme !== "system") document.documentElement.dataset.theme = theme;
-  }
-
   /** Picks up an image or text handed over from the popup. */
   async function takePendingImport() {
     try {
@@ -231,6 +226,5 @@
   }
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
-  applyTheme();
   takePendingImport();
 })();

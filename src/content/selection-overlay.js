@@ -35,48 +35,57 @@
   const STYLES = `
     :host { all: initial; }
     * { box-sizing: border-box; }
+    ${global.SnapCal.theme.cssVariables(".layer")}
     .layer {
       position: fixed; inset: 0; z-index: 2147483646;
       cursor: crosshair; user-select: none; touch-action: none;
-      font: 500 13px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font: 500 13px/1.4 var(--font); color: var(--text);
     }
-    .scrim { position: fixed; inset: 0; background: rgba(12, 26, 66, 0.32); pointer-events: none; transition: opacity 160ms; }
+    .scrim { position: fixed; inset: 0; background: var(--scrim); pointer-events: none; transition: opacity 160ms; }
     .layer.has-box .scrim { opacity: 0; }
 
     .box {
       position: fixed; display: none; pointer-events: none;
-      border: 2px solid #3b82f6; border-radius: 12px;
-      background: rgba(59, 130, 246, 0.06);
-      box-shadow: 0 0 0 100vmax rgba(12, 26, 66, 0.32), 0 0 0 6px rgba(59, 130, 246, 0.2);
+      border: 2px solid var(--accent); border-radius: 12px;
+      background: color-mix(in srgb, var(--accent) 8%, transparent);
+      box-shadow: 0 0 0 100vmax var(--scrim), 0 0 0 5px color-mix(in srgb, var(--accent) 28%, transparent);
       transition:
         left 150ms cubic-bezier(0.2, 0.8, 0.2, 1), top 150ms cubic-bezier(0.2, 0.8, 0.2, 1),
         width 150ms cubic-bezier(0.2, 0.8, 0.2, 1), height 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
     }
     .box.dragging, .box.adjusting { transition: none; }
-    .box.adjusting { pointer-events: auto; cursor: move; border-style: solid; }
+    .box.adjusting { pointer-events: auto; cursor: move; }
 
+    /* White pills with a hairline and a sky dot: the accent stays small. */
+    .tag, .hint, .toolbar {
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--hairline-strong);
+      box-shadow: var(--shadow-lg);
+    }
     .tag {
       position: absolute; left: -2px; bottom: calc(100% + 10px);
       display: flex; align-items: center; gap: 8px; max-width: min(440px, 80vw);
-      padding: 6px 8px 6px 12px; border-radius: 999px;
-      background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 10px 30px -8px rgba(15, 35, 95, 0.6);
+      padding: 6px 6px 6px 12px; border-radius: 999px;
       white-space: nowrap; pointer-events: none;
       animation: pop 160ms ease-out;
     }
+    .tag::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
     .tag.below { top: calc(100% + 10px); bottom: auto; }
-    .tag-text { overflow: hidden; text-overflow: ellipsis; }
-    .tag-text strong { font-weight: 650; }
+    .tag-text { overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+    .tag-text strong { font-weight: 650; color: var(--text); }
     .tag-key {
-      flex: none; padding: 2px 8px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.18); font-size: 11px; font-weight: 600;
+      flex: none; padding: 2px 9px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--on-accent-soft); font-size: 11px; font-weight: 700;
     }
 
+    /* Handles are drawn small but have a 24px hit area (WCAG 2.5.8). */
     .handle {
-      position: absolute; display: none; width: 14px; height: 14px; margin: -7px 0 0 -7px;
-      border-radius: 50%; background: #ffffff; border: 2px solid #2563eb;
-      box-shadow: 0 1px 4px rgba(15, 35, 95, 0.4);
+      position: absolute; display: none; width: 24px; height: 24px; margin: -12px 0 0 -12px;
+      border-radius: 50%; background: transparent;
+    }
+    .handle::after {
+      content: ""; position: absolute; inset: 6px; border-radius: 50%;
+      background: var(--surface); border: 2px solid var(--focus); box-shadow: var(--shadow-sm);
     }
     .box.adjusting .handle { display: block; }
     .handle[data-handle="nw"] { left: 0; top: 0; cursor: nwse-resize; }
@@ -90,35 +99,34 @@
 
     .toolbar {
       position: fixed; display: none; align-items: center; gap: 6px; padding: 6px;
-      border-radius: 14px; background: rgba(15, 23, 42, 0.92); color: #e2e8f0;
-      backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.1);
-      box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.5); cursor: default;
-      animation: pop 160ms ease-out;
+      border-radius: 14px; cursor: default; animation: pop 160ms ease-out;
     }
     .toolbar.shown { display: flex; }
-    .toolbar .size { padding: 0 8px; font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+    .toolbar .size { padding: 0 8px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
     .toolbar button {
-      padding: 7px 12px; border: 0; border-radius: 10px; cursor: pointer;
-      font: inherit; font-weight: 600; color: #e2e8f0; background: transparent;
+      min-height: 32px; padding: 6px 12px; border: 0; border-radius: 10px; cursor: pointer;
+      font: inherit; font-weight: 650; color: var(--text-secondary); background: transparent;
     }
-    .toolbar button:hover { background: rgba(255, 255, 255, 0.1); }
-    .toolbar button.primary { background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: #ffffff; }
-    .toolbar button:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
-    .toolbar kbd { margin-left: 6px; font: inherit; font-size: 11px; opacity: 0.8; }
+    .toolbar button:hover { background: var(--surface-muted); color: var(--text); }
+    .toolbar button.primary { background: var(--primary); color: var(--on-primary); }
+    .toolbar button.primary:hover { background: var(--primary-hover); }
+    .toolbar button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .toolbar kbd { margin-left: 6px; font: inherit; font-size: 11px; opacity: 0.75; }
 
     .hint {
       position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
       display: flex; align-items: center; gap: 6px;
-      padding: 9px 16px; border-radius: 999px;
-      background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff;
-      box-shadow: 0 10px 30px -8px rgba(15, 35, 95, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 8px 16px 8px 12px; border-radius: 999px;
       pointer-events: none; white-space: nowrap;
       animation: drop 200ms ease-out;
     }
+    .hint::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
     .hint[hidden] { display: none; }
-    .hint kbd { font: inherit; padding: 1px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); }
-    .hint .dot { opacity: 0.6; }
+    .hint kbd {
+      font: inherit; font-size: 12px; padding: 1px 6px; border-radius: 6px;
+      background: var(--surface-muted); border: 1px solid var(--hairline-strong);
+    }
+    .hint .dot { color: var(--text-muted); }
 
     @keyframes pop { from { opacity: 0; transform: scale(0.96); } }
     @keyframes drop { from { opacity: 0; transform: translate(-50%, -6px); } }
@@ -148,9 +156,10 @@
   /**
    * Shows the overlay and waits for the user to pick an area or cancel.
    * @param {Document} [doc]
+   * @param {{ theme?: "system"|"light"|"dark" }} [options]
    * @returns {Promise<Box|null>}
    */
-  function selectRegion(doc = document) {
+  function selectRegion(doc = document, { theme = "system" } = {}) {
     cancelActive?.();
     doc.getElementById(HOST_ID)?.remove(); // one left behind by an older version of the extension
     return new Promise((resolve) => {
@@ -162,6 +171,7 @@
       const style = make(doc, "style");
       style.textContent = STYLES;
       const layer = make(doc, "div", "layer");
+      if (theme === "light" || theme === "dark") layer.dataset.theme = theme;
       const scrim = make(doc, "div", "scrim");
       const boxElement = make(doc, "div", "box");
       const tag = make(doc, "div", "tag");

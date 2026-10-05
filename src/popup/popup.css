@@ -1,12 +1,20 @@
+/* Toolbar menu. Light surfaces, hairlines, and one sky accent (see DESIGN.md). */
 body {
+  position: relative;
   width: 360px;
-  background: radial-gradient(420px 220px at 100% -20%, var(--bg-glow), transparent 70%), var(--bg);
+}
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 16px 10px;
+  padding: 16px 16px 10px;
 }
 .brand h1 {
   font-size: 15px;
@@ -19,7 +27,7 @@ body {
 .actions {
   display: grid;
   gap: 10px;
-  padding: 4px 16px 12px;
+  padding: 4px 16px 14px;
 }
 .action {
   display: grid;
@@ -27,22 +35,22 @@ body {
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  min-height: 60px;
+  padding: 11px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
   background: var(--surface);
   color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  box-shadow: var(--shadow);
   transition:
     border-color 120ms,
-    transform 120ms;
+    background 120ms;
 }
 .action:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+  border-color: var(--field-border);
+  background: var(--surface-muted);
 }
 .action svg {
   width: 36px;
@@ -60,65 +68,62 @@ body {
   display: grid;
   gap: 1px;
 }
+.action strong {
+  font-weight: 650;
+}
 .action small {
   color: var(--text-muted);
   font-size: 12px;
 }
+/* The main action is tinted, not filled: the accent stays light. */
 .primary-action {
-  border-color: transparent;
-  background: var(--gradient);
-  color: #ffffff;
-}
-.primary-action small {
-  color: rgba(255, 255, 255, 0.78);
-}
-.primary-action svg {
-  background: rgba(255, 255, 255, 0.16);
-  stroke: #ffffff;
+  border-color: var(--accent-soft);
+  background: var(--accent-softer);
 }
 .primary-action:hover {
-  border-color: transparent;
-  box-shadow: 0 12px 28px -12px rgba(37, 99, 235, 0.8);
+  border-color: var(--accent);
+  background: var(--accent-softer);
+}
+.primary-action svg {
+  background: var(--primary);
+  stroke: var(--on-primary);
+}
+.action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 kbd {
   padding: 2px 7px;
+  border: 1px solid var(--hairline-strong);
   border-radius: 6px;
-  background: var(--surface-muted);
+  background: var(--surface);
   color: var(--text-secondary);
-  font: 600 11px/1.4 inherit;
-  font-family: inherit;
+  font: 650 11px/1.4 var(--font);
   white-space: nowrap;
 }
-.primary-action kbd {
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
-}
 .page-note {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: light-dark(#fff7e6, #3a2a0c);
-  color: light-dark(#8a5300, #fcd34d);
+  padding: 9px 12px;
+  border-left: 3px solid currentColor;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
   font-size: 12.5px;
   line-height: 1.45;
 }
-.action:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
-}
 .quick {
   display: grid;
-  gap: 6px;
+  gap: 7px;
   padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
   background: var(--surface);
 }
 .quick-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .quick-row {
   display: grid;
@@ -126,7 +131,8 @@ kbd {
   gap: 8px;
 }
 .quick-row .button {
-  padding: 0 12px;
+  min-width: 40px;
+  padding: 0 11px;
 }
 .quick-row svg {
   width: 18px;
@@ -144,7 +150,8 @@ kbd {
 .footer {
   display: flex;
   justify-content: space-between;
-  padding: 10px 16px 14px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
+  padding: 11px 16px 13px;
+  border-top: 1px solid var(--hairline);
+  background: var(--surface);
+  font-size: 12.5px;
 }

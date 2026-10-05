@@ -39,6 +39,8 @@
 
   const request = SnapCal.pendingRequest ?? { mode: "screenshot" };
   delete SnapCal.pendingRequest;
+  // The admin's Auto/Light/Dark choice, for the overlay, progress pill, and card.
+  const themeChoice = calendarActions.loadTheme();
 
   /**
    * Reads the page's own event data. Microdata items inside the box (for a
@@ -83,7 +85,7 @@
       found.length > 1 && !usedPageData
         ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft)
         : Promise.resolve(null),
-      calendarActions.loadTheme(),
+      themeChoice,
     ]);
 
     if (!isLatestRun()) return;
@@ -119,9 +121,11 @@
   }
 
   /** @param {string} imageDataUrl */
-  function readImageWithProgress(imageDataUrl) {
+  async function readImageWithProgress(imageDataUrl) {
     return progress
-      .withProgress("Reading the text in the image…", () => calendarActions.readTextInImage(imageDataUrl))
+      .withProgress("Reading the text in the image…", () => calendarActions.readTextInImage(imageDataUrl), {
+        theme: await themeChoice,
+      })
       .catch((error) => {
         console.warn(LOG_PREFIX, "OCR failed:", error);
         return "";
@@ -178,7 +182,7 @@
   }
 
   async function runScreenshotFlow() {
-    const box = await selectionOverlay.selectRegion();
+    const box = await selectionOverlay.selectRegion(document, { theme: await themeChoice });
     if (box) await captureAndRead(box, { source: "screenshot" });
   }
 

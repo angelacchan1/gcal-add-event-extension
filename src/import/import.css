@@ -1,14 +1,19 @@
+/* "Add from an image or text" page. Light surfaces, hairlines, one sky accent (see DESIGN.md). */
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(1100px 520px at 90% -10%, var(--bg-glow), transparent 60%),
-    radial-gradient(800px 480px at -10% 20%, var(--bg-glow), transparent 60%), var(--bg);
 }
 .topbar {
+  position: relative;
   padding: 14px 32px;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
-  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface);
+}
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--accent);
 }
 .brand {
   display: flex;
@@ -20,18 +25,23 @@ body {
 .page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 32px 32px 56px;
+  padding: 36px 32px 56px;
 }
 .intro {
   display: grid;
-  gap: 8px;
+  gap: 10px;
   max-width: 640px;
-  margin-bottom: 24px;
+  margin-bottom: 26px;
 }
 .intro h1 {
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 750;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.intro p {
+  color: var(--text-secondary);
+  font-size: 15px;
 }
 .workspace {
   display: grid;
@@ -44,42 +54,45 @@ body {
   display: grid;
   gap: 14px;
   padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 18px;
   background: var(--surface);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow-lg);
 }
 .segmented {
   display: inline-flex;
   justify-self: start;
   padding: 3px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   border-radius: 12px;
   background: var(--surface-muted);
 }
 .segmented button {
-  padding: 6px 16px;
+  min-height: 32px;
+  padding: 5px 16px;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: var(--text-secondary);
   font: inherit;
-  font-weight: 600;
+  font-weight: 650;
   cursor: pointer;
 }
 .segmented button[aria-selected="true"] {
   background: var(--surface);
-  color: var(--accent-strong);
-  box-shadow: 0 1px 3px rgba(15, 35, 95, 0.12);
+  color: var(--text);
+  box-shadow:
+    var(--shadow-sm),
+    0 0 0 1px var(--hairline-strong);
 }
 .drop-zone {
   display: grid;
   justify-items: center;
   gap: 6px;
   padding: 44px 20px;
-  border: 2px dashed color-mix(in srgb, var(--accent) 35%, var(--border));
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  border: 2px dashed var(--field-border);
+  border-radius: 16px;
+  background: var(--accent-softer);
   text-align: center;
   cursor: pointer;
   transition:
@@ -89,7 +102,7 @@ body {
 }
 .drop-zone:hover,
 .drop-zone.dragging {
-  border-color: var(--accent);
+  border-color: var(--focus);
   background: var(--accent-soft);
 }
 .drop-zone.dragging {
@@ -99,7 +112,7 @@ body {
   width: 44px;
   height: 44px;
   margin-bottom: 4px;
-  stroke: var(--accent);
+  stroke: var(--accent-strong);
   stroke-width: 1.6;
   fill: none;
   stroke-linecap: round;
@@ -107,6 +120,10 @@ body {
 }
 .drop-zone strong {
   font-size: 16px;
+}
+.drop-zone u {
+  color: var(--accent-strong);
+  text-underline-offset: 2px;
 }
 /* Once an image is loaded, the drop zone shrinks to a one-line "drop another" bar. */
 .drop-zone.compact {
@@ -126,11 +143,10 @@ body {
 }
 kbd {
   padding: 1px 6px;
+  border: 1px solid var(--hairline-strong);
   border-radius: 6px;
   background: var(--surface);
-  border: 1px solid var(--border);
-  font: 600 12px/1.4 inherit;
-  font-family: inherit;
+  font: 650 12px/1.4 var(--font);
 }
 .preview {
   display: grid;
@@ -141,8 +157,8 @@ kbd {
   width: 100%;
   max-height: 420px;
   object-fit: contain;
-  border-radius: 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 12px;
   background: var(--surface-muted);
 }
 .status {
@@ -199,7 +215,7 @@ kbd {
 .done svg {
   width: 52px;
   height: 52px;
-  color: var(--good);
+  color: var(--good-text);
 }
 .done h2 {
   font-size: 18px;
@@ -225,6 +241,6 @@ kbd {
     padding-right: 16px;
   }
   .intro h1 {
-    font-size: 23px;
+    font-size: 24px;
   }
 }
