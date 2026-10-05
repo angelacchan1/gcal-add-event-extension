@@ -30,16 +30,210 @@ Admins get a passcode-protected **analytics dashboard** (toolbar menu → **Admi
 
 A one-page **website** with a demo, install steps, and a **privacy page** lives in [`site/`](site/).
 
+### At a glance
+
+```mermaid
+flowchart TD
+    See["You see an event<br/>web page, flyer, screenshot, email"] --> How{"How do you<br/>grab it?"}
+    How -->|"Highlight it,<br/>right-click"| Text["The text"]
+    How -->|"Click it or<br/>drag a box"| Area["That part of the page"]
+    How -->|"Right-click a picture,<br/>or paste or drop an image"| Image["The image"]
+    Area --> Read["Text read from the page,<br/>or from the picture with OCR"]
+    Image --> Ocr["OCR reads the text<br/>on your computer"]
+    Text --> Find["Finds the details: title, date, time,<br/>time zone, place, repeat, category"]
+    Read --> Find
+    Ocr --> Find
+    Find --> Card["Review card: edit anything,<br/>see what to check"]
+    Card -->|"Add to Calendar"| Calendar["Google Calendar opens<br/>pre-filled, you click Save"]
+    Card -.->|"also saved"| Stats["Only the day, the category,<br/>and how it was captured"]
+    Stats -.-> Dashboard["Admin dashboard"]
+```
+
+A detailed version with the file for each step is in [How it works](#how-it-works).
+
 ---
 
-## Install (development)
+## Get it running on your computer
 
-1. Clone this repo.
-2. Open `chrome://extensions` and turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose this folder (the one containing `manifest.json`).
-4. Pin **GCal Add Event Extension** from the puzzle-piece menu.
+Every step from "I have a GitHub invite" to "the extension works in my Chrome," on Mac or Windows. It takes about
+10 minutes. Testing needs steps 1–4 only; steps 5–7 are for people changing the code.
 
-After editing code, click the ↻ reload button on the extension card in `chrome://extensions`.
+```mermaid
+flowchart LR
+    A["1 · Accept the<br/>GitHub invite"] --> B["2 · Clone the repo<br/>in VS Code"]
+    B --> C["3 · Load unpacked<br/>in Chrome"]
+    C --> D["4 · Test it"]
+    D -.-> E["5 · Run the tests<br/>(optional)"]
+    E -.-> F["6 · Change code,<br/>reload, test again"]
+```
+
+### What you need
+
+| Tool                                      | Needed for                 | How to get it                                                                                                                                                                                      |
+| ----------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Google Chrome** 123 or newer            | running the extension      | [google.com/chrome](https://www.google.com/chrome/). To check your version, open `chrome://settings/help`.                                                                                         |
+| **A GitHub account** with access          | downloading the code       | Free at [github.com/signup](https://github.com/signup). The repo is private, so you also need an invite (step 1).                                                                                  |
+| **Visual Studio Code**                    | opening and editing code   | [code.visualstudio.com](https://code.visualstudio.com/). On Mac, drag it into **Applications**.                                                                                                    |
+| **Git**                                   | downloading the code       | **Mac:** open **Terminal**, run `git --version`, and if macOS offers to install developer tools, click **Install**. **Windows:** [git-scm.com](https://git-scm.com/download/win), default options. |
+| **Node.js** 20 or newer (the LTS version) | running the tests (step 5) | [nodejs.org](https://nodejs.org/). Not needed just to use or test the extension.                                                                                                                   |
+| **A Google account**                      | seeing the Calendar result | Sign in to Google in Chrome so Google Calendar can open.                                                                                                                                           |
+
+### Step 1: Get access to the repo
+
+1. Send the repo owner your GitHub username and ask to be added as a collaborator. (Owner: on GitHub, open the
+   repo → **Settings** → **Collaborators** → **Add people**.)
+2. Open the invite email from GitHub and click **View invitation** → **Accept invitation**. You can also open
+   [github.com/angelacchan1/gcal-add-event-extension/invitations](https://github.com/angelacchan1/gcal-add-event-extension/invitations)
+   while signed in.
+3. Check: [github.com/angelacchan1/gcal-add-event-extension](https://github.com/angelacchan1/gcal-add-event-extension)
+   now shows the code instead of "404".
+
+### Step 2: Get the code into VS Code
+
+1. Open **VS Code**.
+2. Open the Command Palette: **Cmd+Shift+P** (Mac) or **Ctrl+Shift+P** (Windows).
+3. Type `Git: Clone`, press **Enter**, and choose **Clone from GitHub**.
+4. If VS Code asks to sign in to GitHub, click **Allow**, sign in in the browser that opens, approve, and come back to
+   VS Code.
+5. Type `gcal-add-event-extension` and choose **angelacchan1/gcal-add-event-extension**.
+6. Pick where to save it (for example your **Documents** folder) and confirm. Git creates a
+   `gcal-add-event-extension` folder there.
+7. When VS Code asks **Would you like to open the cloned repository?**, click **Open**. If it asks whether you trust
+   the authors, click **Yes, I trust the authors**.
+8. Check: the Explorer panel on the left shows `manifest.json`, `src`, `icons`, `vendor`, and `README.md`.
+
+<details>
+<summary>Prefer the terminal? (Mac Terminal, or PowerShell on Windows)</summary>
+
+Run these in your home folder:
+
+```bash
+cd ~/Documents
+git clone https://github.com/angelacchan1/gcal-add-event-extension.git
+```
+
+Then in VS Code: **File → Open Folder…** → `Documents/gcal-add-event-extension` → **Open**. If Git asks for a
+password, your GitHub password won't work there; use the VS Code steps above instead (they sign you in for you).
+
+</details>
+
+<details>
+<summary>Only testing, no VS Code or Git?</summary>
+
+On the repo's GitHub page, click the green **Code** button → **Download ZIP**, then unzip it (double-click on Mac;
+right-click → **Extract All** on Windows). Use the unzipped `gcal-add-event-extension-main` folder in step 3. To get
+a newer version later, download it again.
+
+</details>
+
+### Step 3: Load the extension in Chrome
+
+You don't need to install or build anything first: the extension runs as-is, and the OCR engine is already in
+`vendor/`.
+
+1. Open Chrome, type `chrome://extensions` in the address bar, and press **Enter**.
+2. Turn on **Developer mode** (the switch in the top-right corner).
+3. Click **Load unpacked** (top left).
+4. Choose the `gcal-add-event-extension` folder, the one with `manifest.json` directly inside it. Select the folder
+   itself, not a folder inside it, then click **Select** (Mac) or **Select Folder** (Windows).
+5. Check: a card for **GCal Add Event Extension 0.5.0** appears with its switch turned on, and there's no red
+   **Errors** button.
+6. Pin it: click the puzzle-piece icon to the right of the address bar, then the pin next to **GCal Add Event
+   Extension**. The sky-blue calendar icon now sits in your toolbar.
+
+### Step 4: Test it
+
+Each test should end with a **review card**. Click **Add to Calendar** and a Google Calendar tab opens with the
+event filled in. You don't have to click **Save** there; closing the tab keeps your calendar clean.
+
+Use a normal website for tests 3–6 (Chrome doesn't let extensions run on `chrome://` pages, the Chrome Web Store, or
+its PDF viewer). A university events calendar, an Eventbrite or Meetup event page, or an email open in Gmail all
+work.
+
+| #   | Test              | What to do                                                                                                                                    | What should happen                                                                          |
+| --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| 1   | Quick add         | Click the toolbar icon, type `Coffee with Sam Fri 3pm @ Libe Café` in **Quick add**, press **Enter**                                          | Card: "Coffee with Sam", the coming Friday 3:00–4:00 PM, Libe Café                          |
+| 2   | Pasted text       | Toolbar icon → **Add from an image or text** → **Text** tab → paste the sample below → **Find the event**                                     | Card: "Fall Career Fair", Oct 20, 1:00–4:00 PM, Barton Hall                                 |
+| 3   | Highlighted text  | On a web page, highlight an event's text → right-click → **Add "…" to Google Calendar**                                                       | Card with that event                                                                        |
+| 4   | Click to pick     | Press **Control+Shift+4** (Windows: **Ctrl+Shift+4**) or toolbar icon → **Pick an event on this page**, move the pointer over an event, click | The event gets a sky outline and a preview label, then the card opens                       |
+| 5   | Screenshot        | Right-click the page → **Screenshot an event → Google Calendar** → drag a box around an event → **Enter**                                     | Card with a preview of the box                                                              |
+| 6   | Image on a page   | Right-click an event flyer image → **Add event from this image → Google Calendar**                                                            | "Reading the text in the image…" for a few seconds (longer the first time), then the card   |
+| 7   | Pasted screenshot | Copy a screenshot of an event (Mac: **Cmd+Ctrl+Shift+4**; Windows: **Win+Shift+S**), click the toolbar icon, press **⌘V** / **Ctrl+V**        | The image page opens and reads the screenshot                                               |
+| 8   | Warnings          | **Text** tab → paste `Study group at 7` → **Find the event**                                                                                  | **Check before adding** lists "No date" and the AM/PM guess; the button says **Add anyway** |
+| 9   | Already added     | Repeat test 2 after adding it once                                                                                                            | "You already added this event…"                                                             |
+| 10  | Several events    | Highlight a list with two or more events (test 3)                                                                                             | A pager (**‹ ›**) and **Add all**                                                           |
+| 11  | Admin dashboard   | Toolbar icon → **Admin dashboard** → create a passcode (6+ characters) → **Load 10 sample events**                                            | Charts and a recent-activity table; your own test events count too                          |
+
+Sample text for test 2:
+
+```text
+Fall Career Fair
+Oct 20, 1-4pm
+Barton Hall
+```
+
+Found a problem? Open an issue on the repo's **Issues** tab with the page's address, what you did, what the card
+showed, and a screenshot.
+
+### Step 5: Run the tests (optional, needs Node.js)
+
+1. In VS Code, open **Terminal → New Terminal**. It opens in the project folder.
+2. Install the developer tools (ESLint, Prettier, TypeScript, the OCR packages). This makes a `node_modules` folder;
+   you only need to do it once, and again when `package.json` changes:
+
+   ```bash
+   npm install
+   ```
+
+3. Run the tests:
+
+   ```bash
+   npm test
+   ```
+
+   Check: the summary at the end says `fail 0`.
+
+4. Run everything CI runs (lint, formatting, type check, tests) before you commit:
+
+   ```bash
+   npm run check
+   ```
+
+When VS Code offers to install this repo's **recommended extensions** (ESLint and Prettier), click **Install**. They
+show problems and fix formatting as you type.
+
+### Step 6: Change code and see it in Chrome
+
+1. Edit and save a file in VS Code.
+2. Go to `chrome://extensions` and click the ↻ (reload) button on the extension's card.
+3. Refresh the web page you're testing on. Pages opened before the reload can't reach the new version; the
+   extension says "GCal Add Event was just updated. Refresh this page" if you forget.
+4. For the toolbar menu, the image page, or the dashboard, close and reopen it.
+5. Seeing errors:
+   - **Background:** on the extension's card in `chrome://extensions`, click **service worker** to open its console.
+   - **On a web page:** open that page's console with **Cmd+Option+J** (Mac) or **Ctrl+Shift+J** (Windows).
+   - **Toolbar menu:** right-click the toolbar icon → **Inspect popup**.
+
+### Step 7: Get the latest changes
+
+In VS Code, open the Source Control panel (**Ctrl+Shift+G**), click **…** → **Pull**, or run `git pull` in the VS Code
+terminal. Then click ↻ on the extension in `chrome://extensions` (and run `npm install` if `package.json` changed).
+
+### Troubleshooting
+
+| Problem                                               | Fix                                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Repository not found" or a 404 page                  | You don't have access yet. Accept the invite (step 1) and make sure you're signed in to the GitHub account that was invited.                        |
+| Git asks for a password and rejects it                | GitHub doesn't accept account passwords for Git. Clone through VS Code (step 2), which signs you in.                                                |
+| "Manifest file is missing or unreadable" in Chrome    | You picked the wrong folder. Pick the one that has `manifest.json` directly inside it (step 3).                                                     |
+| A red **Errors** button on the extension's card       | Click it to read the error, then **Clear all** and reload with ↻. If it comes back, report it with the error text.                                  |
+| Nothing happens on a page                             | Chrome blocks extensions on `chrome://` pages, the Chrome Web Store, and PDFs. Use **Add from an image or text** there. Otherwise refresh the page. |
+| "GCal Add Event was just updated. Refresh this page"  | Refresh the tab. This happens after the extension is reloaded.                                                                                      |
+| The shortcut does nothing                             | On Mac it's **Control**+Shift+4 (Cmd+Shift+4 is the Mac screenshot tool). Check or change it at `chrome://extensions/shortcuts`.                    |
+| No right-click menu items                             | Reload the extension with ↻, then refresh the page.                                                                                                 |
+| Google Calendar shows a sign-in page                  | Sign in to your Google account in that tab; the event details stay in the link.                                                                     |
+| `npm: command not found` or `'npm' is not recognized` | Install Node.js (LTS), then quit and reopen VS Code so its terminal finds it.                                                                       |
+| "Forgot the passcode?" on the dashboard               | Use the link on the unlock screen. It erases the dashboard's analytics, so the passcode can't be bypassed.                                          |
 
 ## Use
 
@@ -158,37 +352,58 @@ Then upload the `site/` folder to any static host (GitHub Pages, Netlify, or Ver
 
 ## How it works
 
+```mermaid
+flowchart TD
+    subgraph Start["1 · Start a capture"]
+        Popup["Toolbar menu<br/>src/popup"]
+        Menus["Right-click menus"]
+        Keys["Shortcut<br/>Ctrl+Shift+4"]
+    end
+
+    Popup -->|"Pick an event on this page"| BG
+    Menus --> BG
+    Keys --> BG
+    Popup -->|"Add from an image or text,<br/>⌘V, Quick add"| Import["Image or text page<br/>src/import"]
+
+    BG["background.js<br/>service worker"] -->|"injects the content scripts<br/>into the tab, with a mode"| Main["content/main.js"]
+
+    subgraph Capture["2 · Capture"]
+        Main --> Mode{"Mode"}
+        Mode -->|"highlight"| Selected["Highlighted text<br/>read from its frame if needed"]
+        Mode -->|"screenshot or auto"| Overlay["selection-overlay.js<br/>click an event or drag a box<br/>selection-geometry.js"]
+        Mode -->|"image"| Picture["The right-clicked picture"]
+        Overlay --> Extract["text-extractor.js: page text in the box<br/>screenshot.js: cropped capture"]
+        Extract -->|"mostly pictures"| Ocr["OCR: offscreen/ocr.js with Tesseract<br/>runs on this computer"]
+        Picture --> Ocr
+    end
+
+    Import -->|"image"| Ocr
+    Import -->|"text"| Parse
+    Selected --> Parse
+    Extract -->|"real text"| Parse
+    Ocr --> Parse
+
+    subgraph Understand["3 · Understand"]
+        Parse["event-parser.js with event-text.js,<br/>date-parser.js, time-zones.js, recurrence.js"] --> PageData["page-events.js + structured-data.js<br/>on web pages, the page's own event data<br/>replaces guesses when it matches"]
+        PageData --> Memory["calendar-actions.js<br/>learned categories and the 'already added' check,<br/>both answered by the background"]
+    end
+
+    subgraph Review["4 · Review"]
+        Memory --> Card["event-panel.js: the review card<br/>event-summary.js: plain-English summary<br/>calendar-url.js checkEvent: Check before adding"]
+    end
+
+    Card -->|"Add to Calendar or Add anyway"| Link["calendar-url.js<br/>Google Calendar link: dates, ctz, RRULE"]
+    Link --> Open["background.js<br/>opens calendar.google.com links only"]
+    Open --> GCal["Google Calendar tab, pre-filled<br/>the user clicks Save"]
+    Open --> Store[("chrome.storage.local<br/>minimal record, fingerprint,<br/>learned category words")]
+    Store --> Dashboard["src/dashboard<br/>admin analytics, behind a passcode"]
 ```
-popup / right-click / shortcut
-      │
-      ▼
-background.js ── injects content scripts into the active tab with a mode, or opens the image page
-      │
-      ├── highlight:  selected text (read from the frame it's in when needed)
-      ├── screenshot: selection-overlay.js → box (click-to-select or drag + adjust; selection-geometry.js)
-      │               text-extractor.js → page text in the box; screenshot.js → crop (preview + OCR copy)
-      │               mostly pictures? → offscreen/ocr.js reads the text with Tesseract (on this computer)
-      ├── image:      the right-clicked picture → crop → OCR
-      └── import page (src/import): pasted/dropped/uploaded image → OCR, or pasted text
-      │
-      ▼
-event-parser.js → drafts: event-text.js (title, place), date-parser.js, time-zones.js, recurrence.js
-page-events.js + structured-data.js → the page's own event data replaces guesses when it matches
-calendar-actions.js → learned categories and duplicate checks (asked of the background)
-      │
-      ▼
-event-panel.js ── review / edit; event-summary.js; calendar-url.checkEvent → "Check before adding"
-      │
-      ▼
-calendar-url.js ── always-working Google Calendar TEMPLATE link (dates, ctz, recur=RRULE)
-      │
-      ▼
-background.js ── opens it (calendar.google.com only), logs a minimal analytics record,
-                 remembers the event's fingerprint, learns category corrections
-      │
-      ▼
-dashboard/ ── admin views analytics (passcode-gated, live-updating)
-```
+
+In words: the toolbar menu, a right-click menu, or the shortcut asks `background.js` to inject the content scripts
+into the tab. `main.js` captures text (highlighted, read from the page, or read from a picture with OCR), the parser
+turns it into event drafts, and the card shows them for review. Adding builds a Google Calendar link, which the
+background opens while saving a minimal record for the dashboard. The image or text page skips the web-page steps
+and goes straight to OCR or the parser.
 
 ### Project layout
 
