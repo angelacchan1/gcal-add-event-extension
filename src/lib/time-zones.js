@@ -85,12 +85,12 @@
   }
 
   /**
-   * How far a zone's wall clock is ahead of UTC at a given instant.
+   * The wall-clock reading in a zone at an instant.
    * @param {number} instant ms since epoch
    * @param {string} zone
-   * @returns {number} offset in ms
+   * @returns {{ year: number, month: number, day: number, hour: number, minute: number, second: number }}
    */
-  function zoneOffsetMs(instant, zone) {
+  function wallClock(instant, zone) {
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: zone,
       hourCycle: "h23",
@@ -102,15 +102,47 @@
       second: "2-digit",
     }).formatToParts(new Date(instant));
     const part = (type) => Number(parts.find((entry) => entry.type === type).value);
-    const wallClockAsUtc = Date.UTC(
-      part("year"),
-      part("month") - 1,
-      part("day"),
-      part("hour"),
-      part("minute"),
-      part("second")
-    );
-    return wallClockAsUtc - instant;
+    return {
+      year: part("year"),
+      month: part("month"),
+      day: part("day"),
+      hour: part("hour"),
+      minute: part("minute"),
+      second: part("second"),
+    };
+  }
+
+  /**
+   * How far a zone's wall clock is ahead of UTC at a given instant.
+   * @param {number} instant ms since epoch
+   * @param {string} zone
+   * @returns {number} offset in ms
+   */
+  function zoneOffsetMs(instant, zone) {
+    const { year, month, day, hour, minute, second } = wallClock(instant, zone);
+    return Date.UTC(year, month - 1, day, hour, minute, second) - instant;
+  }
+
+  /**
+   * The date and time on the wall clock in a zone at an instant.
+   * @param {Date|number} instant
+   * @param {string} zone
+   * @returns {{ date: string, time: string }} YYYY-MM-DD and HH:MM
+   */
+  function utcToZoned(instant, zone) {
+    const { year, month, day, hour, minute } = wallClock(Number(instant), zone);
+    const pad = (value) => String(value).padStart(2, "0");
+    return { date: `${year}-${pad(month)}-${pad(day)}`, time: `${pad(hour)}:${pad(minute)}` };
+  }
+
+  /**
+   * A zone's short name at an instant, e.g. "EDT", or "GMT+2" where there's no common name.
+   * @param {string} zone
+   * @param {Date} [at]
+   */
+  function shortZoneName(zone, at = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" }).formatToParts(at);
+    return parts.find((part) => part.type === "timeZoneName")?.value ?? "";
   }
 
   /**
@@ -173,6 +205,8 @@
     browserTimeZone,
     isValidTimeZone,
     zonedTimeToUtc,
+    utcToZoned,
+    shortZoneName,
     offsetLabel,
     zoneLabel,
     groupedTimeZones,

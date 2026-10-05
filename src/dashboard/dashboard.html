@@ -164,6 +164,13 @@
           </div>
         </form>
         <section class="dialog-section">
+          <h3>Learned categories</h3>
+          <p class="muted small" id="learned-summary"></p>
+          <div class="dialog-actions">
+            <button id="forget-learned-button" class="button ghost" type="button">Forget learned categories</button>
+          </div>
+        </section>
+        <section class="dialog-section">
           <h3>Erase analytics</h3>
           <p class="muted small">Deletes every recorded event in this browser. The passcode stays the same.</p>
           <div class="dialog-actions">
@@ -192,6 +199,7 @@
 
     <script src="../lib/dom.js"></script>
     <script src="../lib/categories.js"></script>
+    <script src="../lib/category-memory.js"></script>
     <script src="../lib/analytics.js"></script>
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/admin-auth.js"></script>

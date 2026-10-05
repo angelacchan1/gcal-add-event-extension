@@ -6,16 +6,19 @@
  * input.value, never innerHTML, so captured text can't inject markup.
  *
  * When the capture holds several events, the card pages through them and
- * can add them one at a time or all at once.
+ * can add them one at a time or all at once. It also summarizes the event in
+ * plain English, warns about events already added, and can be dragged aside.
  */
 (function (global) {
   "use strict";
 
-  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl } = global.SnapCal;
+  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, analytics } = global.SnapCal;
   const { el, svgIcon } = dom;
   const HOST_ID = "snapcal-event-panel";
   const DEFAULT_START_TIME = "09:00";
   const DEFAULT_DURATION_MINUTES = 60;
+  const VIEWPORT_MARGIN_PX = 8;
+  const MS_PER_DAY = 86_400_000;
 
   const STYLES = `
     :host { all: initial; }
@@ -76,9 +79,17 @@
       display: grid; place-items: center; width: 32px; height: 32px; flex: none;
       border-radius: 10px; background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.25);
     }
+    header { cursor: grab; touch-action: none; }
+    .card.moving, .card.moving header { cursor: grabbing; user-select: none; }
     .heading { flex: 1; min-width: 0; }
     h2 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.01em; }
-    .source { margin: 1px 0 0; font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .badge-chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22);
+      font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.95);
+    }
+    .badge-chip svg { width: 12px; height: 12px; }
     .icon-button {
       display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
       border: 0; border-radius: 10px; background: transparent; color: rgba(255, 255, 255, 0.85); cursor: pointer;
@@ -106,6 +117,10 @@
     .text-button:hover { background: rgba(255, 255, 255, 0.14); }
 
     form { display: grid; gap: 14px; padding: 16px; margin: 0; overflow-y: auto; }
+    form.slide-next { animation: slide-next 200ms ease-out; }
+    form.slide-previous { animation: slide-previous 200ms ease-out; }
+    @keyframes slide-next { from { opacity: 0.2; transform: translateX(14px); } }
+    @keyframes slide-previous { from { opacity: 0.2; transform: translateX(-14px); } }
     .notice { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
     .notice.warn { background: var(--warn-bg); color: var(--warn-text); }
     .notice.info { background: var(--info-bg); color: var(--info-text); }
@@ -113,7 +128,26 @@
     .notice.error { background: var(--error-bg); color: var(--error-text); }
     .notice[hidden] { display: none; }
 
+    .glance {
+      display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px;
+      background: var(--surface-muted); font-size: 13px; color: var(--text);
+    }
+    .glance[hidden], .glance-row[hidden] { display: none; }
+    .glance-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .glance-row svg { flex: none; width: 15px; height: 15px; color: var(--accent); }
+    .glance-row .text { min-width: 0; }
+    .glance-row.secondary { color: var(--text-muted); font-size: 12.5px; }
+    .relative {
+      flex: none; margin-left: auto; padding: 1px 8px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent-strong); font-size: 11.5px; font-weight: 600;
+    }
+    .relative.past { background: var(--warn-bg); color: var(--warn-text); }
+    .relative[hidden] { display: none; }
+
     .field { display: grid; gap: 6px; min-width: 0; }
+    .label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .learned { font-size: 11px; font-weight: 600; color: var(--accent-strong); }
+    .learned[hidden] { display: none; }
     .label { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0.01em; }
     input, textarea, select {
       width: 100%; min-width: 0; padding: 9px 12px; margin: 0;
@@ -176,24 +210,43 @@
     }
     .button.primary:hover { box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.7); }
     .button:disabled { opacity: 0.6; cursor: progress; }
+    .button.busy { display: inline-flex; align-items: center; gap: 8px; }
+    .button.busy::before {
+      content: ""; width: 12px; height: 12px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.4); border-top-color: #ffffff;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      form.slide-next, form.slide-previous { animation: none; }
+      .button.busy::before { animation-duration: 2.4s; }
+    }
   `;
 
   const ICON_ATTRIBUTES =
     'width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  const PREVIEW_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>`;
+  const HIGHLIGHT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>`;
+  const TEXT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>`;
   const CALENDAR_ICON = `<svg ${ICON_ATTRIBUTES}><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>`;
   const CLOSE_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M18 6 6 18M6 6l12 12"/></svg>`;
   const PREVIOUS_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m15 18-6-6 6-6"/></svg>`;
   const NEXT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m9 18 6-6-6-6"/></svg>`;
+  const CLOCK_ICON = `<svg ${ICON_ATTRIBUTES}><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
+  const GLOBE_ICON = `<svg ${ICON_ATTRIBUTES}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
+  const REPEAT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`;
+  const SPARKLE_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>`;
 
-  const SOURCE_LABELS = { screenshot: "From your screenshot", highlight: "From highlighted text" };
+  const SOURCE_LABELS = { screenshot: "Screenshot", highlight: "Highlighted text" };
   const isMac = /mac|iphone|ipad/i.test(navigator.userAgentData?.platform ?? navigator.platform);
 
   /**
    * Category picker: a radio group of chips with arrow-key support.
    * @param {string} selectedId
+   * @param {(id: string) => void} [onChange] called when the user picks a category
    */
-  function createCategoryPicker(selectedId) {
+  function createCategoryPicker(selectedId, onChange = () => {}) {
     let value = categories.DEFAULT_CATEGORY_ID;
     const group = el("div", { className: "chips", role: "radiogroup", "aria-label": "Category" });
 
@@ -221,12 +274,16 @@
     }
 
     chips.forEach((chip, index) => {
-      chip.addEventListener("click", () => select(index));
+      chip.addEventListener("click", () => {
+        select(index);
+        onChange(value);
+      });
       chip.addEventListener("keydown", (event) => {
         const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
         if (!step) return;
         event.preventDefault();
         select((index + step + chips.length) % chips.length, { focus: true });
+        onChange(value);
       });
     });
 
@@ -331,12 +388,22 @@
    * @param {(import("../lib/event-parser.js").EventDraft & { category: string })|null} [options.combinedDraft]
    *   all the text read as one event, offered when several events were found
    * @param {"system"|"light"|"dark"} [options.theme]
+   * @param {object[]} [options.records] analytics records, to warn about events already added
    * @param {(events: object[]) => Promise<void>} options.onSubmit Throw to keep the card open and show the message.
    * @returns {Promise<void>} resolves when the card closes
    */
   function openEventPanel(
     drafts,
-    { source, foundText, readFromImage = false, imageDataUrl = null, combinedDraft = null, theme = "system", onSubmit }
+    {
+      source,
+      foundText,
+      readFromImage = false,
+      imageDataUrl = null,
+      combinedDraft = null,
+      theme = "system",
+      records = [],
+      onSubmit,
+    }
   ) {
     document.getElementById(HOST_ID)?.remove();
 
@@ -365,10 +432,30 @@
       };
       const timeZone = createTimeZoneSelect();
       const repeat = createRepeatControls();
-      const categoryPicker = createCategoryPicker(categories.DEFAULT_CATEGORY_ID);
+      const learnedHint = el("span", { className: "learned", hidden: true }, ["Learned from your choices"]);
+      const categoryPicker = createCategoryPicker(categories.DEFAULT_CATEGORY_ID, () => {
+        learnedHint.hidden = true;
+      });
 
       const errorNotice = el("p", { className: "notice error", role: "alert", hidden: true });
       const statusNotice = el("p", { className: "notice good", role: "status", hidden: true });
+      const duplicateNotice = el("p", { className: "notice warn", role: "status", hidden: true });
+
+      const glanceText = (className) => el("span", { className });
+      const glance = {
+        when: glanceText("text"),
+        relative: el("span", { className: "relative" }),
+        local: glanceText("text"),
+        repeat: glanceText("text"),
+      };
+      const localRow = el("div", { className: "glance-row secondary" }, [svgIcon(GLOBE_ICON), glance.local]);
+      const repeatRow = el("div", { className: "glance-row secondary" }, [svgIcon(REPEAT_ICON), glance.repeat]);
+      const glancePanel = el("div", { className: "glance", "aria-live": "polite" }, [
+        el("div", { className: "glance-row" }, [svgIcon(CLOCK_ICON), glance.when, glance.relative]),
+        localRow,
+        repeatRow,
+      ]);
+      const badges = el("div", { className: "badges" });
       const submitButton = el("button", { className: "button primary", type: "submit" }, ["Add to Calendar"]);
       const addAllButton = el("button", { className: "button tonal", type: "button" });
       const cancelButton = el("button", { className: "button secondary", type: "button" }, ["Cancel"]);
@@ -408,7 +495,9 @@
           : null,
         statusNotice,
         errorNotice,
+        duplicateNotice,
         fields.title,
+        glancePanel,
         el("div", { className: "when" }, [
           el("span", { className: "label" }, ["Starts"]),
           fields.date,
@@ -420,7 +509,10 @@
         el("div", { className: "row" }, [el("label", { className: "toggle" }, [fields.allDay, "All day"]), zoneField]),
         el("div", { className: "row split" }, [field("Repeats", repeat.select), untilField]),
         field("Location", fields.location),
-        el("div", { className: "field" }, [el("span", { className: "label" }, ["Category"]), categoryPicker.element]),
+        el("div", { className: "field" }, [
+          el("div", { className: "label-row" }, [el("span", { className: "label" }, ["Category"]), learnedHint]),
+          categoryPicker.element,
+        ]),
         notesDetails,
         el("footer", {}, [
           el("span", { className: "shortcut" }, [isMac ? "⌘ Enter to add" : "Ctrl+Enter to add"]),
@@ -433,7 +525,7 @@
           el("span", { className: "badge" }, [svgIcon(CALENDAR_ICON)]),
           el("div", { className: "heading" }, [
             el("h2", { id: "snapcal-heading" }, ["Add to Google Calendar"]),
-            el("p", { className: "source" }, [SOURCE_LABELS[source] ?? ""]),
+            badges,
           ]),
           closeButton,
         ]),
@@ -473,6 +565,50 @@
         previousStart = { date: fields.date.value, time: fields.startTime.value };
       }
 
+      // ---------- At-a-glance summary, badges, and warnings ----------
+
+      function updateGlance() {
+        const summary = eventSummary.summarizeEvent(readEvent());
+        glancePanel.hidden = !summary.when;
+        glance.when.textContent = summary.when;
+        glance.relative.textContent = summary.isPast ? "In the past" : summary.relative;
+        glance.relative.hidden = !summary.relative && !summary.isPast;
+        glance.relative.classList.toggle("past", summary.isPast);
+        glance.local.textContent = summary.local;
+        localRow.hidden = !summary.local;
+        glance.repeat.textContent = summary.repeat;
+        repeatRow.hidden = !summary.repeat;
+      }
+
+      /** @param {string} isoTimestamp */
+      function daysAgo(isoTimestamp) {
+        const added = new Date(isoTimestamp);
+        const today = new Date();
+        const days = Math.round(
+          (new Date(today.getFullYear(), today.getMonth(), today.getDate()) -
+            new Date(added.getFullYear(), added.getMonth(), added.getDate())) /
+            MS_PER_DAY
+        );
+        return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(-days, "day");
+      }
+
+      function updateDuplicate() {
+        const duplicate = analytics.findDuplicate(records, { title: fields.title.value, date: fields.date.value });
+        duplicateNotice.hidden = !duplicate;
+        if (duplicate) {
+          duplicateNotice.textContent = `You already added this event ${daysAgo(duplicate.createdAt)}. Adding it again makes a second copy.`;
+        }
+      }
+
+      /** @param {object} event */
+      function updateBadges(event) {
+        const badge = (icon, label) => el("span", { className: "badge-chip" }, [svgIcon(icon), label]);
+        const list = [badge(source === "highlight" ? HIGHLIGHT_ICON : PREVIEW_ICON, SOURCE_LABELS[source] ?? "")];
+        if (event.fromPage) list.push(badge(SPARKLE_ICON, "Event page details"));
+        if (readFromImage) list.push(badge(TEXT_ICON, "Read with OCR"));
+        badges.replaceChildren(...list);
+      }
+
       /** @param {object} event */
       function fill(event) {
         fields.title.value = event.title ?? "";
@@ -486,11 +622,15 @@
         timeZone.setValue(event.timeZone ?? "");
         repeat.setValue(event.repeat ?? null, event.date ?? "");
         categoryPicker.setValue(event.category);
+        learnedHint.hidden = !(event.categoryLearned && event.category === event.suggestedCategory);
         fields.title.removeAttribute("aria-invalid");
         fields.date.removeAttribute("aria-invalid");
         syncAllDay();
         syncRepeat();
         rememberStart();
+        updateBadges(event);
+        updateGlance();
+        updateDuplicate();
       }
 
       function readEvent() {
@@ -572,10 +712,16 @@
 
       /** @param {number} nextIndex */
       function show(nextIndex) {
+        const direction = nextIndex >= index ? "slide-next" : "slide-previous";
         index = nextIndex;
         fill(events[index]);
         showError("");
         syncPager();
+        if (events.length > 1) {
+          form.classList.remove("slide-next", "slide-previous");
+          void form.offsetWidth; // restart the animation
+          form.classList.add(direction);
+        }
       }
 
       function goTo(nextIndex) {
@@ -595,10 +741,12 @@
       function setBusy(busy) {
         submitButton.disabled = busy;
         addAllButton.disabled = busy;
+        submitButton.classList.toggle("busy", busy);
       }
 
       function close() {
         document.removeEventListener("keydown", onKeyDown, true);
+        window.removeEventListener("resize", keepCardInView);
         host.remove();
         resolve();
       }
@@ -613,7 +761,8 @@
       const forCalendar = ({ added: _added, ...event }) => event;
 
       async function addCurrent() {
-        const event = readEvent();
+        // Keep what the card doesn't show (where the event came from, the suggested category, …).
+        const event = { ...forCalendar(events[index]), ...readEvent() };
         markInvalidFields(event);
         setBusy(true);
         showError("");
@@ -670,10 +819,62 @@
         }
       }
 
+      // ---------- Moving the card out of the way ----------
+
+      let cardDrag = null;
+
+      function placeCard(left, top) {
+        const rect = card.getBoundingClientRect();
+        const maxLeft = window.innerWidth - rect.width - VIEWPORT_MARGIN_PX;
+        const maxTop = window.innerHeight - Math.min(rect.height, 120) - VIEWPORT_MARGIN_PX;
+        Object.assign(card.style, {
+          left: `${Math.min(Math.max(VIEWPORT_MARGIN_PX, left), Math.max(VIEWPORT_MARGIN_PX, maxLeft))}px`,
+          top: `${Math.min(Math.max(VIEWPORT_MARGIN_PX, top), Math.max(VIEWPORT_MARGIN_PX, maxTop))}px`,
+          right: "auto",
+        });
+      }
+
+      function keepCardInView() {
+        if (card.style.left) {
+          const rect = card.getBoundingClientRect();
+          placeCard(rect.left, rect.top);
+        }
+      }
+
+      header.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || event.target.closest("button")) return;
+        const rect = card.getBoundingClientRect();
+        cardDrag = { offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
+        header.setPointerCapture(event.pointerId);
+        card.classList.add("moving");
+      });
+      header.addEventListener("pointermove", (event) => {
+        if (cardDrag) placeCard(event.clientX - cardDrag.offsetX, event.clientY - cardDrag.offsetY);
+      });
+      const endCardDrag = () => {
+        cardDrag = null;
+        card.classList.remove("moving");
+      };
+      header.addEventListener("pointerup", endCardDrag);
+      header.addEventListener("pointercancel", endCardDrag);
+      window.addEventListener("resize", keepCardInView);
+
+      // ---------- Wiring ----------
+
       fields.date.addEventListener("change", onStartDateChange);
       fields.startTime.addEventListener("change", onStartTimeChange);
       fields.allDay.addEventListener("change", onAllDayChange);
       repeat.select.addEventListener("change", syncRepeat);
+      // Keep the summary and the duplicate warning in step with every edit.
+      for (const control of [fields.date, fields.startTime, fields.endDate, fields.endTime, fields.allDay]) {
+        control.addEventListener("input", updateGlance);
+        control.addEventListener("change", updateGlance);
+      }
+      for (const control of [timeZone.element, repeat.select, repeat.until]) {
+        control.addEventListener("change", updateGlance);
+      }
+      fields.title.addEventListener("input", updateDuplicate);
+      fields.date.addEventListener("change", updateDuplicate);
       previousButton.addEventListener("click", () => goTo(index - 1));
       nextButton.addEventListener("click", () => goTo(index + 1));
       combineButton.addEventListener("click", () => {

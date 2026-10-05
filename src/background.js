@@ -12,13 +12,15 @@ importScripts(
   "lib/time-zones.js",
   "lib/recurrence.js",
   "lib/categories.js",
+  "lib/category-memory.js",
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js"
 );
 
-const { analytics, analyticsStore, calendarUrl } = globalThis.SnapCal;
+const { analytics, analyticsStore, calendarUrl, categoryMemory } = globalThis.SnapCal;
 const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
+const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local);
 
 // Order matters: each library loads after the ones it uses, and the entry point (main.js) loads last.
 const CONTENT_SCRIPTS = [
@@ -27,11 +29,18 @@ const CONTENT_SCRIPTS = [
   "src/lib/recurrence.js",
   "src/lib/event-parser.js",
   "src/lib/categories.js",
+  "src/lib/category-memory.js",
+  "src/lib/analytics.js",
+  "src/lib/analytics-store.js",
   "src/lib/calendar-url.js",
   "src/lib/settings.js",
+  "src/lib/structured-data.js",
+  "src/lib/selection-geometry.js",
+  "src/lib/event-summary.js",
   "src/lib/dom.js",
   "src/content/text-extractor.js",
   "src/content/screenshot.js",
+  "src/content/page-events.js",
   "src/content/selection-overlay.js",
   "src/content/progress.js",
   "src/content/event-panel.js",
@@ -254,6 +263,23 @@ async function handleOpenCalendar(message, sender) {
     } catch (error) {
       console.warn("Couldn't save analytics record:", error);
     }
+    await learnCategoryChoice(message.event, message.suggestedCategory);
+  }
+}
+
+/**
+ * Remembers a category correction (the user picked something other than the
+ * suggestion), so similar titles get that category next time.
+ * @param {{ title?: unknown, category?: unknown }} event
+ * @param {unknown} suggestedCategory
+ */
+async function learnCategoryChoice(event, suggestedCategory) {
+  if (typeof event.title !== "string" || typeof event.category !== "string") return;
+  if (typeof suggestedCategory !== "string" || suggestedCategory === event.category) return;
+  try {
+    await memoryStore.learn(event.title, event.category);
+  } catch (error) {
+    console.warn("Couldn't save the category choice:", error);
   }
 }
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GCal Add Event Extension",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Right-click any event on a page — highlight it or screenshot it — and add it to Google Calendar in one click.",
   "minimum_chrome_version": "123",
   "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen"],

@@ -9,12 +9,13 @@
 (function (global) {
   "use strict";
 
-  const { dom, categories, analytics, analyticsStore, adminAuth, charts, settings } = global.SnapCal;
+  const { dom, categories, analytics, analyticsStore, adminAuth, charts, settings, categoryMemory } = global.SnapCal;
   const { el } = dom;
 
   const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
   const auth = adminAuth.createAdminAuth(chrome.storage.local);
   const settingsStore = settings.createSettingsStore(chrome.storage.local);
+  const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local);
 
   const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
   const RANGE_OPTIONS = [7, 14, 30];
@@ -25,6 +26,8 @@
   ];
   const TABLE_PAGE_SIZE = 12;
   const FAILED_ATTEMPT_DELAY_MS = 600;
+  const COUNT_UP_MS = 600;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   const SOURCE_DISPLAY = {
     screenshot: { label: "Screenshot", color: "var(--cat-fitness)" },
@@ -266,23 +269,27 @@
     const screenshotCount = rangeSummary.bySource.find((part) => part.source === "screenshot").count;
     const screenshotShare = rangeSummary.total === 0 ? 0 : Math.round((screenshotCount / rangeSummary.total) * 100);
 
-    const tile = ({ label, value, foot, featured = false }) =>
-      el("article", { className: `kpi${featured ? " featured" : ""}` }, [
+    // Numbers count up from where they were, so changes in a filter are easy to follow.
+    const tile = ({ label, value, count, suffix = "", foot, featured = false }) => {
+      const valueNode = el("p", { className: "kpi-value" }, [value ?? `${count}${suffix}`]);
+      if (count !== undefined) countUp(valueNode, label, count, suffix);
+      return el("article", { className: `kpi${featured ? " featured" : ""}` }, [
         el("p", { className: "kpi-label" }, [label]),
-        el("p", { className: "kpi-value" }, [value]),
+        valueNode,
         el("p", { className: "kpi-foot" }, foot),
       ]);
+    };
 
     $("kpis").replaceChildren(
       tile({
         label: "Events added",
-        value: String(rangeSummary.total),
+        count: rangeSummary.total,
         foot: [`in the last ${state.range} days`],
         featured: true,
       }),
       tile({
         label: "This week",
-        value: String(thisWeek),
+        count: thisWeek,
         foot:
           change === null
             ? ["no data for the week before"]
@@ -300,10 +307,35 @@
       }),
       tile({
         label: "Captured by screenshot",
-        value: `${screenshotShare}%`,
+        count: screenshotShare,
+        suffix: "%",
         foot: [`${100 - screenshotShare}% from highlighted text`],
       })
     );
+  }
+
+  const shownKpiValues = new Map();
+
+  /**
+   * Animates a number from its last shown value to `target`.
+   * @param {HTMLElement} node
+   * @param {string} key which tile this is
+   * @param {number} target
+   * @param {string} suffix
+   */
+  function countUp(node, key, target, suffix) {
+    const from = shownKpiValues.get(key) ?? 0;
+    shownKpiValues.set(key, target);
+    if (reducedMotion.matches || from === target) return;
+    const started = performance.now();
+    const step = (time) => {
+      const progress = Math.min(1, (time - started) / COUNT_UP_MS);
+      const eased = 1 - (1 - progress) ** 3;
+      node.textContent = `${Math.round(from + (target - from) * eased)}${suffix}`;
+      if (progress < 1) requestAnimationFrame(step);
+    };
+    node.textContent = `${from}${suffix}`;
+    requestAnimationFrame(step);
   }
 
   function renderTrend(rangeSummary) {
@@ -473,13 +505,27 @@
     const dialog = $("settings-dialog");
     const passcodeFields = ["current-passcode", "new-passcode", "confirm-passcode"];
 
+    async function showLearnedSummary() {
+      const count = await memoryStore.wordCount();
+      $("learned-summary").textContent =
+        count === 0
+          ? "Nothing learned yet. When you change a suggested category, similar events get your choice next time."
+          : `Remembers ${plural(count, "word")} from category corrections in this browser.`;
+      $("forget-learned-button").disabled = count === 0;
+    }
+
     $("settings-button").addEventListener("click", () => {
       passcodeFields.forEach((id) => ($(id).value = ""));
       showMessage("passcode-message", "");
+      showLearnedSummary();
       dialog.showModal();
       $("current-passcode").focus();
     });
     $("settings-close").addEventListener("click", () => dialog.close());
+    $("forget-learned-button").addEventListener("click", async () => {
+      await memoryStore.clear();
+      await showLearnedSummary();
+    });
 
     $("passcode-form").addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -514,6 +560,9 @@
 
   async function showApp() {
     $("app").hidden = false;
+    const content = document.querySelector(".content");
+    content.classList.add("first-paint");
+    setTimeout(() => content.classList.remove("first-paint"), 1000);
     setUpThemeSwitch();
     setUpFilters();
     setUpSettingsDialog();

@@ -4,6 +4,8 @@ const {
   findTimeZone,
   isValidTimeZone,
   zonedTimeToUtc,
+  utcToZoned,
+  shortZoneName,
   zoneLabel,
   groupedTimeZones,
 } = require("../src/lib/time-zones.js");
@@ -40,6 +42,21 @@ describe("zonedTimeToUtc", () => {
   test("handles the day daylight saving time ends", () => {
     // Nov 1, 2026: clocks fall back at 2am in New York.
     assert.equal(zonedTimeToUtc("2026-11-01", "12:00", "America/New_York").toISOString(), "2026-11-01T17:00:00.000Z");
+  });
+});
+
+describe("utcToZoned", () => {
+  test("reads the wall clock in a zone", () => {
+    assert.deepEqual(utcToZoned(Date.UTC(2026, 9, 16, 23, 0), "America/Los_Angeles"), {
+      date: "2026-10-16",
+      time: "16:00",
+    });
+    assert.deepEqual(utcToZoned(Date.UTC(2026, 9, 16, 23, 0), "Asia/Tokyo"), { date: "2026-10-17", time: "08:00" });
+  });
+
+  test("names zones briefly", () => {
+    assert.equal(shortZoneName("America/New_York", new Date(Date.UTC(2026, 9, 16))), "EDT");
+    assert.equal(shortZoneName("America/New_York", new Date(Date.UTC(2026, 11, 16))), "EST");
   });
 });
 

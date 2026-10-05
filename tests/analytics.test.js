@@ -1,6 +1,13 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { createRecord, summarize, buildSampleRecords, toCsv, timeOfDayBucket } = require("../src/lib/analytics.js");
+const {
+  createRecord,
+  summarize,
+  buildSampleRecords,
+  toCsv,
+  timeOfDayBucket,
+  findDuplicate,
+} = require("../src/lib/analytics.js");
 const { createAnalyticsStore, MAX_RECORDS } = require("../src/lib/analytics-store.js");
 
 const NOW = new Date(2026, 9, 4, 12, 0);
@@ -157,6 +164,29 @@ describe("toCsv", () => {
     assert.match(header, /^created_at,title,category/);
     assert.match(row, /"'=HYPERLINK\(""x""\)"/);
     assert.match(row, /"Fitness"/);
+  });
+});
+
+describe("findDuplicate", () => {
+  test("finds an earlier event with the same title and date", () => {
+    const records = [
+      record({ id: "old", title: "Fall Mixer!", eventDate: "2026-10-16", createdAt: daysAgo(3) }),
+      record({ id: "new", title: "fall mixer", eventDate: "2026-10-16", createdAt: daysAgo(1) }),
+      record({ id: "other-day", title: "Fall Mixer", eventDate: "2026-10-17" }),
+    ];
+    assert.equal(findDuplicate(records, { title: "FALL MIXER", date: "2026-10-16" }).id, "new");
+    assert.equal(findDuplicate(records, { title: "Spring Mixer", date: "2026-10-16" }), null);
+  });
+
+  test("matches titles that were shortened when stored, and ignores samples", () => {
+    const long = "A".repeat(100);
+    const records = [
+      record({ title: `${"A".repeat(79)}…`, eventDate: "2026-10-16" }),
+      record({ title: "Morning yoga", eventDate: "2026-10-16", sample: true }),
+    ];
+    assert.ok(findDuplicate(records, { title: long, date: "2026-10-16" }));
+    assert.equal(findDuplicate(records, { title: "Morning yoga", date: "2026-10-16" }), null);
+    assert.equal(findDuplicate(records, { title: "", date: "2026-10-16" }), null);
   });
 });
 

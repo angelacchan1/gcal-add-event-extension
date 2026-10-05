@@ -192,6 +192,34 @@
     });
   }
 
+  /** @param {string} title lower-case letters and digits only, for comparing titles */
+  const comparableTitle = (title) =>
+    String(title ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim();
+
+  /**
+   * Finds an earlier record of the same event (same title and date), so the
+   * card can say "You already added this". Sample data doesn't count.
+   *
+   * @param {EventRecord[]} records
+   * @param {{ title: string, date: string }} event
+   * @returns {EventRecord|null} the most recent match
+   */
+  function findDuplicate(records, event) {
+    const title = comparableTitle(event?.title);
+    if (!title || !event.date) return null;
+    const matches = records.filter((record) => {
+      if (record.sample || record.eventDate !== event.date) return false;
+      // Stored titles are cut at 80 characters and end with "…" when shortened.
+      const truncated = String(record.title ?? "").endsWith("…");
+      const stored = comparableTitle(String(record.title ?? "").replace(/…$/, ""));
+      return stored === title || (truncated && stored.length > 0 && title.startsWith(stored));
+    });
+    return matches.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+  }
+
   /**
    * Quotes a CSV cell and neutralizes spreadsheet formula injection
    * (cells starting with = + - @ are prefixed with an apostrophe).
@@ -225,7 +253,15 @@
     return [header.join(","), ...rows].join("\n");
   }
 
-  const api = { createRecord, summarize, buildSampleRecords, toCsv, timeOfDayBucket, TIME_OF_DAY_BUCKETS };
+  const api = {
+    createRecord,
+    summarize,
+    buildSampleRecords,
+    findDuplicate,
+    toCsv,
+    timeOfDayBucket,
+    TIME_OF_DAY_BUCKETS,
+  };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).analytics = api;

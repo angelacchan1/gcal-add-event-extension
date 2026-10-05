@@ -4,11 +4,19 @@ A Chrome extension that turns any event you see on a web page into a Google Cale
 **Right-click → done.** No sign-up, no login, no API keys.
 
 - **Highlight text** → right-click → **Add "…" to Google Calendar** (works inside embedded frames too)
-- **Screenshot** → right-click anywhere → **Screenshot an event → Google Calendar** → drag a box around the event.
-  Text inside pictures (flyers, posters) is read with built-in **OCR** that runs on your computer.
+- **Screenshot** → right-click anywhere → **Screenshot an event → Google Calendar** → **click the event** (it lights
+  up as you hover, with a preview like "Fall Mixer · Fri, Oct 16, 7:00 PM"), or drag a box and fine-tune it with its
+  handles. Text inside pictures (flyers, posters) is read with built-in **OCR** that runs on your computer.
+- **Exact details from event pages:** Eventbrite, Meetup, ticket sites, and many university calendars publish their
+  events' exact date, time zone, venue, and link for search engines. When the captured event is one of them, the card
+  uses that data (marked **Event page details**).
 - Check the card (title, start/end, time zone, repeat, location, **category**) → **Add to Calendar** → Google
   Calendar opens pre-filled → **Save**
 - Highlight or screenshot a **list of events** and the card finds each one: add them one at a time or **Add all**.
+- The card summarizes the event in plain English ("Fri, Oct 16, 7:00 – 9:00 PM EDT · in 12 days", plus your own
+  time for events in another zone), warns if you **already added** the event, and can be dragged out of the way.
+- **Categories learn from you:** change a suggested category once (say "Coffee chat" → Social) and similar events
+  get your choice next time.
 
 Admins get a passcode-protected **analytics dashboard** (right-click the toolbar icon → **Analytics dashboard (admin)**).
 
@@ -25,15 +33,16 @@ After editing code, click the ↻ reload button on the extension card in `chrome
 
 ## Use
 
-| Action                     | How                                                                                                                                      |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Add highlighted text       | Highlight the event → right-click → **Add "…" to Google Calendar**                                                                       |
-| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → drag a box                                                            |
-| Shortcut / toolbar icon    | **Ctrl+Shift+4** (Mac: **Control+Shift+4**) or click the icon: uses the highlighted text if there is some, otherwise starts a screenshot |
-| Cancel                     | **Esc**                                                                                                                                  |
-| Add the event              | **Add to Calendar**, or **Cmd/Ctrl+Enter**                                                                                               |
-| Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                                                         |
-| Open the dashboard (admin) | Right-click the toolbar icon → **Analytics dashboard (admin)** (or **Options**)                                                          |
+| Action                     | How                                                                                                                                           |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Add highlighted text       | Highlight the event → right-click → **Add "…" to Google Calendar**                                                                            |
+| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → click the highlighted event, or drag a box, adjust it, and press **Enter** |
+| Shortcut / toolbar icon    | **Ctrl+Shift+4** (Mac: **Control+Shift+4**) or click the icon: uses the highlighted text if there is some, otherwise starts a screenshot      |
+| Cancel                     | **Esc**                                                                                                                                       |
+| Move the card              | Drag it by its blue header                                                                                                                    |
+| Add the event              | **Add to Calendar**, or **Cmd/Ctrl+Enter**                                                                                                    |
+| Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                                                              |
+| Open the dashboard (admin) | Right-click the toolbar icon → **Analytics dashboard (admin)** (or **Options**)                                                               |
 
 ### Categories
 
@@ -60,6 +69,8 @@ Every event gets one category, suggested automatically and changeable in the car
 - **Locations:** `Location: …` / `Where: …` labels, `@ Place`, `📍 Place`, street addresses, Zoom / Meet / Teams links
 - **Titles** are cleaned up: `Fall Mixer — Fri, Oct 16 · 7pm` → `Fall Mixer`.
 - Dates on `RSVP by …`, `Register by …`, `Posted …` lines are ignored when finding the event's date.
+- **Event page data:** schema.org `Event` in JSON-LD or microdata, including venues, online links, and weekly
+  schedules. Times with a UTC offset are shown in your own time zone.
 - No time → all-day event. No end time → one hour long. A year-less date that's already passed → next year.
 
 The card works like Google Calendar's own editor: moving the start moves the end with it, and "Weekly on
@@ -82,13 +93,14 @@ The dashboard is the extension's options page. The first time it's opened, the a
 
 **Tools:** _Load 10 sample events_ (to preview; removable with _Remove sample data_), _Export CSV_, _Lock_,
 a **search** box and _Show more_ for the events table, an **Auto / Light / Dark** theme switch (the event card
-uses the same setting), and **Settings** to change the passcode or erase all analytics.
+uses the same setting), and **Settings** to change the passcode, forget learned categories, or erase all analytics.
 
 **Forgot the passcode?** The unlock screen has a reset link. Because there's no recovery email, resetting also
 erases the analytics in that browser, so it can't be used to get around the passcode.
 
 **What's recorded per event:** time added, title (max 80 characters), category, capture method, event date,
-start time, and the site's hostname. Captured page text and screenshots are **never** stored.
+start time, and the site's hostname. Captured page text and screenshots are **never** stored. Learned categories
+keep only the words of titles whose category the user changed (up to 500 words), in the same browser.
 
 > **Scope note:** analytics are stored in `chrome.storage.local`, so the dashboard shows events from the browser
 > it's opened in. Seeing all users' events in one place needs a small backend; `analytics-store.js` is
@@ -114,7 +126,7 @@ right-click menu / shortcut / icon
 background.js ── injects content scripts into the active tab with { mode: screenshot | highlight }
       │
       ├── highlight:  selected text (read from the frame it's in when needed)
-      └── screenshot: selection-overlay.js → box
+      └── screenshot: selection-overlay.js → box (click-to-select or drag + adjust; selection-geometry.js)
                       text-extractor.js → page text inside the box (+ same-site frames), share of pictures
                       screenshot.js → captureVisibleTab, cropped to the box (preview + sharp copy for OCR)
                       mostly pictures? → offscreen/ocr.js reads the text with Tesseract (on this computer)
@@ -122,16 +134,18 @@ background.js ── injects content scripts into the active tab with { mode: sc
       ▼
 event-parser.js → one or more drafts: title, dates, times, location
   date-parser.js, time-zones.js, recurrence.js → dates and spans, time zone, repeat rule
-categories.js → suggested category
+page-events.js + structured-data.js → the page's own event data replaces guesses when it matches
+category-memory.js + categories.js → suggested category (learned corrections first)
       │
       ▼
 event-panel.js ── user reviews / edits / picks category (pages through several events)
+  event-summary.js → plain-English summary; analytics.findDuplicate → "already added" warning
       │
       ▼
 calendar-url.js ── validated Google Calendar TEMPLATE link (dates, ctz, recur=RRULE)
       │
       ▼
-background.js ── opens it (calendar.google.com only) and logs an analytics record
+background.js ── opens it (calendar.google.com only), logs an analytics record, learns category corrections
       │
       ▼
 dashboard/ ── admin views analytics (passcode-gated, live-updating)
@@ -147,7 +161,11 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   time-zones.js                 Time zones in text ("7pm ET") and zone conversions
   recurrence.js                 Repeating events: detection, menu choices, RRULE
   event-parser.js               Builds event drafts (title, location, …) and splits lists of events
+  structured-data.js            schema.org event data → drafts; matching it to the captured text
+  event-summary.js              Plain-English summary for the card
+  selection-geometry.js         Box math and "click to select" target choice
   categories.js                 Category list + keyword/time suggestions
+  category-memory.js            Learns categories from the user's corrections
   calendar-url.js               Validates the event and builds the Calendar link
   settings.js                   Theme setting shared by the card and dashboard
   analytics.js                  Analytics records, summaries, sample data, CSV export
@@ -155,7 +173,8 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   admin-auth.js                 Admin passcode (salted PBKDF2-SHA256)
   dom.js                        Tiny safe DOM helpers
 src/content/                    Runs inside the web page
-  selection-overlay.js          Drag-to-select overlay
+  selection-overlay.js          Click-to-select / drag-and-adjust overlay
+  page-events.js                Reads the page's JSON-LD and microdata
   text-extractor.js             Reads text inside the selected box; measures how much is pictures
   screenshot.js                 Crops the tab capture to the box
   progress.js                   "Reading the text in the image…" indicator
@@ -210,5 +229,6 @@ npm run package      # zip for the Chrome Web Store
 - [x] Highlight mode: multi-event selections, iframes
 - [x] OCR for text inside images (bundled Tesseract.js)
 - [x] Recurring events ("every Tuesday")
+- [x] Event data from event pages (schema.org), click-to-select, duplicate warnings, learned categories
 - [ ] Backend for cross-user analytics (replace `analytics-store.js` with a remote store). Needs a server and
       hosting account, and a privacy policy, since events would leave the user's browser.
