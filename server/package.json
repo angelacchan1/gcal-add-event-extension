@@ -1,0 +1,6 @@
+{
+  "name": "gcal-add-event-usage-server",
+  "private": true,
+  "description": "Counts GCal Add Event installs and active users without knowing who they are (Cloudflare Worker + D1).",
+  "type": "module"
+}

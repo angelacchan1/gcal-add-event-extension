@@ -8,6 +8,7 @@
  *  - remember added events and category corrections as one-way fingerprints
  *  - open the admin dashboard
  *  - hand the bundled fonts to the page UI (see lib/font-files.js)
+ *  - send the anonymous usage count, if it's set up and on (see lib/usage-reporter.js)
  */
 importScripts(
   "lib/date-parser.js",
@@ -21,15 +22,53 @@ importScripts(
   "lib/analytics-store.js",
   "lib/calendar-url.js",
   "ui/theme.js",
-  "lib/font-files.js"
+  "lib/font-files.js",
+  "lib/settings.js",
+  "lib/usage-config.js",
+  "lib/usage-reporter.js"
 );
 
-const { analytics, analyticsStore, calendarUrl, categoryMemory, eventHistory, fingerprints, fontFiles, theme } =
-  globalThis.SnapCal;
+const {
+  analytics,
+  analyticsStore,
+  calendarUrl,
+  categoryMemory,
+  eventHistory,
+  fingerprints,
+  fontFiles,
+  theme,
+  settings,
+  usageConfig,
+  usageReporter,
+} = globalThis.SnapCal;
 const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
 const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
 const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
 const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
+const usage = createUsage();
+
+/** The anonymous usage count, or null if its server address is unusable (then nothing is sent). */
+function createUsage() {
+  try {
+    return usageReporter.createUsageReporter({
+      storage: chrome.storage.local,
+      settingsStore: settings.createSettingsStore(chrome.storage.local),
+      server: usageConfig.USAGE_SERVER,
+      version: chrome.runtime.getManifest().version,
+    });
+  } catch (error) {
+    console.warn("Usage count is off:", error.message);
+    return null;
+  }
+}
+
+/**
+ * Counts this install as installed or active today. Never delays or breaks what the user is doing.
+ * @param {boolean} used true when the extension was used, false when it was just installed
+ */
+function reportUsage(used) {
+  usage?.report({ used }).catch((error) => console.warn("Usage count not sent:", error.message));
+}
 
 // How each way of capturing an event is counted in analytics.
 const INPUT_TYPE_BY_SOURCE = Object.freeze({
@@ -125,6 +164,7 @@ async function startSnap(tab, request) {
       args: [request],
     });
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: CONTENT_SCRIPTS });
+    reportUsage(true);
     return true;
   } catch (error) {
     console.warn("GCal Add Event can't run on this page:", error.message);
@@ -175,7 +215,9 @@ function openDashboard() {
 
 // ---------- Menus, shortcut, icon ----------
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") reportUsage(false);
+
   // Older versions kept titles, sites, and times in analytics, and readable words in learned
   // categories; rewrite both to what this version keeps.
   store.removeOldFields().catch((error) => console.warn("Couldn't update stored analytics:", error));
@@ -292,6 +334,7 @@ async function handleOpenCalendar(message, sender) {
     index: openerIndex === undefined ? undefined : openerIndex + 1 + position,
     active: position === 0,
   });
+  reportUsage(true);
 
   // Logging must never stop the user's event from opening, so failures are only reported.
   // Only the date, event date, category, and capture type are kept (see analytics.js).
@@ -412,4 +455,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     .then((result) => sendResponse({ ok: true, ...result }))
     .catch((error) => sendResponse({ ok: false, error: error.message }));
   return true; // keep the channel open for the async response
+});
+
+// Turning off "Share anonymous usage count" deletes the install ID right away.
+chrome.storage.onChanged.addListener((changes, area) => {
+  const change = changes[settings.STORAGE_KEY];
+  if (area !== "local" || !change) return;
+  const turnedOff =
+    /** @type {any} */ (change.newValue)?.shareUsage === false &&
+    /** @type {any} */ (change.oldValue)?.shareUsage !== false;
+  if (turnedOff) usage?.forget().catch((error) => console.warn("Couldn't forget the usage ID:", error.message));
 });

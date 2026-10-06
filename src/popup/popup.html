@@ -6,6 +6,7 @@
     <script src="../lib/settings.js"></script>
     <script src="../ui/theme.js"></script>
     <script src="../ui/apply-theme.js"></script>
+    <script src="../lib/usage-config.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
     <link rel="stylesheet" href="popup.css" />
   </head>
@@ -60,6 +61,15 @@
       <p id="popup-message" class="message error" role="alert" hidden></p>
       <p class="tip muted">Tip: press <kbd id="paste-key">⌘V</kbd> here to add an event from a copied image.</p>
     </main>
+
+    <!-- Shown only when a usage server is set up (src/lib/usage-config.js). -->
+    <div class="usage-row" id="usage-row" hidden>
+      <label class="usage-switch">
+        <input id="usage-toggle" type="checkbox" role="switch" />
+        <span>Share anonymous usage count</span>
+      </label>
+      <button id="usage-info" class="link-button" type="button">What's sent?</button>
+    </div>
 
     <footer class="footer">
       <button id="privacy-button" class="link-button" type="button">Privacy</button>

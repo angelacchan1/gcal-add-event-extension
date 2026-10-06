@@ -23,14 +23,15 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 4, 2026 · applies to version 0.5</p>
+      <p class="updated">Last updated October 5, 2026 · applies to version 0.6</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
-          There's no account, no sign-in, and no server of ours. The extension reads a page only when you ask it to,
-          reads images on your own computer, and keeps a very small amount of data in your browser. Event details leave
-          your computer only when you add an event, and only to Google Calendar.
+          There's no account and no sign-in. The extension reads a page only when you ask it to, reads images on your
+          own computer, and keeps a very small amount of data in your browser. Event details leave your computer only
+          when you add an event, and only to Google Calendar. The one thing it sends us is an anonymous count of how
+          many people use it (a random ID and the version, at most once a day), which you can turn off.
         </p>
       </div>
 
@@ -95,20 +96,46 @@
             <td>To show the extension the way you like.</td>
           </tr>
           <tr>
+            <td>A random install ID, and the last day the usage count was sent</td>
+            <td>The anonymous usage count (below). Deleted when you turn the count off.</td>
+          </tr>
+          <tr>
             <td>The admin passcode, as a salted, hashed value only</td>
             <td>To protect the admin dashboard. The passcode itself is never stored.</td>
           </tr>
         </tbody>
       </table>
       <p>
-        All of this lives in Chrome's storage for the extension on this computer. Nothing is sent to us or to anyone
-        else.
+        All of this lives in Chrome's storage for the extension on this computer. Apart from the anonymous usage count
+        below, nothing is sent to us or to anyone else.
       </p>
+
+      <h2 id="usage-count">The anonymous usage count</h2>
+      <p>
+        To know how many people use the extension, it counts installs and active users without knowing who anyone is.
+      </p>
+      <ul>
+        <li>
+          <strong>What's sent:</strong> a random ID made when the extension is installed (it isn't linked to you, your
+          browser, or anything you do), the extension's version, and whether it was used that day. Our server adds the
+          date. That's all: never events, titles, text, websites, or your Google account.
+        </li>
+        <li><strong>When:</strong> once when you install the extension, and at most once on each day you use it.</li>
+        <li>
+          <strong>Where:</strong> a small server we run on Cloudflare. It doesn't store IP addresses or keep request
+          logs, and it deletes the day-by-day rows after 90 days. Only the admin can see the totals.
+        </li>
+        <li>
+          <strong>Turning it off:</strong> switch off <strong>Share anonymous usage count</strong> in the extension's
+          toolbar menu. Nothing more is sent, and the random ID is deleted, so turning it back on starts a new one that
+          can't be linked to the old one.
+        </li>
+      </ul>
 
       <h2>What it never does</h2>
       <ul>
         <li>No tracking, ads, or selling data.</li>
-        <li>No servers, no third-party services, no analytics sent anywhere.</li>
+        <li>No third-party services, and nothing sent anywhere except the anonymous usage count above.</li>
         <li>No access to your Google account, email, or calendar.</li>
         <li>No reading of pages you haven't asked it to read.</li>
       </ul>
@@ -128,6 +155,7 @@
           In the admin dashboard, open <strong>Settings</strong> to erase all statistics and the "already added"
           history, or to forget learned categories.
         </li>
+        <li>Turning off <strong>Share anonymous usage count</strong> deletes the random install ID.</li>
         <li>Removing the extension from Chrome deletes everything it stored.</li>
       </ul>
     </main>

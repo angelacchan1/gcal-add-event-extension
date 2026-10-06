@@ -1,0 +1,140 @@
+/**
+ * The anonymous usage count: how many people have the extension and use it.
+ *
+ * Each install makes a random ID (crypto.randomUUID), which isn't linked to
+ * the person, the browser, or anything they do. At most once a day, the
+ * background sends that ID and the extension's version to the usage server:
+ * once when the extension is installed, and once on each day it's used.
+ * Nothing else is sent. Turning off "Share anonymous usage count" stops the
+ * pings and deletes the ID, so turning it back on starts a new, unlinked one.
+ *
+ * Storage, settings, fetch, and the clock are injected so every rule is tested.
+ */
+(function (global) {
+  "use strict";
+
+  const STORAGE_KEY = "usageReporter";
+  const PING_PATH = "/v1/ping";
+  const STATS_PATH = "/v1/stats";
+
+  /** @param {Date} date → "YYYY-MM-DD" in UTC, matching the server's days */
+  const utcDay = (date) => date.toISOString().slice(0, 10);
+
+  /**
+   * Turns a server address into its origin ("https://name.workers.dev"), or throws.
+   * Only https is allowed, so the count can't be sent in the clear.
+   * @param {string} address
+   * @returns {string}
+   */
+  function normalizeServerUrl(address) {
+    let url;
+    try {
+      url = new URL(String(address).trim());
+    } catch {
+      throw new Error(`"${address}" isn't a web address.`);
+    }
+    if (url.protocol !== "https:") throw new Error("The usage server address must start with https://");
+    if (url.username || url.password)
+      throw new Error("The usage server address can't contain a user name or password.");
+    return url.origin;
+  }
+
+  /**
+   * @param {Object} options
+   * @param {{ get(key: string): Promise<Record<string, any>>, set(items: Record<string, any>): Promise<void>, remove(key: string): Promise<void> }} options.storage
+   * @param {{ get(): Promise<{ shareUsage: boolean }> }} options.settingsStore
+   * @param {string} options.server usage server origin, or "" when the count is off
+   * @param {string} options.version the extension's version
+   * @param {typeof fetch} [options.fetchImpl]
+   * @param {() => Date} [options.now]
+   * @param {() => string} [options.newId]
+   */
+  function createUsageReporter({
+    storage,
+    settingsStore,
+    server,
+    version,
+    fetchImpl = (input, init) => fetch(input, init),
+    now = () => new Date(),
+    newId = () => crypto.randomUUID(),
+  }) {
+    const endpoint = server ? `${normalizeServerUrl(server)}${PING_PATH}` : "";
+
+    async function readState() {
+      const stored = (await storage.get(STORAGE_KEY))[STORAGE_KEY];
+      return stored && typeof stored === "object" ? stored : {};
+    }
+
+    /**
+     * Sends today's ping if it hasn't gone yet.
+     * @param {{ used: boolean }} options used: true when the extension was actually used (not just installed)
+     * @returns {Promise<"off"|"opted-out"|"already-sent"|"sent">}
+     */
+    async function report({ used }) {
+      if (!endpoint) return "off";
+      if (!(await settingsStore.get()).shareUsage) return "opted-out";
+
+      const state = await readState();
+      const today = utcDay(now());
+      const sentToday = state.lastDay === today;
+      // One ping a day, plus one more if the first was only "installed" and the extension then got used.
+      if (sentToday && (state.lastUsed || !used)) return "already-sent";
+
+      const installId = typeof state.installId === "string" ? state.installId : newId();
+      // Keep the ID even if sending fails, so retries don't count the same person twice.
+      if (installId !== state.installId) await storage.set({ [STORAGE_KEY]: { ...state, installId } });
+
+      const response = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: installId, version, used }),
+        keepalive: true,
+        credentials: "omit",
+      });
+      if (!response.ok) throw new Error(`The usage server answered ${response.status}.`);
+
+      await storage.set({
+        [STORAGE_KEY]: { installId, lastDay: today, lastUsed: used || (sentToday && Boolean(state.lastUsed)) },
+      });
+      return "sent";
+    }
+
+    /** Forgets the install ID (when the user turns the count off). */
+    async function forget() {
+      await storage.remove(STORAGE_KEY);
+    }
+
+    return { report, forget };
+  }
+
+  /**
+   * Admin dashboard: reads the totals from the usage server.
+   * @param {string} server usage server origin
+   * @param {string} token the admin token set on the server (STATS_TOKEN)
+   * @param {typeof fetch} [fetchImpl]
+   */
+  async function fetchStats(server, token, fetchImpl = (input, init) => fetch(input, init)) {
+    if (!token) throw new Error("Add the admin token in Settings to see users.");
+    let response;
+    try {
+      response = await fetchImpl(`${normalizeServerUrl(server)}${STATS_PATH}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "omit",
+        cache: "no-store",
+      });
+    } catch {
+      throw new Error("Couldn't reach the usage server. Check the address and your connection.");
+    }
+    if (response.status === 401) throw new Error("The usage server didn't accept the admin token.");
+    if (!response.ok) throw new Error(`The usage server answered ${response.status}.`);
+    const stats = await response.json();
+    if (!stats || !Array.isArray(stats.byDay) || typeof stats.installs !== "number") {
+      throw new Error("The usage server sent something unexpected.");
+    }
+    return stats;
+  }
+
+  const api = { createUsageReporter, fetchStats, normalizeServerUrl, utcDay, STORAGE_KEY };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else (global.SnapCal ??= {}).usageReporter = api;
+})(globalThis);

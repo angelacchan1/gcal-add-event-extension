@@ -1,6 +1,6 @@
 {
   "name": "gcal-add-event-extension",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "Chrome extension: right-click highlighted text or a screenshot of an event (OCR included) to add it to Google Calendar, with an admin analytics dashboard.",
   "scripts": {
@@ -12,7 +12,8 @@
     "package": "mkdir -p site/downloads && rm -f site/downloads/gcal-add-event-extension.zip && zip -r site/downloads/gcal-add-event-extension.zip manifest.json src icons vendor site/privacy.html site/site.css site/assets/icon-128.png site/assets/fonts -x '*.DS_Store'",
     "vendor": "node scripts/vendor-ocr.js && node scripts/vendor-fonts.js",
     "typecheck": "tsc -p .",
-    "accuracy": "node scripts/evaluate-accuracy.js"
+    "accuracy": "node scripts/evaluate-accuracy.js",
+    "usage-server": "node scripts/set-usage-server.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

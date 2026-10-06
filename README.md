@@ -55,6 +55,9 @@ A detailed version with the file for each step is in [How it works](#how-it-work
 
 ## Get it running on your computer
 
+For a click-by-click guide to downloading, installing, and testing on Mac or Windows, see
+[Teammate setup instructions](TEAMMATE-SETUP.md). It starts with the ZIP download route; no developer tools are required.
+
 Every step from "I have a GitHub invite" to "the extension works in my Chrome," on Mac or Windows. It takes about
 10 minutes. Testing needs steps 1–4 only; steps 5–7 are for people changing the code.
 
@@ -303,37 +306,118 @@ fixed, so it now scores 100% too. Add new real-world misses to the held-out set 
 The dashboard is the extension's options page. The first time it's opened, the admin creates a passcode
 (6+ characters). After that the passcode is required once per browser session. Regular users never see it.
 
-**What it shows** (filter by 7 / 14 / 30 days and by category), in five sections with a side rail that follows
-along:
+**What it shows**, in six sections with a side rail that follows along:
 
-1. **Overview:** events added as one big number, this week vs. last week, top category, busiest day, and events
+1. **Users:** how many people have installed the extension and how many use it: active today, in the last 7 days,
+   and in the last 30 days, plus active users per day and the versions in use. These come from the anonymous usage
+   count across everyone's browsers (see [Counting users](#counting-users)).
+2. **Overview:** events added as one big number, this week vs. last week, top category, busiest day, and events
    added per day.
-2. **Calendar:** a month-style grid of when the events happen (by each event's own date). Choose a day to see its
+3. **Calendar:** a month-style grid of when the events happen (by each event's own date). Choose a day to see its
    events in Activity.
-3. **Categories:** one proportion bar and a row per category. Choose a category to filter the whole dashboard.
-4. **Rhythm:** busiest days of the week (the busiest in amber) and how events were captured (highlighted text,
+4. **Categories:** one proportion bar and a row per category. Choose a category to filter the whole dashboard.
+5. **Rhythm:** busiest days of the week (the busiest in amber) and how events were captured (highlighted text,
    screenshot, pasted image).
-5. **Activity:** the recent-activity table, filtered by the chosen day and category.
+6. **Activity:** the recent-activity table, filtered by the chosen day and category.
+
+Sections 2–6 use this browser's own records and can be filtered by 7 / 14 / 30 days and by category.
 
 **Tools:** _Load 10 sample events_ (removable with _Remove sample data_), _Export CSV_, _Lock_, _Show more_, an
 **Auto / Light / Dark** theme switch (the card, popup, and image page use it too), and **Settings** to change the
-passcode, forget learned categories, or erase all analytics. **Forgot the passcode?** The unlock screen has a reset
-link; it also erases the analytics, so it can't be used to get around the passcode.
+passcode, save the usage server's admin token, forget learned categories, or erase all analytics. **Forgot the
+passcode?** The unlock screen has a reset link; it also erases the analytics and the saved usage token, so it can't
+be used to get around the passcode.
 
 ### What's stored (all in this browser, `chrome.storage.local`)
 
-| Data                           | Contents                                                                                                                  |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Analytics (`analyticsRecords`) | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images. |
-| "Already added" history        | a salted one-way fingerprint of each added event's title and date, and the day added                                      |
-| Learned categories             | fingerprints of words from titles whose category the user changed (up to 500)                                             |
-| Settings, admin passcode       | the theme; the passcode as a salted PBKDF2 hash                                                                           |
+| Data                            | Contents                                                                                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Analytics (`analyticsRecords`)  | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images. |
+| "Already added" history         | a salted one-way fingerprint of each added event's title and date, and the day added                                      |
+| Learned categories              | fingerprints of words from titles whose category the user changed (up to 500)                                             |
+| Settings, admin passcode        | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                |
+| Usage count (`usageReporter`)   | a random install ID and the last day the count was sent; deleted when the user turns the count off                        |
+| Usage token (`usageStatsToken`) | admin's browser only: the usage server's admin token, for the Users section                                               |
 
 Records saved by older versions (which also held titles, sites, and times) are rewritten without them when the
 extension updates. Fingerprints use SHA-256 with a random per-browser salt, so they can't be turned back into titles.
 
-> **Scope note:** the dashboard shows events from the browser it's opened in. Seeing all users' events in one
-> place needs a backend; `analytics-store.js` is written so a remote store can replace the local one.
+> **Scope note:** the Users section counts people across every browser (through the usage server). The event
+> sections show events from the browser the dashboard is opened in; seeing all users' events in one place would
+> need more from the server, and `analytics-store.js` is written so a remote store can replace the local one.
+
+## Counting users
+
+The extension can count how many people install and use it, without knowing who they are. Each install makes a
+random ID; once when it's installed, and at most once on each day it's used, it sends that ID and its version to a
+small server you run (the code is in [`server/`](server/)). Nothing else is sent. Users can switch it off in the
+toolbar menu (**Share anonymous usage count**), which also deletes their ID. It's off until you set up the server.
+
+**You need:** a free [Cloudflare](https://dash.cloudflare.com/sign-up) account (the free plan is plenty), and
+Node.js.
+
+1. Open a terminal in the **`~/Documents/gcal-add-event-extension/server`** folder (in VS Code: Terminal → New
+   Terminal, then run `cd server`).
+2. Sign in to Cloudflare (a browser window opens; click **Allow**):
+
+   ```bash
+   npx --yes wrangler login
+   ```
+
+3. Create the database:
+
+   ```bash
+   npx --yes wrangler d1 create gcal-add-event-usage
+   ```
+
+   It prints a `database_id`. Open `server/wrangler.toml` and replace `PASTE-YOUR-DATABASE-ID-HERE` with it. (If
+   Wrangler offers to edit the file for you, say no and paste it yourself.)
+
+4. Create the tables:
+
+   ```bash
+   npx --yes wrangler d1 execute gcal-add-event-usage --remote --file=schema.sql
+   ```
+
+5. Put the server online:
+
+   ```bash
+   npx --yes wrangler deploy
+   ```
+
+   It prints the server's address, like `https://gcal-add-event-usage.<your-subdomain>.workers.dev`. (The first
+   time, Cloudflare may ask you to pick the `<your-subdomain>` name.)
+
+6. Make an admin token, which lets only you read the totals. Run this and copy what it prints:
+
+   ```bash
+   openssl rand -hex 24
+   ```
+
+   Then save it on the server (paste it when asked):
+
+   ```bash
+   npx --yes wrangler secret put STATS_TOKEN
+   ```
+
+   Keep the token somewhere safe, like a password manager. It never goes in the code.
+
+7. Point the extension at your server. In the **`~/Documents/gcal-add-event-extension`** folder, using your
+   address from step 5:
+
+   ```bash
+   npm run usage-server -- https://gcal-add-event-usage.<your-subdomain>.workers.dev
+   ```
+
+8. Reload the extension (↻ in `chrome://extensions`). Open **Admin dashboard → Settings → Usage server**, paste the
+   token from step 6, and click **Save and check**. The **Users** section fills in.
+
+Commit the changes to `src/lib/usage-config.js` and `server/wrangler.toml` so everyone's copy counts (neither holds
+a secret). To stop counting, run `npm run usage-server -- off`.
+
+**Good to know:** each install counts once, so one person on two computers counts as two. Active means the
+extension was used that day (UTC). The count can't verify who sends a ping, so treat it as a close estimate. The
+server keeps no IP addresses or request logs and deletes day-by-day rows after 90 days.
 
 ## Website
 
@@ -440,7 +524,9 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   analytics.js                  Minimal analytics records, summaries, sample data, CSV
   analytics-store.js            Record storage (cleans old records; swappable for a server)
   admin-auth.js                 Admin passcode (salted PBKDF2-SHA256)
-  settings.js                   Theme setting
+  settings.js                   Theme and usage-count settings
+  usage-config.js               The usage server's address ("" = the count is off)
+  usage-reporter.js             Anonymous usage count: daily ping, opt-out, and the dashboard's stats call
   image-input.js                Pasted/dropped images → right-sized data URLs
   dom.js                        Tiny safe DOM helpers
 src/content/                    Runs inside the web page
@@ -462,7 +548,8 @@ site/                           Landing page, privacy page, real screenshots
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
 vendor/fonts/                   Geist and Geist Mono fonts, also copied to site/assets/fonts (`npm run vendor`)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
-                                evaluate-accuracy.js (accuracy report)
+                                evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
+server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, wrangler.toml
 tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 ```
 
@@ -474,7 +561,9 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 - **No credentials.** Uses Google Calendar's public create-event link, not the Calendar API.
 - **Never a dead end.** Incomplete events still produce a working link; the card explains what will happen instead.
 - **Privacy by design.** Analytics keep only dates, categories, and capture types. Duplicate checks and learned
-  categories use salted fingerprints. Pages never read stored data; they ask the background.
+  categories use salted fingerprints. Pages never read stored data; they ask the background. The only thing sent to
+  a server is the anonymous usage count (a random ID and the version, at most once a day), which users can turn off
+  and which needs no extra permission.
 - **OCR stays on the device.** Tesseract.js and its English model ship inside the extension (about 7 MB).
 - **Safe rendering.** Page text is only set via `textContent` / `value`, never `innerHTML`. UI lives in a closed shadow
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.
@@ -502,6 +591,7 @@ npm run format       # Prettier
 npm run check        # lint + format check + typecheck + tests (run before committing; CI runs this too)
 npm run vendor       # copy the OCR engine and fonts into vendor/ (only after updating those packages)
 npm run package      # zip the extension into site/downloads/
+npm run usage-server -- <address|off>   # point the usage count at your server, or turn it off
 ```
 
 GitHub Actions runs `npm run check` and the accuracy report on every push to `main` (`.github/workflows/ci.yml`).
@@ -513,6 +603,7 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Recurring events ("every Tuesday")
 - [x] Event data from event pages, click-to-select, duplicate warnings, learned categories
 - [x] Paste/upload images and text, right-click images, never-a-dead-end warnings, privacy-first analytics, website
-- [ ] Backend for cross-user analytics (replace `analytics-store.js` with a remote store). Needs a server, a hosting
-      account, and a privacy update, since events would leave the user's browser.
+- [x] Anonymous user counts (installs and active users) with a small usage server ([`server/`](server/))
+- [ ] Cross-user event analytics (replace `analytics-store.js` with a remote store). Needs more on the server and a
+      privacy update, since event details would leave the user's browser.
 - [ ] Chrome Web Store listing

@@ -44,16 +44,17 @@
     <div id="app" class="app" hidden>
       <aside class="rail" aria-label="Dashboard controls">
         <div class="rail-brand">
-          <a class="wordmark" href="#overview">GCal Add Event<span class="period">.</span></a>
+          <a class="wordmark" href="#users">GCal Add Event<span class="period">.</span></a>
           <p class="label">Analytics</p>
         </div>
 
         <nav class="rail-nav" aria-label="Sections">
-          <a href="#overview" data-section="overview"><span class="num">01</span>Overview</a>
-          <a href="#calendar" data-section="calendar"><span class="num">02</span>Calendar</a>
-          <a href="#categories" data-section="categories"><span class="num">03</span>Categories</a>
-          <a href="#rhythm" data-section="rhythm"><span class="num">04</span>Rhythm</a>
-          <a href="#activity" data-section="activity"><span class="num">05</span>Activity</a>
+          <a href="#users" data-section="users"><span class="num">01</span>Users</a>
+          <a href="#overview" data-section="overview" data-local><span class="num">02</span>Overview</a>
+          <a href="#calendar" data-section="calendar" data-local><span class="num">03</span>Calendar</a>
+          <a href="#categories" data-section="categories" data-local><span class="num">04</span>Categories</a>
+          <a href="#rhythm" data-section="rhythm" data-local><span class="num">05</span>Rhythm</a>
+          <a href="#activity" data-section="activity" data-local><span class="num">06</span>Activity</a>
         </nav>
 
         <div class="rail-group">
@@ -74,13 +75,62 @@
       </aside>
 
       <main class="content">
+        <h1 class="visually-hidden">GCal Add Event analytics</h1>
+        <!-- 01 Users: counted anonymously by the usage server (server/, src/lib/usage-reporter.js). -->
+        <section class="section" id="users" aria-labelledby="users-title">
+          <header class="section-head split-head">
+            <div>
+              <p class="label"><span class="num">01</span>Users</p>
+              <h2 class="section-title" id="users-title">Who's using it<span class="period">.</span></h2>
+            </div>
+            <p class="section-note">
+              Every install, counted anonymously by the usage server. Active means the extension was used that day.
+              <button id="users-refresh" class="link-button" type="button" hidden>Refresh</button>
+            </p>
+          </header>
+          <p class="users-status" id="users-status" role="status"></p>
+          <div id="users-body" hidden>
+            <div class="hero">
+              <div class="hero-number">
+                <p class="kpi-label">Installs</p>
+                <p class="big-number" id="installs-number">0</p>
+                <p class="hero-foot" id="installs-foot"></p>
+              </div>
+              <div class="stats" id="user-stats" aria-label="Active users"></div>
+            </div>
+            <div class="rhythm-grid">
+              <div>
+                <div class="mini-head">
+                  <p class="kpi-label">Active users per day</p>
+                  <p class="muted small">Last 30 days, UTC</p>
+                </div>
+                <div id="users-chart" class="chart"></div>
+              </div>
+              <div>
+                <div class="mini-head"><p class="kpi-label">Versions in use</p></div>
+                <div id="versions-list"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Empty state for this browser's own events (Users above doesn't need them). -->
+        <section id="empty" class="section empty" hidden>
+          <p class="label">Nothing recorded yet</p>
+          <h2 class="empty-title">No events yet<span class="period">.</span></h2>
+          <p class="muted">
+            Events show up here after someone adds one. Only the date, category, and how it was captured are kept, never
+            titles or text. Load sample data to preview the dashboard.
+          </p>
+          <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
+        </section>
         <!-- 01 Overview -->
-        <section class="section overview" id="overview" aria-labelledby="overview-title">
+        <section class="section overview" id="overview" data-local aria-labelledby="overview-title">
           <header class="section-head">
-            <p class="label"><span class="num">01</span>Overview</p>
-            <h1 class="section-title" id="overview-title">
+            <p class="label"><span class="num">02</span>Overview</p>
+            <h2 class="section-title" id="overview-title">
               <span id="range-caption">Last 14 days</span><span class="period">.</span>
-            </h1>
+            </h2>
           </header>
           <div class="chip-row" id="category-filter" role="radiogroup" aria-label="Category"></div>
 
@@ -103,10 +153,10 @@
         </section>
 
         <!-- 02 Calendar -->
-        <section class="section" id="calendar" aria-labelledby="calendar-title">
+        <section class="section" id="calendar" data-local aria-labelledby="calendar-title">
           <header class="section-head split-head">
             <div>
-              <p class="label"><span class="num">02</span>Calendar</p>
+              <p class="label"><span class="num">03</span>Calendar</p>
               <h2 class="section-title" id="calendar-title">When the events happen<span class="period">.</span></h2>
             </div>
             <p class="section-note">
@@ -123,10 +173,10 @@
         </section>
 
         <!-- 03 Categories -->
-        <section class="section" id="categories" aria-labelledby="categories-title">
+        <section class="section" id="categories" data-local aria-labelledby="categories-title">
           <header class="section-head split-head">
             <div>
-              <p class="label"><span class="num">03</span>Categories</p>
+              <p class="label"><span class="num">04</span>Categories</p>
               <h2 class="section-title" id="categories-title">What kind of events<span class="period">.</span></h2>
             </div>
             <p class="section-note">Choose a category to filter the whole dashboard. Choose it again to show all.</p>
@@ -135,9 +185,9 @@
         </section>
 
         <!-- 04 Rhythm -->
-        <section class="section" id="rhythm" aria-labelledby="rhythm-title">
+        <section class="section" id="rhythm" data-local aria-labelledby="rhythm-title">
           <header class="section-head">
-            <p class="label"><span class="num">04</span>Rhythm</p>
+            <p class="label"><span class="num">05</span>Rhythm</p>
             <h2 class="section-title" id="rhythm-title">When, and how<span class="period">.</span></h2>
           </header>
           <div class="rhythm-grid">
@@ -156,10 +206,10 @@
         </section>
 
         <!-- 05 Activity -->
-        <section class="section" id="activity" aria-labelledby="activity-title">
+        <section class="section" id="activity" data-local aria-labelledby="activity-title">
           <header class="section-head split-head">
             <div>
-              <p class="label"><span class="num">05</span>Activity</p>
+              <p class="label"><span class="num">06</span>Activity</p>
               <h2 class="section-title" id="activity-title">Recent activity<span class="period">.</span></h2>
             </div>
             <button id="clear-samples-button" class="link-button" type="button" hidden>Remove sample data</button>
@@ -187,17 +237,6 @@
           </footer>
         </section>
       </main>
-
-      <!-- Empty state, shown when there is no data at all. -->
-      <section id="empty" class="empty" hidden>
-        <p class="label">Nothing recorded yet</p>
-        <h2 class="empty-title">No events yet<span class="period">.</span></h2>
-        <p class="muted">
-          Events show up here after someone adds one. Only the date, category, and how it was captured are kept, never
-          titles or text. Load sample data to preview the dashboard.
-        </p>
-        <button id="empty-sample-button" class="button primary" type="button">Load 10 sample events</button>
-      </section>
     </div>
 
     <!-- Settings: change the passcode, erase data. -->
@@ -221,6 +260,21 @@
           <p id="passcode-message" role="status" hidden></p>
           <div class="dialog-actions">
             <button id="passcode-submit" class="button primary" type="submit">Change passcode</button>
+          </div>
+        </form>
+        <form id="usage-form" class="dialog-section" novalidate>
+          <h3>Usage server</h3>
+          <p class="muted small" id="usage-server-note"></p>
+          <div id="usage-token-area">
+            <label class="field">
+              <span class="label">Admin token (STATS_TOKEN)</span>
+              <input id="usage-token" type="password" autocomplete="off" spellcheck="false" />
+            </label>
+            <p id="usage-message" role="status" hidden></p>
+            <div class="dialog-actions">
+              <button id="usage-token-remove" class="button ghost" type="button">Remove token</button>
+              <button id="usage-save" class="button primary" type="submit">Save and check</button>
+            </div>
           </div>
         </form>
         <section class="dialog-section">
@@ -267,6 +321,8 @@
     <script src="../lib/analytics.js"></script>
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/admin-auth.js"></script>
+    <script src="../lib/usage-config.js"></script>
+    <script src="../lib/usage-reporter.js"></script>
     <script src="charts.js"></script>
     <script src="dashboard.js"></script>
   </body>

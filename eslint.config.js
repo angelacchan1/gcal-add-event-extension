@@ -42,6 +42,12 @@ module.exports = [
     languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: globals.browser },
   },
   {
+    // The usage server: a Cloudflare Worker (an ES module with web-standard globals).
+    files: ["server/**/*.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: globals.serviceworker },
+    rules: { eqeqeq: ["error", "always"], "prefer-const": "error" },
+  },
+  {
     // Tests and tooling: Node.js.
     files: ["tests/**/*.js", "scripts/**/*.js", "eslint.config.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals.node },

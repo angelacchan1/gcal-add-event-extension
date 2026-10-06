@@ -4,6 +4,10 @@
  * Flow: passcode gate → load records from chrome.storage.local → render.
  * Re-renders live whenever a new event is logged.
  *
+ * Users: installs and active users come from the usage server (anonymous
+ * counts; see src/lib/usage-reporter.js), read with the admin token saved in
+ * Settings. Everything else comes from this browser's own records.
+ *
  * Interactive: choosing a day in the calendar filters Activity to that day's
  * events; choosing a category (in the chips or the category breakdown)
  * filters everything; the side rail follows the section in view.
@@ -24,6 +28,8 @@
     categoryMemory,
     fingerprints,
     eventHistory,
+    usageConfig,
+    usageReporter,
   } = global.SnapCal;
   const { el } = dom;
 
@@ -35,6 +41,8 @@
   const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
 
   const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
+  // The usage server's admin token (its STATS_TOKEN), kept only in this browser.
+  const USAGE_TOKEN_KEY = "usageStatsToken";
   const RANGE_OPTIONS = [7, 14, 30];
   const THEME_OPTIONS = [
     { value: "system", label: ["Auto"] },
@@ -150,12 +158,14 @@
       const confirmed = await confirmAction({
         title: "Reset the dashboard?",
         message:
-          "This erases the passcode and all analytics recorded in this browser. You can then create a new passcode. This can't be undone.",
+          "This erases the passcode, all analytics recorded in this browser, and the saved usage server token. You can then create a new passcode. This can't be undone.",
         confirmLabel: "Erase and reset",
       });
       if (!confirmed) return;
       await store.clear();
       await addedEvents.clear();
+      // The token would show the usage counts to whoever reset the passcode, so it goes too.
+      await chrome.storage.local.remove(USAGE_TOKEN_KEY);
       await auth.clearPasscode();
       location.reload();
     });
@@ -294,7 +304,9 @@
      * @param {{ label: string, value?: string, count?: number, foot: Array<Node|string> }} options
      */
     const stat = ({ label, value, count, foot }) => {
-      const valueNode = el("p", { className: "stat-value" }, [value ?? String(count)]);
+      const valueNode = el("p", { className: count === undefined ? "stat-value" : "stat-value numeric" }, [
+        value ?? String(count),
+      ]);
       if (count !== undefined) countUp(valueNode, label, count, "");
       return el("div", { className: "stat" }, [
         el("p", { className: "kpi-label" }, [label]),
@@ -504,7 +516,10 @@
     tooltip.hide(); // the element it points at is about to be replaced
     const now = new Date();
     const hasData = state.records.length > 0;
-    /** @type {HTMLElement} */ (document.querySelector(".content")).hidden = !hasData;
+    // Sections built from this browser's records; Users comes from the usage server and always shows.
+    document.querySelectorAll("[data-local]").forEach((node) => {
+      /** @type {HTMLElement} */ (node).hidden = !hasData;
+    });
     $("empty").hidden = hasData;
     $("sample-button").hidden = state.records.some((record) => record.sample);
     $("clear-samples-button").hidden = !state.records.some((record) => record.sample);
@@ -530,6 +545,113 @@
     renderCalendar(filtered);
     renderBreakdowns(rangeSummary, categorySummary);
     renderRecentTable(filtered);
+  }
+
+  // ---------- Users (usage server) ----------
+
+  const shortDayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+  const fullUtcDayFormatter = new Intl.DateTimeFormat(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
+  /**
+   * @param {string} message
+   * @param {Array<Node|string>} [extra]
+   */
+  function showUsersStatus(message, extra = []) {
+    $("users-status").replaceChildren(message, ...extra);
+    $("users-status").hidden = !message;
+  }
+
+  async function readUsageToken() {
+    const stored = await chrome.storage.local.get(USAGE_TOKEN_KEY);
+    return typeof stored[USAGE_TOKEN_KEY] === "string" ? stored[USAGE_TOKEN_KEY] : "";
+  }
+
+  /** Loads the user counts from the usage server, or explains what's missing. */
+  async function loadUsers() {
+    const server = usageConfig.USAGE_SERVER;
+    $("users-refresh").hidden = !server;
+    if (!server) {
+      $("users-body").hidden = true;
+      showUsersStatus(
+        "Not set up yet. Follow “Counting users” in the README to create the usage server, then reload the extension."
+      );
+      return;
+    }
+    const token = await readUsageToken();
+    if (!token) {
+      $("users-body").hidden = true;
+      const openSettings = el("button", { className: "link-button", type: "button" }, ["Open Settings"]);
+      openSettings.addEventListener("click", () => $("settings-button").click());
+      showUsersStatus("Add the usage server's admin token in Settings to see the numbers. ", [openSettings]);
+      return;
+    }
+    showUsersStatus("Loading…");
+    try {
+      renderUsers(await usageReporter.fetchStats(server, token));
+      showUsersStatus("");
+    } catch (error) {
+      $("users-body").hidden = true;
+      showUsersStatus(error.message);
+    }
+  }
+
+  /**
+   * @param {{ installs: number, newInstalls: number, activeToday: number, active7: number, active30: number,
+   *   byDay: Array<{ day: string, users: number }>, versions: Array<{ version: string, users: number }> }} stats
+   */
+  function renderUsers(stats) {
+    $("users-body").hidden = false;
+    const installs = $("installs-number");
+    installs.textContent = String(stats.installs);
+    countUp(installs, "installs", stats.installs, "");
+    $("installs-foot").textContent =
+      stats.newInstalls > 0 ? `${plural(stats.newInstalls, "new install")} in the last 30 days` : "all time";
+
+    const stat = (label, count, foot) => {
+      const value = el("p", { className: "stat-value numeric" }, [String(count)]);
+      countUp(value, label, count, "");
+      return el("div", { className: "stat" }, [
+        el("p", { className: "kpi-label" }, [label]),
+        value,
+        el("p", { className: "stat-foot" }, [foot]),
+      ]);
+    };
+    $("user-stats").replaceChildren(
+      stat("Active today", stats.activeToday, "used the extension today (UTC)"),
+      stat("Last 7 days", stats.active7, "different people who used it this week"),
+      stat("Last 30 days", stats.active30, "different people who used it this month")
+    );
+
+    const lastIndex = stats.byDay.length - 1;
+    charts.renderColumnChart(
+      $("users-chart"),
+      stats.byDay.map(({ day, users }, index) => {
+        const date = new Date(`${day}T00:00:00Z`);
+        return {
+          label: shortDayFormatter.format(date),
+          axisLabel: (lastIndex - index) % 7 === 0 ? shortDayFormatter.format(date) : "",
+          title: fullUtcDayFormatter.format(date),
+          value: users,
+        };
+      }),
+      { tooltip, unit: ["user", "users"] }
+    );
+
+    $("versions-list").replaceChildren(
+      ...(stats.versions.length > 0
+        ? stats.versions.map(({ version, users }) =>
+            el("div", { className: "version-row" }, [
+              el("span", { className: "version-name" }, [`Version ${version}`]),
+              el("span", { className: "version-count" }, [plural(users, "user")]),
+            ])
+          )
+        : [el("p", { className: "muted" }, ["No one has used it in the last 30 days."])])
+    );
   }
 
   // ---------- Actions ----------
@@ -569,10 +691,48 @@
       $("forget-learned-button").disabled = count === 0;
     }
 
+    async function showUsageSettings() {
+      const server = usageConfig.USAGE_SERVER;
+      $("usage-server-note").textContent = server
+        ? `Counting users with ${server}. Paste the admin token you set on the server (STATS_TOKEN).`
+        : "Not set up. Follow “Counting users” in the README, then reload the extension.";
+      $("usage-token-area").hidden = !server;
+      $("usage-token").value = await readUsageToken();
+      $("usage-token-remove").disabled = !$("usage-token").value;
+      showMessage("usage-message", "");
+    }
+
+    $("usage-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const token = $("usage-token").value.trim();
+      $("usage-save").disabled = true;
+      showMessage("usage-message", "");
+      try {
+        if (!token) throw new Error("Paste the admin token first.");
+        const stats = await usageReporter.fetchStats(usageConfig.USAGE_SERVER, token);
+        await chrome.storage.local.set({ [USAGE_TOKEN_KEY]: token });
+        $("usage-token-remove").disabled = false;
+        showMessage("usage-message", `Connected: ${plural(stats.installs, "install")}.`, "success");
+        await loadUsers();
+      } catch (error) {
+        showMessage("usage-message", error.message);
+      } finally {
+        $("usage-save").disabled = false;
+      }
+    });
+    $("usage-token-remove").addEventListener("click", async () => {
+      await chrome.storage.local.remove(USAGE_TOKEN_KEY);
+      $("usage-token").value = "";
+      $("usage-token-remove").disabled = true;
+      showMessage("usage-message", "Token removed from this browser.", "success");
+      await loadUsers();
+    });
+
     $("settings-button").addEventListener("click", () => {
       passcodeFields.forEach((id) => ($(id).value = ""));
       showMessage("passcode-message", "");
       showLearnedSummary();
+      showUsageSettings();
       dialog.showModal();
       $("current-passcode").focus();
     });
@@ -648,6 +808,7 @@
       state.day = null;
       render();
     });
+    $("users-refresh").addEventListener("click", loadUsers);
 
     $("show-more-button").addEventListener("click", () => {
       state.visibleRows += TABLE_PAGE_SIZE;
@@ -669,7 +830,7 @@
     });
     window.addEventListener("scroll", tooltip.hide, { passive: true });
 
-    await reloadRecords();
+    await Promise.all([reloadRecords(), loadUsers()]);
   }
 
   async function init() {

@@ -1,0 +1,19 @@
+# GCal Add Event usage server (Cloudflare Worker). Setup steps are in the main README,
+# under "Counting users".
+name = "gcal-add-event-usage"
+main = "src/worker.js"
+compatibility_date = "2026-09-01"
+
+# No request logs: the worker never keeps IP addresses.
+[observability]
+enabled = false
+
+# Every night, delete daily rows older than 90 days.
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gcal-add-event-usage"
+# Paste the database_id that `npx --yes wrangler d1 create gcal-add-event-usage` prints:
+database_id = "PASTE-YOUR-DATABASE-ID-HERE"

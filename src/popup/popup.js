@@ -1,14 +1,16 @@
 /**
  * Toolbar popup: start a capture on this page, open the "Add from an image
  * or text" page (also by pasting an image here or typing a quick event),
- * and links to the privacy page and the admin dashboard.
+ * the "Share anonymous usage count" switch, and links to the privacy page
+ * and the admin dashboard.
  */
 (function () {
   "use strict";
 
-  const { imageInput } = globalThis.SnapCal;
+  const { imageInput, settings, usageConfig } = globalThis.SnapCal;
   const IMPORT_PAGE = "src/import/import.html";
   const PRIVACY_PAGE = "site/privacy.html";
+  const settingsStore = settings.createSettingsStore(chrome.storage.local);
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
@@ -73,6 +75,25 @@
     }
   }
 
+  /** The usage switch appears only when the count is set up; turning it off stops the count right away. */
+  async function setUpUsageSwitch() {
+    if (!usageConfig.USAGE_SERVER) return;
+    const toggle = $("usage-toggle");
+    toggle.checked = (await settingsStore.get()).shareUsage;
+    $("usage-row").hidden = false;
+    toggle.addEventListener("change", async () => {
+      try {
+        await settingsStore.update({ shareUsage: toggle.checked });
+      } catch (error) {
+        toggle.checked = !toggle.checked;
+        showError(error.message);
+      }
+    });
+    $("usage-info").addEventListener("click", () =>
+      chrome.tabs.create({ url: chrome.runtime.getURL(`${PRIVACY_PAGE}#usage-count`) })
+    );
+  }
+
   $("pick-button").addEventListener("click", pickOnPage);
   $("import-button").addEventListener("click", () => openImportPage(null));
   $("quick-form").addEventListener("submit", (event) => {
@@ -100,4 +121,7 @@
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
   showShortcut();
   checkCurrentPage();
+  setUpUsageSwitch().catch(() => {
+    // Without settings, the switch stays hidden and the background keeps its last choice.
+  });
 })();

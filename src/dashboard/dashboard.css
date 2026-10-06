@@ -90,6 +90,14 @@ a {
 .period {
   color: var(--amber);
 }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 /* Small labels: uppercase at wide tracking. */
 .label,
 .kpi-label,
@@ -477,9 +485,10 @@ input:focus {
   display: grid;
   gap: 4px;
 }
+/* Big figures use Geist: Syne's numerals are too stylized to read at a glance (a lone "1" looks like a block). */
 .big-number {
-  font: 800 clamp(112px, 15vw, 240px) / 0.82 var(--display);
-  letter-spacing: -0.06em;
+  font: 700 clamp(112px, 15vw, 240px) / 0.82 var(--font);
+  letter-spacing: -0.065em;
   font-variant-numeric: tabular-nums;
 }
 .hero-foot {
@@ -501,6 +510,11 @@ input:focus {
 }
 .stat .kpi-label {
   grid-area: label;
+}
+.stat-value.numeric {
+  font-family: var(--font);
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 .stat-value {
   grid-area: value;
@@ -925,15 +939,47 @@ input:focus {
   display: none;
 }
 
-/* ---------- Empty state ---------- */
-.app > .empty {
+/* ---------- Users ---------- */
+/* 30 days in half the width: labels are spaced out and may run wider than their day. */
+#users-chart .x-axis span {
+  overflow: visible;
+}
+.users-status {
+  margin-bottom: 8px;
+  padding: 14px 18px;
+  border-left: 2px solid var(--amber);
+  background: var(--ground-2);
+  color: var(--ink-2);
+}
+.users-status .link-button {
+  margin-left: 6px;
+}
+.version-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.version-row:first-child {
+  border-top: 1px solid var(--line);
+}
+.version-name {
+  font: 600 17px/1.2 var(--display);
+  letter-spacing: -0.01em;
+}
+.version-count {
+  color: var(--ink-2);
+  font: 500 12.5px/1.4 var(--font-mono);
+}
+
+/* ---------- Empty state (this browser's events) ---------- */
+.empty {
   display: grid;
-  align-content: center;
   justify-items: start;
   gap: 20px;
-  min-height: 100vh;
   max-width: 760px;
-  padding: 64px var(--gutter);
 }
 .empty-title {
   font: 800 clamp(48px, 7vw, 104px) / 0.92 var(--display);

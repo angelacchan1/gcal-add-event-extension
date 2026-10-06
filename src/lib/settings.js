@@ -1,16 +1,18 @@
 /**
- * User preferences shared by the event card and the dashboard (for now, the
- * light/dark theme). The storage area is injected so tests can use a fake.
+ * User preferences: the light/dark theme (shared by the event card, popup,
+ * and dashboard) and whether to share the anonymous usage count.
+ * The storage area is injected so tests can use a fake.
  */
 (function (global) {
   "use strict";
 
   const STORAGE_KEY = "settings";
   const THEMES = Object.freeze(["system", "light", "dark"]);
-  const DEFAULTS = Object.freeze({ theme: "system" });
+  // Sharing the anonymous usage count is on unless the user turns it off (see usage-reporter.js).
+  const DEFAULTS = Object.freeze({ theme: "system", shareUsage: true });
 
   /**
-   * @typedef {{ theme: "system"|"light"|"dark" }} Settings
+   * @typedef {{ theme: "system"|"light"|"dark", shareUsage: boolean }} Settings
    */
 
   /**
@@ -19,8 +21,11 @@
    * @returns {Settings}
    */
   function sanitize(raw) {
-    const theme = /** @type {any} */ (raw)?.theme;
-    return { theme: THEMES.includes(theme) ? theme : DEFAULTS.theme };
+    const { theme, shareUsage } = /** @type {any} */ (raw) ?? {};
+    return {
+      theme: THEMES.includes(theme) ? theme : DEFAULTS.theme,
+      shareUsage: typeof shareUsage === "boolean" ? shareUsage : DEFAULTS.shareUsage,
+    };
   }
 
   /**
@@ -39,6 +44,9 @@
      */
     async function update(changes) {
       if ("theme" in changes && !THEMES.includes(changes.theme)) throw new Error(`Unknown theme: ${changes.theme}`);
+      if ("shareUsage" in changes && typeof changes.shareUsage !== "boolean") {
+        throw new Error("shareUsage must be true or false.");
+      }
       const next = sanitize({ ...(await get()), ...changes });
       await storageArea.set({ [STORAGE_KEY]: next });
       return next;
