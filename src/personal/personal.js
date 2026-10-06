@@ -1,0 +1,563 @@
+(function () {
+  "use strict";
+  const { analytics, categories, personalDashboard: personal, dom, charts } = globalThis.SnapCal;
+  const { el } = dom;
+  /** @type {(id: string) => any} */
+  const $ = (id) => document.getElementById(id);
+  let account = null;
+  let loadRevision = 0;
+  const profileKey = () => `${personal.STORAGE_KEY}:${account.id}`;
+  const tooltip = charts.createTooltip($("tooltip"));
+  const state = { profile: personal.sanitize(null), records: [], offset: 0, day: null, category: "all", range: 30 };
+  let activeView = "overview";
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  function enter(node, delay = 0) {
+    if (!node || reducedMotion.matches) return;
+    node.animate(
+      [
+        { opacity: 0, transform: "translateY(18px)" },
+        { opacity: 1, transform: "translateY(0)" },
+      ],
+      { duration: 600, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+    );
+  }
+  const revealed = new WeakSet();
+  const revealObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (!isIntersecting || revealed.has(target)) return;
+        revealed.add(target);
+        enter(target);
+      });
+    },
+    { threshold: 0.12 }
+  );
+  document
+    .querySelectorAll(
+      ".capture-showcase > *, .account-overview > *, .about-principles section, .support-questions details, .public-page-end"
+    )
+    .forEach((node) => revealObserver.observe(node));
+  function positionIndicator() {
+    const nav = document.querySelector(".product-tabs");
+    const selected = nav.querySelector('[aria-selected="true"]');
+    if (!selected) return;
+    const outer = nav.getBoundingClientRect();
+    const rect = selected.getBoundingClientRect();
+    $("nav-indicator").style.width = `${rect.width}px`;
+    $("nav-indicator").style.transform = `translate(${rect.left - outer.left}px, ${rect.bottom - outer.top - 2}px)`;
+  }
+  function selectView(view, addHistory = true) {
+    if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
+    if ((view === "planner" || view === "activity") && !account) view = "overview";
+    activeView = view;
+    document.querySelector("main").dataset.view = view;
+    $("overview-view").hidden = view !== "overview";
+    $("about-view").hidden = view !== "about";
+    $("support-view").hidden = view !== "support";
+    $("workspace-view").hidden = !account || !["planner", "activity"].includes(view);
+    $("planner-view").hidden = view !== "planner";
+    $("activity-view").hidden = view !== "activity";
+    document.querySelectorAll("[data-view][role='tab']").forEach((tab) => {
+      const selected = tab.getAttribute("data-view") === view;
+      tab.setAttribute("aria-selected", String(selected));
+      tab.setAttribute("tabindex", selected ? "0" : "-1");
+    });
+    if (["planner", "activity"].includes(view)) render();
+    const url = new URL(location.href);
+    url.hash = view;
+    if (addHistory && location.hash !== url.hash) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+    requestAnimationFrame(positionIndicator);
+    document.title = `${view === "planner" ? "Dashboard" : view.charAt(0).toUpperCase() + view.slice(1)} · GCal Add Event`;
+    const panel = $(view === "planner" || view === "activity" ? "workspace-view" : `${view}-view`);
+    enter(panel);
+    if (view === "overview") {
+      document.querySelectorAll(".product-heading > *").forEach((node, i) => enter(node, i * 65));
+      enter(document.querySelector(".product-scene"), 220);
+    } else {
+      document.querySelectorAll(`#${view}-view .page-intro > *`).forEach((node, i) => enter(node, i * 65));
+    }
+  }
+  const tabs = [...document.querySelectorAll("[data-view][role='tab']")];
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => selectView(tab.getAttribute("data-view")));
+    tab.addEventListener("keydown", (event) => {
+      const key = /** @type {KeyboardEvent} */ (event).key;
+      const visibleTabs = tabs.filter((item) => !(/** @type {HTMLElement} */ (item).hidden));
+      const index = visibleTabs.indexOf(tab);
+      const keys = {
+        ArrowRight: (index + 1) % visibleTabs.length,
+        ArrowLeft: (index + visibleTabs.length - 1) % visibleTabs.length,
+        Home: 0,
+        End: visibleTabs.length - 1,
+      };
+      if (!(key in keys)) return;
+      event.preventDefault();
+      const next = visibleTabs[keys[key]];
+      selectView(next.getAttribute("data-view"));
+      /** @type {HTMLElement} */ (next).focus();
+    });
+  });
+  $("explore-planner").addEventListener("click", () => selectView("about"));
+  document
+    .querySelectorAll("[data-open-page]")
+    .forEach((button) => button.addEventListener("click", () => selectView(button.getAttribute("data-open-page"))));
+  const demos = {
+    image: {
+      alt: "An event flyer converted into editable Google Calendar event details.",
+      caption: "From flyer to calendar. Review the details before you save.",
+    },
+    highlight: {
+      alt: "Highlighted event text prepared as a Google Calendar event.",
+      caption: "A few selected words. An event ready to review.",
+    },
+    click: {
+      alt: "An event captured directly from a webpage.",
+      caption: "Find it on a page. Bring it into your calendar.",
+    },
+  };
+  let demoMode = "image";
+  function updatePreview(mode) {
+    const previous = Object.keys(demos).indexOf(demoMode);
+    const index = Object.keys(demos).indexOf(mode);
+    demoMode = mode;
+    const image = $("capture-demo-image");
+    image.src = `../../site/assets/demo-${mode}.webp`;
+    image.alt = demos[mode].alt;
+    $("capture-demo-caption").textContent = demos[mode].caption;
+    $("demo-position").textContent = `0${index + 1} / 03`;
+    document
+      .querySelectorAll("[data-demo]")
+      .forEach((item) => item.setAttribute("aria-pressed", String(item.getAttribute("data-demo") === mode)));
+    const target = $("preview-dialog").open ? $("full-preview") : image;
+    if ($("preview-dialog").open) {
+      target.src = image.src;
+      target.alt = image.alt;
+      $("full-preview-caption").textContent = demos[mode].caption;
+      $("viewer-position").textContent = `${index + 1} / 3`;
+    }
+    target.getAnimations().forEach((animation) => animation.cancel());
+    if (!reducedMotion.matches)
+      target.animate(
+        [
+          { opacity: 0.35, transform: `translateX(${index >= previous ? 20 : -20}px)` },
+          { opacity: 1, transform: "translateX(0)" },
+        ],
+        { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+      );
+  }
+  document
+    .querySelectorAll("[data-demo]")
+    .forEach((button) => button.addEventListener("click", () => updatePreview(button.getAttribute("data-demo"))));
+  $("see-capture").addEventListener("click", () => {
+    $("capture-title").scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
+    $("capture-title").focus({ preventScroll: true });
+  });
+  $("back-to-top").addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
+    $("tab-overview").focus({ preventScroll: true });
+  });
+  $("expand-preview").addEventListener("click", () => {
+    $("full-preview").src = $("capture-demo-image").src;
+    $("full-preview").alt = demos[demoMode].alt;
+    $("full-preview-caption").textContent = demos[demoMode].caption;
+    $("preview-dialog").showModal();
+    $("viewer-position").textContent = `${Object.keys(demos).indexOf(demoMode) + 1} / 3`;
+    enter($("full-preview"));
+  });
+  function stepPreview(direction) {
+    const modes = Object.keys(demos);
+    updatePreview(modes[(modes.indexOf(demoMode) + direction + modes.length) % modes.length]);
+  }
+  $("preview-previous").addEventListener("click", () => stepPreview(-1));
+  $("preview-next").addEventListener("click", () => stepPreview(1));
+  $("preview-dialog").addEventListener("keydown", (event) => {
+    const key = /** @type {KeyboardEvent} */ (event).key;
+    if (key !== "ArrowLeft" && key !== "ArrowRight") return;
+    event.preventDefault();
+    stepPreview(key === "ArrowRight" ? 1 : -1);
+  });
+  $("close-preview").addEventListener("click", () => $("preview-dialog").close());
+  $("preview-dialog").addEventListener("click", (event) => {
+    if (event.target !== $("preview-dialog")) return;
+    const rect = $("preview-dialog").getBoundingClientRect();
+    const click = /** @type {MouseEvent} */ (event);
+    if (
+      click.clientX < rect.left ||
+      click.clientX > rect.right ||
+      click.clientY < rect.top ||
+      click.clientY > rect.bottom
+    )
+      $("preview-dialog").close();
+  });
+  $("support-search").addEventListener("input", () => {
+    const query = $("support-search").value.trim().toLowerCase();
+    let count = 0;
+    document.querySelectorAll(".support-questions details").forEach((node) => {
+      const item = /** @type {HTMLDetailsElement} */ (node);
+      item.hidden = !item.textContent.toLowerCase().includes(query);
+      if (!item.hidden) count++;
+      item.open = Boolean(query) && !item.hidden;
+    });
+    $("support-search-status").hidden = !query;
+    $("support-search-status").textContent = count
+      ? `${count} ${count === 1 ? "answer" : "answers"} found`
+      : "No matching answers. Try another search or report an issue below.";
+  });
+  $("product-version").textContent = `Chrome extension · v${chrome.runtime.getManifest().version ?? "0.6.0"}`;
+  let scrollFrame = 0;
+  function updateScroll() {
+    scrollFrame = 0;
+    const height = document.documentElement.scrollHeight - innerHeight;
+    $("reading-progress").style.transform = `scaleX(${height > 0 ? Math.min(1, scrollY / height) : 0})`;
+    const image = document.querySelector(".product-scene img");
+    if (activeView === "overview" && !reducedMotion.matches) {
+      /** @type {HTMLElement} */ (image).style.transform = `translateY(${Math.min(12, scrollY * 0.025)}px)`;
+    }
+  }
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll);
+    },
+    { passive: true }
+  );
+  window.addEventListener("resize", updateScroll);
+  window.addEventListener("resize", positionIndicator);
+  document.fonts.ready.then(positionIndicator);
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) {
+      document.getAnimations().forEach((animation) => animation.cancel());
+      /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
+    }
+  });
+  new ResizeObserver(updateScroll).observe(document.querySelector("main"));
+  const parse = (day) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const dateLabel = (day) => new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(parse(day));
+  const calendarLink = (day) => {
+    const d = parse(day);
+    return `https://calendar.google.com/calendar/u/0/r/day/${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+  };
+
+  function render() {
+    tooltip.hide();
+    const now = new Date();
+    const today = personal.isoDay(now);
+    const real = state.records.filter((r) => !r.sample);
+    const chosen = real.filter((r) => state.category === "all" || r.category === state.category);
+    const summary = analytics.summarize(real, { now, days: 30 });
+    $("greeting").textContent = state.profile.name ? `${state.profile.name}'s week, in focus.` : "Your week, in focus.";
+    $("week-count").textContent = String(summary.thisWeek);
+    $("week-change").textContent = `${summary.lastWeek} sent last week`;
+    $("upcoming-count").textContent = String(analytics.upcoming(real, { now, days: 7 }).length);
+    $("top-category").textContent = summary.topCategory?.label ?? "—";
+    $("goal-value").textContent = `${summary.thisWeek} / ${state.profile.goal}`;
+    $("goal-progress").max = state.profile.goal;
+    $("goal-progress").value = Math.min(summary.thisWeek, state.profile.goal);
+    $("goal-note").textContent =
+      summary.thisWeek >= state.profile.goal
+        ? "Weekly goal reached"
+        : `${state.profile.goal - summary.thisWeek} more to your goal`;
+    document.body.dataset.account = account ? "signed-in" : "public";
+    $("sign-in").hidden = Boolean(account);
+    $("sign-out").hidden = !account;
+    $("profile-button").hidden = !account;
+    $("tab-planner").hidden = !account;
+    $("tab-activity").hidden = !account;
+    $("get-started").textContent = account ? "Open your dashboard" : "Get started with Google";
+    $("public-notice").hidden = Boolean(account);
+    $("workspace-state").textContent = account ? "Personal workspace" : "Public workspace";
+    $("workspace-description").textContent = account
+      ? "Your event activity, connected to your Google account."
+      : "A clear space for what's next.";
+    if (activeView === "activity") $("greeting").textContent = account ? "Your activity, in focus." : "Your activity.";
+    if (!account) {
+      ["week-count", "upcoming-count", "top-category", "goal-value"].forEach((id) => ($(id).textContent = "—"));
+      $("week-change").textContent = "Account activity";
+      $("goal-note").textContent = "Personal goals";
+    }
+
+    const days = personal.weekDays(now, state.offset);
+    $("week-label").textContent = `${dateLabel(days[0])} – ${dateLabel(days[6])}, ${parse(days[6]).getFullYear()}`;
+    $("category-filter").replaceChildren(
+      ...[{ id: "all", label: "All categories" }, ...categories.CATEGORIES].map((category) => {
+        const button = el("button", { type: "button", "aria-pressed": String(state.category === category.id) }, [
+          category.label,
+        ]);
+        button.addEventListener("click", () => {
+          state.category = category.id;
+          state.day = null;
+          render();
+        });
+        return button;
+      })
+    );
+    $("week-grid").replaceChildren(
+      ...days.map((day) => {
+        const count = chosen.filter((r) => r.eventDate === day).length;
+        const button = el(
+          "button",
+          {
+            type: "button",
+            className: `day${today === day ? " today" : ""}`,
+            "aria-pressed": String(state.day === day),
+            "aria-label": `${dateLabel(day)}, ${count} events${today === day ? ", today" : ""}`,
+          },
+          [
+            el("span", { className: "day-label" }, [
+              new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parse(day)),
+            ]),
+            el("span", { className: "day-date" }, [String(parse(day).getDate())]),
+            el("span", { className: "day-count" }, [`${count} ${count === 1 ? "event" : "events"}`]),
+          ]
+        );
+        button.addEventListener("click", () => {
+          state.day = state.day === day ? null : day;
+          render();
+        });
+        return button;
+      })
+    );
+    const agenda = chosen
+      .filter((r) => (state.day ? r.eventDate === state.day : days.includes(r.eventDate)))
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+    $("agenda-title").textContent = state.day ? `Events on ${dateLabel(state.day)}` : "This week's events";
+    $("show-week").hidden = !state.day;
+    $("agenda").replaceChildren(
+      ...(agenda.length
+        ? agenda.map((record) =>
+            el("div", { className: "agenda-row" }, [
+              el("span", { className: "muted small" }, [dateLabel(record.eventDate)]),
+              el("div", {}, [
+                el("p", { className: "agenda-category" }, [
+                  el("span", { className: "dot", style: { background: `var(--cat-${record.category})` } }),
+                  categories.categoryLabel(record.category),
+                ]),
+                el("p", { className: "agenda-source" }, [
+                  `${analytics.INPUT_TYPE_LABELS[record.inputType]} · sent ${dateLabel(record.addedOn)}`,
+                ]),
+              ]),
+              el(
+                "a",
+                {
+                  className: "link-button",
+                  href: calendarLink(record.eventDate),
+                  target: "_blank",
+                  rel: "noopener",
+                  "aria-label": `Open Google Calendar on ${dateLabel(record.eventDate)}`,
+                },
+                ["Open day"]
+              ),
+            ])
+          )
+        : [
+            el("p", { className: "empty" }, [
+              real.length
+                ? "No sent events match this view."
+                : account
+                  ? "Your first event starts here. Add an event to begin your week."
+                  : "Nothing shared here. Your personal events stay private until you sign in.",
+            ]),
+          ])
+    );
+
+    const activity = analytics.summarize(chosen, { now, days: state.range });
+    const index = activity.byDay.length - 1;
+    charts.renderColumnChart(
+      $("activity-chart"),
+      activity.byDay.map(({ day, count }, i) => ({
+        label: dateLabel(day),
+        axisLabel: (index - i) % (state.range === 7 ? 2 : 7) === 0 ? dateLabel(day) : "",
+        title: dateLabel(day),
+        value: count,
+      })),
+      { tooltip, unit: ["event", "events"] }
+    );
+    const source = [...activity.byInputType].sort((a, b) => b.count - a.count)[0];
+    $("capture-insight").textContent = activity.total
+      ? `${source.label} is your most-used capture method (${source.count} events).`
+      : "Your capture patterns will appear after you send an event.";
+    $("category-insight").textContent = activity.topCategory
+      ? `${activity.topCategory.label} makes up ${Math.round((activity.topCategory.count / activity.total) * 100)}% of your activity.`
+      : "No category activity in this period.";
+    $("rhythm-insight").textContent = activity.busiestWeekday
+      ? `${activity.busiestWeekday.label} has the most event dates in this period.`
+      : "No event dates in this period.";
+    document
+      .querySelectorAll("[data-range]")
+      .forEach((node) =>
+        node.setAttribute("aria-pressed", String(Number(node.getAttribute("data-range")) === state.range))
+      );
+  }
+
+  function showError(error) {
+    if (account) {
+      document.querySelector("header").hidden = false;
+      document.querySelector("main").hidden = false;
+    }
+    $("status").textContent = error.message ?? "Couldn't load your dashboard.";
+    $("status").hidden = false;
+    $("status").scrollIntoView({ block: "nearest" });
+  }
+  async function load() {
+    const revision = ++loadRevision;
+    const owner = account;
+    const records = await globalThis.SnapCal.googleAuth.api("/v1/me/events");
+    if (!owner || owner !== account || revision !== loadRevision) return;
+    state.records = records.map(analytics.sanitizeRecord).filter(Boolean);
+    render();
+  }
+  $("previous-week").addEventListener("click", () => {
+    state.offset--;
+    state.day = null;
+    render();
+  });
+  $("next-week").addEventListener("click", () => {
+    state.offset++;
+    state.day = null;
+    render();
+  });
+  $("this-week").addEventListener("click", () => {
+    state.offset = 0;
+    state.day = null;
+    render();
+  });
+  $("show-week").addEventListener("click", () => {
+    state.day = null;
+    render();
+  });
+  document.querySelectorAll("[data-range]").forEach((node) =>
+    node.addEventListener("click", () => {
+      state.range = Number(node.getAttribute("data-range"));
+      render();
+    })
+  );
+  $("profile-category").replaceChildren(
+    ...[{ id: "all", label: "All categories" }, ...categories.CATEGORIES].map((c) =>
+      el("option", { value: c.id }, [c.label])
+    )
+  );
+  $("profile-button").addEventListener("click", () => {
+    $("profile-name").value = state.profile.name;
+    $("profile-goal").value = state.profile.goal;
+    $("profile-category").value = state.profile.category;
+    $("profile-dialog").showModal();
+  });
+  $("profile-cancel").addEventListener("click", () => $("profile-dialog").close());
+  $("clear-account-history").addEventListener("click", async () => {
+    if (!window.confirm("Clear your account's dashboard history? This does not delete events from Google Calendar."))
+      return;
+    try {
+      await globalThis.SnapCal.googleAuth.api("/v1/me/events", { method: "DELETE" });
+      await load();
+      $("profile-dialog").close();
+    } catch (error) {
+      showError(error);
+    }
+  });
+  $("profile-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const profile = personal.sanitize({
+      name: $("profile-name").value,
+      goal: Number($("profile-goal").value),
+      category: $("profile-category").value,
+    });
+    try {
+      await chrome.storage.local.set({ [profileKey()]: profile });
+      state.profile = profile;
+      state.category = profile.category;
+      state.day = null;
+      $("profile-dialog").close();
+      render();
+    } catch (error) {
+      showError(error);
+    }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    const update = changes[globalThis.SnapCal.googleAuth.EVENTS_UPDATED_KEY]?.newValue;
+    if (
+      area === "local" &&
+      account &&
+      update &&
+      typeof update === "object" &&
+      "accountId" in update &&
+      update.accountId === account.id
+    )
+      load().catch(showError);
+    if (area === "session" && changes.googleDashboardSession && !changes.googleDashboardSession.newValue) resetPublic();
+  });
+  window.addEventListener("scroll", tooltip.hide, { passive: true });
+  async function openAccount(user) {
+    account = user;
+    const key = profileKey();
+    const saved = (await chrome.storage.local.get(key))[key];
+    if (account !== user) return;
+    state.profile = personal.sanitize(saved ?? { name: account.name });
+    state.category = state.profile.category;
+    render();
+    await load();
+  }
+  function resetPublic() {
+    account = null;
+    state.records = [];
+    state.profile = personal.sanitize(null);
+    state.category = "all";
+    state.day = null;
+    $("profile-dialog").close();
+    $("status").hidden = true;
+    selectView("overview");
+    render();
+  }
+  let signingIn = false;
+  async function signIn() {
+    if (signingIn) return;
+    signingIn = true;
+    $("sign-in").textContent = "Connecting...";
+    document.querySelector(".account-actions").setAttribute("aria-busy", "true");
+    $("sign-in").disabled = true;
+    $("connect-account").disabled = true;
+    $("get-started").disabled = true;
+    $("status").hidden = true;
+    try {
+      await openAccount(await globalThis.SnapCal.googleAuth.signIn());
+      if (account) selectView("planner");
+    } catch (error) {
+      showError(error);
+    } finally {
+      signingIn = false;
+      $("sign-in").textContent = "Sign in with Google";
+      document.querySelector(".account-actions").setAttribute("aria-busy", "false");
+      $("sign-in").disabled = false;
+      $("connect-account").disabled = false;
+      $("get-started").disabled = false;
+    }
+  }
+  $("sign-in").addEventListener("click", signIn);
+  $("connect-account").addEventListener("click", signIn);
+  $("get-started").addEventListener("click", () => (account ? selectView("planner") : signIn()));
+  document
+    .querySelectorAll("[data-account-entry]")
+    .forEach((button) => button.addEventListener("click", () => (account ? selectView("planner") : signIn())));
+  const requestedView = location.hash.slice(1) || "overview";
+  render();
+  selectView(requestedView, false);
+  window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
+  (async () => {
+    const user = await globalThis.SnapCal.googleAuth.verify();
+    if (user) {
+      await openAccount(user);
+      if (account) selectView(["about", "support", "activity"].includes(requestedView) ? requestedView : "planner");
+    }
+  })().catch(showError);
+  $("sign-out").addEventListener("click", async () => {
+    resetPublic();
+    try {
+      await globalThis.SnapCal.googleAuth.signOut();
+    } catch (error) {
+      showError(error);
+    }
+  });
+})();

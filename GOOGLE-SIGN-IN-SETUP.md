@@ -1,0 +1,68 @@
+# Activate Google dashboard login
+
+The code is implemented but login stays locked until this setup is complete. Only `angelacchan1@gmail.com` is configured as an admin, on the server. Other verified Google accounts get their own personal dashboard.
+
+## 1. Give every teammate the same extension ID
+
+In the project terminal, run:
+
+```bash
+node scripts/configure-google-auth.js --init-key
+```
+
+This adds a public key to `manifest.json` and prints the extension ID. Keep that key in the shared repo. Changing an already-loaded extension's ID can create a separate installation with separate local settings; keep the old folder until you have confirmed setup. Old browser-local event history is not automatically assigned to a Google account.
+
+## 2. Create the Google OAuth client
+
+1. Sign in to [Google Cloud Console](https://console.cloud.google.com/) as the owner. Create or select a project.
+2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Complete the app's branding, contact email, and audience setup.
+3. For testing, choose an external audience and add your teammates' Google email addresses as test users. Include `angelacchan1@gmail.com`.
+4. In **Data Access**, configure the identity scopes `openid`, `email`, and `profile`. No Calendar read/write scope is required.
+5. Open [Clients](https://console.cloud.google.com/auth/clients), click **Create client**, and choose **Chrome Extension**.
+6. Enter a client name and the extension ID printed in step 1. Create it and note its **Client ID**. A client secret is not needed in the extension.
+
+Official reference: [Chrome OAuth setup](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth).
+
+## 3. Deploy the account server
+
+1. Create or sign in to [Cloudflare](https://dash.cloudflare.com/).
+2. In a terminal in this project's `server` folder, run:
+
+   ```bash
+   npx wrangler login
+   npx wrangler d1 create gcal-add-event-usage
+   ```
+
+3. Put the returned database ID in `server/wrangler.toml` in place of `PASTE-YOUR-DATABASE-ID-HERE`.
+4. In the same file, set `GOOGLE_CLIENT_ID` to the client ID from step 2. `ADMIN_EMAILS` is already set to `angelacchan1@gmail.com`; only change it when intentionally authorizing another admin.
+5. Apply the schema and deploy:
+
+   ```bash
+   npx wrangler d1 execute gcal-add-event-usage --remote --file=schema.sql
+   npx wrangler deploy
+   ```
+
+6. Note the deployed HTTPS Worker URL. Applying `schema.sql` also creates the new account-events table for an existing usage deployment.
+
+## 4. Connect and test
+
+From the project root, run, replacing both example values with yours:
+
+```bash
+node scripts/configure-google-auth.js --client-id YOUR-CLIENT-ID.apps.googleusercontent.com --server https://YOUR-WORKER.workers.dev
+```
+
+Format the generated files with `npx prettier --write manifest.json src/lib/auth-config.js`, then reload the extension at `chrome://extensions`. Share the configured source files, including the public manifest key, with teammates.
+
+Check all of these before considering login live:
+
+- Signed out: the extension opens to the public product Overview, About, and Support pages, with a Privacy link and Sign in and Admin at the top right. Dashboard and Activity are unavailable until Google sign-in, even through a direct URL. The admin dashboard remains behind verified admin login.
+- Sign in as a teammate: My dashboard opens; Admin access is denied, including when visiting its URL directly.
+- Sign in as `angelacchan1@gmail.com`: Admin opens, with the existing local passcode as an additional lock.
+- Sign out: the personal dashboard clears personal data and returns to the public product Overview; the admin dashboard returns to login.
+- Two different Google accounts: each sees only its own account event metadata and local account preferences.
+- Expired or forged tokens: protected server endpoints return 401; a normal user requesting admin stats receives 403.
+
+New events sent while signed in are associated with that Google account. The server stores the account's Google subject ID and event date/category/capture metadata; it never stores event titles, screenshots, locations, or times. Names and personal preferences remain local, keyed by account. Signed-out captures remain local and do not get assigned to an account later.
+
+The local extension code and local storage can be inspected by whoever controls the computer. The access boundary for account data and admin server statistics is server-side authorization, not hiding links or the old local passcode.

@@ -4,6 +4,10 @@ name = "gcal-add-event-usage"
 main = "src/worker.js"
 compatibility_date = "2026-09-01"
 
+[vars]
+ADMIN_EMAILS = "angelacchan1@gmail.com"
+GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com"
+
 # No request logs: the worker never keeps IP addresses.
 [observability]
 enabled = false
@@ -16,4 +20,4 @@ crons = ["17 3 * * *"]
 binding = "DB"
 database_name = "gcal-add-event-usage"
 # Paste the database_id that `npx --yes wrangler d1 create gcal-add-event-usage` prints:
-database_id = "PASTE-YOUR-DATABASE-ID-HERE"
+database_id = "b683109a-45a7-4397-9c6b-1761597e493e"

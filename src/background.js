@@ -25,7 +25,9 @@ importScripts(
   "lib/font-files.js",
   "lib/settings.js",
   "lib/usage-config.js",
-  "lib/usage-reporter.js"
+  "lib/usage-reporter.js",
+  "lib/auth-config.js",
+  "lib/google-auth.js"
 );
 
 const {
@@ -210,7 +212,7 @@ async function startHighlight(info, tab) {
 }
 
 function openDashboard() {
-  return chrome.runtime.openOptionsPage();
+  return chrome.tabs.create({ url: chrome.runtime.getURL("src/dashboard/dashboard.html") });
 }
 
 // ---------- Menus, shortcut, icon ----------
@@ -343,6 +345,13 @@ async function handleOpenCalendar(message, sender) {
     try {
       await store.addRecord(record);
       await addedEvents.remember(message.event, record.addedOn);
+      if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session())) {
+        await globalThis.SnapCal.googleAuth.api("/v1/me/events", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(record),
+        });
+      }
     } catch (error) {
       console.warn("Couldn't save analytics record:", error);
     }

@@ -96,8 +96,22 @@ describe("sameSecret", () => {
 
 describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () => {
   let env;
-  beforeEach(() => {
-    env = { DB: createD1(), STATS_TOKEN: TOKEN };
+  beforeEach((context) => {
+    env = { DB: createD1(), GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com", ADMIN_EMAILS: "admin@gmail.com" };
+    context.mock.method(globalThis, "fetch", async (url, init) => {
+      if (String(url).includes("tokeninfo")) {
+        const token = new URL(url).searchParams.get("access_token");
+        return token === TOKEN || token === "user-token"
+          ? Response.json({ aud: env.GOOGLE_CLIENT_ID, sub: token === TOKEN ? "100" : "200", expires_in: 3600 })
+          : Response.json({}, { status: 401 });
+      }
+      const admin = init.headers.Authorization === `Bearer ${TOKEN}`;
+      return Response.json({
+        sub: admin ? "100" : "200",
+        email: admin ? "admin@gmail.com" : "user@gmail.com",
+        email_verified: true,
+      });
+    });
   });
 
   test("answers CORS preflight for extension pages", async () => {
@@ -136,11 +150,52 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM daily").get().n, 0);
   });
 
-  test("stats need the admin token", async () => {
+  test("stats require a Google-authenticated admin", async () => {
     assert.equal((await worker.default.fetch(statsRequest(""), env)).status, 401);
     assert.equal((await worker.default.fetch(statsRequest("wrong"), env)).status, 401);
+    assert.equal((await worker.default.fetch(statsRequest("user-token"), env)).status, 403);
     const notSetUp = await worker.default.fetch(statsRequest(TOKEN), { DB: env.DB });
     assert.equal(notSetUp.status, 503);
+  });
+
+  test("account records are isolated by verified Google subject, not a supplied account ID", async () => {
+    const record = {
+      id: "event-a",
+      addedOn: "2026-10-05",
+      eventDate: "2026-10-12",
+      category: "work",
+      inputType: "text",
+      account_id: "200",
+      title: "Never store this",
+    };
+    const write = await worker.default.fetch(
+      new Request("https://usage.example/v1/me/events", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}` },
+        body: JSON.stringify(record),
+      }),
+      env
+    );
+    assert.equal(write.status, 204);
+    const read = (token) =>
+      worker.default.fetch(
+        new Request("https://usage.example/v1/me/events?account_id=100", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env
+      );
+    const adminRecords = await (await read(TOKEN)).json();
+    assert.equal(adminRecords.length, 1);
+    assert.equal(adminRecords[0].title, undefined);
+    assert.equal(adminRecords[0].account_id, undefined);
+    assert.deepEqual(await (await read("user-token")).json(), []);
+    assert.equal((await read("wrong")).status, 401);
+    const deletion = new Request("https://usage.example/v1/me/events", {
+      method: "DELETE",
+      headers: { Authorization: "Bearer user-token" },
+    });
+    assert.equal((await worker.default.fetch(deletion, env)).status, 204);
+    assert.equal((await (await read(TOKEN)).json()).length, 1);
   });
 
   test("stats count installs and active users", async () => {

@@ -2,7 +2,7 @@
  * Copies the fonts (SIL Open Font License) from node_modules so no page ever
  * downloads a font from the network:
  *  - Geist and Geist Mono → vendor/fonts/ (the extension) and site/assets/fonts/ (the website)
- *  - Nunito and DM Sans, the admin dashboard's fonts → vendor/fonts/ only
+ *  - Plus Jakarta Sans, the admin dashboard's headings → vendor/fonts/ only
  *  - Syne, the website's display face → site/assets/fonts/ only
  *
  * Only the Latin and Latin Extended files are copied. Text in other scripts
@@ -36,16 +36,17 @@ const FILES = [
     [EXTENSION_DIR, SITE_DIR],
   ],
   ["@fontsource-variable/geist/LICENSE", "OFL-Geist.txt", [EXTENSION_DIR, SITE_DIR]],
-  ["@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2", "nunito-latin.woff2", [EXTENSION_DIR]],
-  ["@fontsource-variable/nunito/files/nunito-latin-ext-wght-normal.woff2", "nunito-latin-ext.woff2", [EXTENSION_DIR]],
-  ["@fontsource-variable/nunito/LICENSE", "OFL-Nunito.txt", [EXTENSION_DIR]],
-  ["@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2", "dm-sans-latin.woff2", [EXTENSION_DIR]],
   [
-    "@fontsource-variable/dm-sans/files/dm-sans-latin-ext-wght-normal.woff2",
-    "dm-sans-latin-ext.woff2",
+    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+    "plus-jakarta-sans-latin.woff2",
     [EXTENSION_DIR],
   ],
-  ["@fontsource-variable/dm-sans/LICENSE", "OFL-DM-Sans.txt", [EXTENSION_DIR]],
+  [
+    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-wght-normal.woff2",
+    "plus-jakarta-sans-latin-ext.woff2",
+    [EXTENSION_DIR],
+  ],
+  ["@fontsource-variable/plus-jakarta-sans/LICENSE", "OFL-Plus-Jakarta-Sans.txt", [EXTENSION_DIR]],
   ["@fontsource-variable/syne/files/syne-latin-wght-normal.woff2", "syne-latin.woff2", [SITE_DIR]],
   ["@fontsource-variable/syne/files/syne-latin-ext-wght-normal.woff2", "syne-latin-ext.woff2", [SITE_DIR]],
   ["@fontsource-variable/syne/LICENSE", "OFL-Syne.txt", [SITE_DIR]],

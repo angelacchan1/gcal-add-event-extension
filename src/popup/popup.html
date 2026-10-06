@@ -15,7 +15,7 @@
       <img src="../../icons/icon-48.png" alt="" width="28" height="28" />
       <div>
         <h1>GCal Add Event</h1>
-        <p class="muted">Add an event to Google Calendar</p>
+        <p class="muted">Google Calendar</p>
       </div>
     </header>
 
@@ -31,7 +31,6 @@
         </svg>
         <span>
           <strong>Pick an event on this page</strong>
-          <small>Click it, drag a box, or use highlighted text</small>
         </span>
         <kbd id="shortcut-hint"></kbd>
       </button>
@@ -44,22 +43,21 @@
         </svg>
         <span>
           <strong>Add from an image or text</strong>
-          <small>Paste a flyer, a photo, or an email</small>
         </span>
       </button>
 
       <form id="quick-form" class="quick" novalidate>
         <label for="quick-input" class="quick-label">Quick add</label>
         <div class="quick-row">
-          <input id="quick-input" type="text" placeholder="Coffee with Sam Fri 3pm @ Libe Café" autocomplete="off" />
-          <button class="button primary" type="submit" aria-label="Add">
+          <input id="quick-input" type="text" placeholder="Coffee with Sam, Friday at 3pm" autocomplete="off" />
+          <button class="button primary" type="submit" aria-label="Add" title="Add event">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         </div>
       </form>
 
       <p id="popup-message" class="message error" role="alert" hidden></p>
-      <p class="tip muted">Tip: press <kbd id="paste-key">⌘V</kbd> here to add an event from a copied image.</p>
+      <span id="paste-key" hidden></span>
     </main>
 
     <!-- Shown only when a usage server is set up (src/lib/usage-config.js). -->
@@ -73,7 +71,7 @@
 
     <footer class="footer">
       <button id="privacy-button" class="link-button" type="button">Privacy</button>
-      <button id="admin-button" class="link-button" type="button">Admin dashboard</button>
+      <button id="dashboard-button" class="link-button" type="button">My dashboard</button>
     </footer>
 
     <script src="../lib/image-input.js"></script>

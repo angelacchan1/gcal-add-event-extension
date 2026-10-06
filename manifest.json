@@ -2,9 +2,13 @@
   "manifest_version": 3,
   "name": "GCal Add Event Extension",
   "version": "0.6.0",
-  "description": "Add any event you see to Google Calendar: highlight it, click it, screenshot it, or paste an image. No sign-in.",
+  "description": "Add events to Google Calendar from text or images. Capture without sign-in; dashboards require Google login.",
   "minimum_chrome_version": "123",
-  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen"],
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen", "identity"],
+  "oauth2": {
+    "client_id": "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com",
+    "scopes": ["openid", "email", "profile"]
+  },
   "background": {
     "service_worker": "src/background.js"
   },
@@ -21,7 +25,7 @@
     },
     "default_popup": "src/popup/popup.html"
   },
-  "options_page": "src/dashboard/dashboard.html",
+  "options_page": "src/personal/personal.html",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -36,5 +40,7 @@
       },
       "description": "Add the highlighted event, or drag a box around one"
     }
-  }
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA79DGUOoD55d5bB1KOdg9VWbWX8nlWX2MxiwWmslWJHA07oxEpBIwq+lplUCQrc9uoGYch6uRfnJBoDcKtB/cfkVXVNcgFJmL8a9DKA2sNYRWpkFVDR59XiwU6L+LJN9Vg4C/rz7iblRWYKdhclbNtu4IpDgBdI84tiX5W3ZPn8zeoB74ALtGtxurpgoyDA9aSlwhdgvMoYk8BD/gV9JDuCimvY2S+xZttACcimPNsToWSFqQdVC7RIpsGk0mSHS7uw50YaiF9XHljTs7UcLjauZKoPtgbdhWG7GvF8SGDtMAMkLchlHdMRBLm/UvmTd1vdm25bUAlie37na/fkYkyQIDAQAB",
+  "host_permissions": ["https://gcal-add-event-usage.gcal-add-event-extension.workers.dev/*"]
 }

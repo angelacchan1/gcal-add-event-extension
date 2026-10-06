@@ -26,7 +26,7 @@ Calendar opens pre-filled → **Save**. The card:
 - finds every event in a **list** (add them one by one or **Add all**);
 - remembers your **category corrections** for similar events.
 
-Admins get a passcode-protected **analytics dashboard** (toolbar menu → **Admin dashboard**).
+Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
 
 A one-page **website** with a demo, install steps, and a **privacy page** lives in [`site/`](site/).
 
@@ -303,8 +303,7 @@ fixed, so it now scores 100% too. Add new real-world misses to the held-out set 
 
 ## Analytics dashboard (admin)
 
-The dashboard is the extension's options page. The first time it's opened, the admin creates a passcode
-(6+ characters). After that the passcode is required once per browser session. Regular users never see it.
+The options page opens **My dashboard**. Its **Admin** link opens this analytics view after Google identity and admin-role verification. The existing local passcode is an additional browser lock; it does not grant admin status.
 
 **What it shows**, in five tabs (click them, use ← →, or press **1**–**5**; the address remembers the tab):
 
@@ -325,7 +324,7 @@ Every tab except Users uses this browser's own records and can be filtered by 7 
 
 **Tools:** _Load 10 sample events_ and _Remove sample data_ (both with **Undo**), _Export CSV_, _Lock_, _Show more_, an
 **Auto / Light / Dark** theme switch (the card, popup, and image page use it too), and **Settings** to change the
-passcode, save the usage server's admin token, forget learned categories, or erase all analytics. **Forgot the
+passcode, forget learned categories, or erase local analytics. Server statistics require the signed-in admin's Google token. **Forgot the
 passcode?** The unlock screen has a reset link; it also erases the analytics and the saved usage token, so it can't
 be used to get around the passcode.
 
@@ -349,76 +348,21 @@ extension updates. Fingerprints use SHA-256 with a random per-browser salt, so t
 
 ## Counting users
 
-The extension can count how many people install and use it, without knowing who they are. Each install makes a
-random ID; once when it's installed, and at most once on each day it's used, it sends that ID and its version to a
-small server you run (the code is in [`server/`](server/)). Nothing else is sent. Users can switch it off in the
-toolbar menu (**Share anonymous usage count**), which also deletes their ID. It's off until you set up the server.
+The anonymous usage count is separate from Google dashboard accounts. It records random install IDs, versions, and
+days of use. Users can disable it in the popup. Counts are estimates, not verified account totals.
 
-**You need:** a free [Cloudflare](https://dash.cloudflare.com/sign-up) account (the free plan is plenty), and
-Node.js.
+Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to create the Worker and database. Admin statistics now require
+Google sign-in and the server allowlist; `STATS_TOKEN` no longer grants access.
 
-1. Open a terminal in the **`~/Documents/gcal-add-event-extension/server`** folder (in VS Code: Terminal → New
-   Terminal, then run `cd server`).
-2. Sign in to Cloudflare (a browser window opens; click **Allow**):
+To enable anonymous counting too, run this from the project root with your deployed Worker URL:
 
-   ```bash
-   npx --yes wrangler login
-   ```
+```bash
+npm run usage-server -- https://gcal-add-event-usage.YOUR-SUBDOMAIN.workers.dev
+```
 
-3. Create the database:
-
-   ```bash
-   npx --yes wrangler d1 create gcal-add-event-usage
-   ```
-
-   It prints a `database_id`. Open `server/wrangler.toml` and replace `PASTE-YOUR-DATABASE-ID-HERE` with it. (If
-   Wrangler offers to edit the file for you, say no and paste it yourself.)
-
-4. Create the tables:
-
-   ```bash
-   npx --yes wrangler d1 execute gcal-add-event-usage --remote --file=schema.sql
-   ```
-
-5. Put the server online:
-
-   ```bash
-   npx --yes wrangler deploy
-   ```
-
-   It prints the server's address, like `https://gcal-add-event-usage.<your-subdomain>.workers.dev`. (The first
-   time, Cloudflare may ask you to pick the `<your-subdomain>` name.)
-
-6. Make an admin token, which lets only you read the totals. Run this and copy what it prints:
-
-   ```bash
-   openssl rand -hex 24
-   ```
-
-   Then save it on the server (paste it when asked):
-
-   ```bash
-   npx --yes wrangler secret put STATS_TOKEN
-   ```
-
-   Keep the token somewhere safe, like a password manager. It never goes in the code.
-
-7. Point the extension at your server. In the **`~/Documents/gcal-add-event-extension`** folder, using your
-   address from step 5:
-
-   ```bash
-   npm run usage-server -- https://gcal-add-event-usage.<your-subdomain>.workers.dev
-   ```
-
-8. Reload the extension (↻ in `chrome://extensions`). Open **Admin dashboard → Settings → Usage server**, paste the
-   token from step 6, and click **Save and check**. The **Users** section fills in.
-
-Commit the changes to `src/lib/usage-config.js` and `server/wrangler.toml` so everyone's copy counts (neither holds
-a secret). To stop counting, run `npm run usage-server -- off`.
-
-**Good to know:** each install counts once, so one person on two computers counts as two. Active means the
-extension was used that day (UTC). The count can't verify who sends a ping, so treat it as a close estimate. The
-server keeps no IP addresses or request logs and deletes day-by-day rows after 90 days.
+Reload the extension. To disable counting, run `npm run usage-server -- off`. The server keeps no request logs and
+deletes anonymous day-by-day rows after 90 days. Personal account history is separate and can be cleared from
+**My dashboard > Personalize**.
 
 ## Website
 

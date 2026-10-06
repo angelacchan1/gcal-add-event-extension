@@ -1,0 +1,22 @@
+.login-gate {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 20px;
+  padding: 24px;
+  text-align: center;
+}
+.login-gate h1 {
+  font: 600 28px/1.3 var(--font);
+  letter-spacing: 0;
+}
+.login-gate p {
+  max-width: 440px;
+}
+.login-gate button {
+  background: #1967d2;
+  color: #fff;
+  min-height: 42px;
+}

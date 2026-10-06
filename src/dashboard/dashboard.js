@@ -5,7 +5,7 @@
  * Re-renders live whenever a new event is logged.
  *
  * Five tabs (arrow keys and number keys 1–5 switch; the address remembers the tab):
- *  - Overview: events added, stat orbs, the adding streak, what's coming up, and highlights
+ *  - Overview: event metrics, daily activity, capture methods, and global user totals
  *  - Users: installs and active users from the usage server (anonymous counts; see
  *    src/lib/usage-reporter.js), read with the admin token saved in Settings
  *  - Calendar: when events happen; choosing a day shows its events
@@ -30,7 +30,6 @@
     categoryMemory,
     fingerprints,
     eventHistory,
-    usageConfig,
     usageReporter,
   } = global.SnapCal;
   const { el } = dom;
@@ -57,10 +56,7 @@
     { value: "oldest", label: ["Oldest"] },
   ];
   const TABLE_PAGE_SIZE = 12;
-  const STREAK_DOTS = 14;
   const UPCOMING_DAYS = 7;
-  const MAX_UPCOMING = 5;
-  const MAX_HIGHLIGHTS = 4;
   const FAILED_ATTEMPT_DELAY_MS = 600;
   const COUNT_UP_MS = 700;
   const TOAST_MS = 5500;
@@ -82,6 +78,7 @@
     /** "all" or an input type */
     captureType: "all",
     sort: "newest",
+    search: "",
     records: [],
     visibleRows: TABLE_PAGE_SIZE,
     theme: "system",
@@ -99,7 +96,6 @@
   const dayFormatter = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
   const fullDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
   const longDayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" });
-  const weekdayFormatter = new Intl.DateTimeFormat(undefined, { weekday: "short" });
   const monthFormatter = new Intl.DateTimeFormat(undefined, { month: "short" });
   const relativeFormatter = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
 
@@ -108,9 +104,6 @@
     const [year, month, day] = isoDay.split("-").map(Number);
     return new Date(year, month - 1, day);
   };
-  /** @param {Date} date */
-  const localIsoDay = (date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
   const categoryColor = (id) => `var(--cat-${categories.isValidCategory(id) ? id : "other"})`;
   const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
@@ -288,9 +281,11 @@
   function updatePanels() {
     const hasData = state.records.length > 0;
     const usesEvents = state.tab !== "users";
-    for (const name of TABS) $(`panel-${name}`).hidden = name !== state.tab || (name !== "users" && !hasData);
-    $("empty").hidden = !usesEvents || hasData;
-    $("filterbar").hidden = !usesEvents || !hasData;
+    for (const name of TABS) {
+      $(`panel-${name}`).hidden = name !== state.tab || (name !== "users" && name !== "overview" && !hasData);
+    }
+    $("empty").hidden = !usesEvents || hasData || state.tab === "overview";
+    $("filterbar").hidden = !usesEvents;
   }
 
   /**
@@ -486,29 +481,6 @@
 
   // ---------- Overview ----------
 
-  /**
-   * A stat "orb" card. Clicking it opens the tab with the details.
-   * @param {{ label: string, value?: string, count?: number, foot: Array<Node|string>, tone: string, icon: string, tab: string }} options
-   */
-  function orbCard({ label, value, count, foot, tone, icon, tab }) {
-    const valueNode = el("p", { className: `stat-value${count === undefined ? "" : " numeric"}` }, [
-      value ?? String(count),
-    ]);
-    if (count !== undefined) countUp(valueNode, label, count);
-    const card = el(
-      "button",
-      { type: "button", className: "card orb-card", "aria-label": `${label}: ${value ?? count}. Open ${tab}.` },
-      [
-        el("span", { className: `orb orb-${tone}`, "aria-hidden": "true" }, [dom.svgIcon(icon)]),
-        el("p", { className: "kpi-label" }, [label]),
-        valueNode,
-        el("p", { className: "stat-foot" }, foot),
-      ]
-    );
-    card.addEventListener("click", () => selectTab(tab));
-    return card;
-  }
-
   const ICONS = {
     week: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
     tag: '<svg viewBox="0 0 24 24"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>',
@@ -517,206 +489,86 @@
       '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
   };
 
-  function renderOverview({ rangeSummary, weekSummary, upcomingRecords, streak }) {
+  function renderOverview({ rangeSummary, weekSummary, upcomingRecords }) {
     const { thisWeek, lastWeek } = weekSummary;
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
-    const busiest = rangeSummary.busiestWeekday;
-    const top = rangeSummary.topCategory;
-
     countUp($("total-number"), "total", rangeSummary.total);
-    $("total-foot").replaceChildren(
-      change === null
-        ? el("span", { className: "delta" }, ["New this week"])
-        : el("span", { className: `delta ${change >= 0 ? "up" : "down"}` }, [
-            `${change >= 0 ? "▲" : "▼"} ${Math.abs(change)}% this week`,
-          ]),
-      ` ${plural(rangeSummary.total, "event")} in the last ${state.range} days`
-    );
+    $("total-foot").textContent = `Selected ${state.range}-day period`;
 
+    const metric = (label, value, foot, tab) => {
+      const node = el("button", { className: "metric", type: "button" }, [
+        el("p", { className: "kpi-label" }, [label]),
+        el("p", { className: "stat-value" }, [String(value)]),
+        el("p", { className: "stat-foot" }, [foot]),
+      ]);
+      node.addEventListener("click", () => selectTab(tab));
+      return node;
+    };
     $("kpis").replaceChildren(
-      orbCard({
-        label: "This week",
-        count: thisWeek,
-        foot: [`${lastWeek} the week before`],
-        tone: "violet",
-        icon: ICONS.week,
-        tab: "activity",
-      }),
-      orbCard({
-        label: "Top category",
-        value: top?.label ?? "—",
-        foot: top
-          ? [
-              el("span", { className: "dot", style: { background: categoryColor(top.id) } }),
-              ` ${plural(top.count, "event")}`,
-            ]
-          : ["no events yet"],
-        tone: "pink",
-        icon: ICONS.tag,
-        tab: "breakdown",
-      }),
-      orbCard({
-        label: "Busiest day",
-        value: busiest?.label ?? "—",
-        foot: busiest ? [`${plural(busiest.count, "event")} fall on ${busiest.label}s`] : ["no events yet"],
-        tone: "sky",
-        icon: ICONS.sun,
-        tab: "breakdown",
-      })
+      metric("This week", thisWeek, "Current calendar week", "activity"),
+      metric("Last week", lastWeek, "Previous calendar week", "activity"),
+      metric(
+        "Weekly change",
+        change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`,
+        change === null ? "No previous-week baseline" : "Compared with last week",
+        "activity"
+      ),
+      metric(
+        "Daily average",
+        (rangeSummary.total / state.range).toFixed(1),
+        "Events per day in this period",
+        "activity"
+      ),
+      metric("Upcoming events", upcomingRecords.length, "Next 7 days · selected category", "calendar"),
+      metric(
+        "Top category",
+        rangeSummary.topCategory?.label ?? "—",
+        rangeSummary.topCategory ? plural(rangeSummary.topCategory.count, "event") : "No events in this period",
+        "breakdown"
+      ),
+      metric("Busiest weekday", rangeSummary.busiestWeekday?.label ?? "—", "By event date in this period", "breakdown")
     );
-
-    renderStreak(streak);
-    renderUpcoming(upcomingRecords);
-    renderHighlights(buildHighlights({ rangeSummary, weekSummary, upcomingCount: upcomingRecords.length }));
+    $("overview-capture").replaceChildren(
+      ...rangeSummary.byInputType.map(({ label, count }) =>
+        el("tr", {}, [
+          el("td", {}, [label]),
+          el("td", {}, [String(count)]),
+          el("td", {}, [`${rangeSummary.total ? Math.round((count / rangeSummary.total) * 100) : 0}%`]),
+        ])
+      )
+    );
     renderUsersTeaser();
   }
 
-  /** @param {{ current: number, best: number, addedToday: boolean }} streak */
-  function renderStreak(streak) {
-    countUp($("streak-number"), "streak", streak.current);
-    document.querySelector(".streak-unit").textContent = streak.current === 1 ? "day" : "days";
-    const addedDays = new Set(state.records.map((record) => record.addedOn));
-    const today = new Date();
-    $("streak-days").replaceChildren(
-      ...Array.from({ length: STREAK_DOTS }, (_, index) => {
-        const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (STREAK_DOTS - 1 - index));
-        const key = localIsoDay(date);
-        const added = addedDays.has(key);
-        const isToday = index === STREAK_DOTS - 1;
-        return el(
-          "li",
-          {
-            className: `streak-dot${added ? " added" : ""}${isToday ? " today" : ""}`,
-            title: `${fullDayFormatter.format(date)}: ${added ? "events added" : "nothing added"}`,
-          },
-          [
-            el("span", { className: "visually-hidden" }, [
-              `${fullDayFormatter.format(date)}: ${added ? "added" : "none"}`,
-            ]),
-          ]
-        );
-      })
-    );
-    $("streak-note").textContent =
-      streak.current === 0
-        ? "Add an event today to start a streak."
-        : streak.addedToday
-          ? `Today counts. Best streak: ${plural(streak.best, "day")}.`
-          : `Add an event today to keep it going. Best: ${plural(streak.best, "day")}.`;
-  }
-
-  /** @param {EventRecord[]} records events in the next week, soonest first */
-  function renderUpcoming(records) {
-    const items = records.slice(0, MAX_UPCOMING).map((record) => {
-      const date = parseLocalDay(record.eventDate);
-      const button = el("button", { type: "button", className: "upcoming-item" }, [
-        el("span", { className: "date-badge", "aria-hidden": "true" }, [
-          el("span", { className: "date-badge-day" }, [String(date.getDate())]),
-          el("span", { className: "date-badge-weekday" }, [weekdayFormatter.format(date)]),
-        ]),
-        el("span", { className: "upcoming-text" }, [
-          el("span", { className: "upcoming-title" }, [
-            el("span", { className: "dot", style: { background: categoryColor(record.category) } }),
-            categories.categoryLabel(record.category),
-          ]),
-          el("span", { className: "muted small" }, [
-            `${fullDayFormatter.format(date)} · ${analytics.INPUT_TYPE_LABELS[record.inputType] ?? record.inputType}`,
-          ]),
-        ]),
-      ]);
-      button.addEventListener("click", () => {
-        chooseDay(record.eventDate);
-        selectTab("calendar");
-      });
-      return el("li", {}, [button]);
-    });
-    if (records.length > MAX_UPCOMING) {
-      items.push(el("li", { className: "muted small upcoming-more" }, [`and ${records.length - MAX_UPCOMING} more`]));
-    }
-    $("upcoming-list").replaceChildren(
-      ...(items.length > 0 ? items : [el("li", { className: "muted" }, ["Nothing coming up in the next week."])])
-    );
-  }
-
-  /**
-   * Plain-language facts from the numbers on screen.
-   * @returns {Array<{ text: string, tone: string, tab: string }>}
-   */
-  function buildHighlights({ rangeSummary, weekSummary, upcomingCount }) {
-    const items = [];
-    const { thisWeek, lastWeek } = weekSummary;
-    if (thisWeek > 0 || lastWeek > 0) {
-      const trend =
-        thisWeek > lastWeek
-          ? `up from ${lastWeek}`
-          : thisWeek < lastWeek
-            ? `down from ${lastWeek}`
-            : "same as last week";
-      items.push({ text: `${plural(thisWeek, "event")} added this week, ${trend}.`, tone: "violet", tab: "activity" });
-    }
-    const top = rangeSummary.topCategory;
-    if (top) {
-      items.push({
-        text: `${top.label} leads with ${percentOf(top.count, rangeSummary.total)}% of events.`,
-        tone: "pink",
-        tab: "breakdown",
-      });
-    }
-    const busiest = rangeSummary.busiestWeekday;
-    if (busiest) items.push({ text: `${busiest.label} is the busiest day for events.`, tone: "sky", tab: "breakdown" });
-    if (upcomingCount > 0) {
-      items.push({
-        text: `${plural(upcomingCount, "event")} coming up in the next ${UPCOMING_DAYS} days.`,
-        tone: "amber",
-        tab: "calendar",
-      });
-    }
-    const topCapture = [...rangeSummary.byInputType].sort((a, b) => b.count - a.count)[0];
-    if (topCapture && topCapture.count > 0) {
-      items.push({
-        text: `${capitalize(topCapture.label.toLowerCase())} is how most events were captured (${percentOf(
-          topCapture.count,
-          rangeSummary.total
-        )}%).`,
-        tone: "emerald",
-        tab: "breakdown",
-      });
-    }
-    return items.slice(0, MAX_HIGHLIGHTS);
-  }
-
-  /** @param {Array<{ text: string, tone: string, tab: string }>} items */
-  function renderHighlights(items) {
-    $("highlights").replaceChildren(
-      ...items.map((item) => {
-        const button = el("button", { type: "button", className: "highlight" }, [
-          el("span", { className: `highlight-dot tone-${item.tone}`, "aria-hidden": "true" }),
-          el("span", {}, [item.text]),
-          el("span", { className: "highlight-arrow", "aria-hidden": "true" }, ["→"]),
-        ]);
-        button.addEventListener("click", () => selectTab(item.tab));
-        return el("li", {}, [button]);
-      })
-    );
-  }
-
-  /** The Users tab, summed up on the Overview. */
+  /** Global usage totals stay separate from this browser's event activity. */
   function renderUsersTeaser() {
     const stats = state.usersStats;
-    const open = el("button", { type: "button", className: "button secondary small" }, [
-      stats ? "Open Users" : "Set up",
-    ]);
+    const open = el("button", { type: "button", className: "link-button" }, ["View users"]);
     open.addEventListener("click", () => selectTab("users"));
+    if (!stats) {
+      $("users-teaser").replaceChildren(
+        el("div", {}, [
+          el("h3", {}, ["User analytics"]),
+          el("p", { className: "muted small" }, [
+            "Install and active-user counts are unavailable until the usage server is connected.",
+          ]),
+        ]),
+        open
+      );
+      return;
+    }
+    const item = (label, value) =>
+      el("div", { className: "user-metric" }, [
+        el("p", { className: "kpi-label" }, [label]),
+        el("p", { className: "stat-value numeric" }, [String(value)]),
+      ]);
     $("users-teaser").replaceChildren(
-      el("span", { className: "orb orb-emerald", "aria-hidden": "true" }, [dom.svgIcon(ICONS.users)]),
-      el("p", { className: "kpi-label" }, ["Users"]),
-      stats
-        ? el("p", { className: "stat-value numeric" }, [String(stats.active7)])
-        : el("p", { className: "stat-value" }, ["Not counted yet"]),
-      el("p", { className: "stat-foot" }, [
-        stats
-          ? `active in the last 7 days, of ${plural(stats.installs, "install")}`
-          : "Count installs and active users with the usage server.",
+      el("div", { className: "user-metrics" }, [
+        item("Total installs", stats.installs),
+        item("New installs · 30d", stats.newInstalls),
+        item("Active today · UTC", stats.activeToday),
+        item("Active users · 7d", stats.active7),
+        item("Active users · 30d", stats.active30),
       ]),
       open
     );
@@ -895,7 +747,17 @@
     const records = filtered.filter(
       (record) =>
         (!state.day || record.eventDate === state.day) &&
-        (state.captureType === "all" || record.inputType === state.captureType)
+        (state.captureType === "all" || record.inputType === state.captureType) &&
+        (!state.search ||
+          [
+            record.addedOn,
+            record.eventDate,
+            categories.categoryLabel(record.category),
+            analytics.INPUT_TYPE_LABELS[record.inputType],
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(state.search))
     );
     $("day-filter").hidden = !state.day;
     if (state.day) {
@@ -944,14 +806,9 @@
   function render() {
     tooltip.hide(); // the elements it points at are about to be replaced
     updatePanels();
-    const hasData = state.records.length > 0;
     const hasSamples = state.records.some((record) => record.sample);
     $("sample-button").hidden = hasSamples;
     $("clear-samples-button").hidden = !hasSamples;
-    if (!hasData) {
-      renderUsersTeaser();
-      return;
-    }
 
     const now = new Date();
     const rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (state.range - 1));
@@ -973,7 +830,6 @@
       rangeSummary,
       weekSummary,
       upcomingRecords: analytics.upcoming(state.records.filter(matchesCategory), { now, days: UPCOMING_DAYS }),
-      streak: analytics.streaks(state.records, { now }),
     });
     renderTrend(rangeSummary);
     renderCalendar(filtered);
@@ -1001,13 +857,12 @@
   }
 
   async function readUsageToken() {
-    const stored = await chrome.storage.local.get(USAGE_TOKEN_KEY);
-    return typeof stored[USAGE_TOKEN_KEY] === "string" ? stored[USAGE_TOKEN_KEY] : "";
+    return (await globalThis.SnapCal.googleAuth.session())?.token ?? "";
   }
 
   /** Loads the user counts from the usage server, or explains what's missing. */
   async function loadUsers() {
-    const server = usageConfig.USAGE_SERVER;
+    const server = globalThis.SnapCal.authConfig.SERVER;
     $("users-refresh").hidden = !server;
     if (!server) {
       $("users-body").hidden = true;
@@ -1147,50 +1002,10 @@
       $("forget-learned-button").disabled = count === 0;
     }
 
-    async function showUsageSettings() {
-      const server = usageConfig.USAGE_SERVER;
-      $("usage-server-note").textContent = server
-        ? `Counting users with ${server}. Paste the admin token you set on the server (STATS_TOKEN).`
-        : "Not set up. Follow “Counting users” in the README, then reload the extension.";
-      $("usage-token-area").hidden = !server;
-      $("usage-token").value = await readUsageToken();
-      $("usage-token-remove").disabled = !$("usage-token").value;
-      showMessage("usage-message", "");
-    }
-
-    $("usage-form").addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const token = $("usage-token").value.trim();
-      $("usage-save").disabled = true;
-      showMessage("usage-message", "");
-      try {
-        if (!token) throw new Error("Paste the admin token first.");
-        const stats = await usageReporter.fetchStats(usageConfig.USAGE_SERVER, token);
-        await chrome.storage.local.set({ [USAGE_TOKEN_KEY]: token });
-        $("usage-token-remove").disabled = false;
-        showMessage("usage-message", `Connected: ${plural(stats.installs, "install")}.`, "success");
-        await loadUsers();
-      } catch (error) {
-        showMessage("usage-message", error.message);
-      } finally {
-        $("usage-save").disabled = false;
-      }
-    });
-    $("usage-token-remove").addEventListener("click", async () => {
-      await chrome.storage.local.remove(USAGE_TOKEN_KEY);
-      state.usersStats = null;
-      $("usage-token").value = "";
-      $("usage-token-remove").disabled = true;
-      showMessage("usage-message", "Token removed from this browser.", "success");
-      await loadUsers();
-      renderUsersTeaser();
-    });
-
     $("settings-button").addEventListener("click", () => {
       passcodeFields.forEach((id) => ($(id).value = ""));
       showMessage("passcode-message", "");
       showLearnedSummary();
-      showUsageSettings();
       dialog.showModal();
       $("current-passcode").focus();
     });
@@ -1243,6 +1058,27 @@
     setUpFilters();
     setUpSettingsDialog();
     setUpTabs();
+    $("compact-toggle").addEventListener("change", (event) => {
+      document.body.classList.toggle("compact", /** @type {HTMLInputElement} */ (event.target).checked);
+      movePill();
+    });
+    $("activity-search").addEventListener("input", (event) => {
+      state.search = /** @type {HTMLInputElement} */ (event.target).value.trim().toLowerCase();
+      state.visibleRows = TABLE_PAGE_SIZE;
+      render();
+    });
+    $("reset-filters").addEventListener("click", () => {
+      state.range = 14;
+      state.category = "all";
+      state.day = null;
+      state.captureType = "all";
+      state.sort = "newest";
+      state.search = "";
+      state.visibleRows = TABLE_PAGE_SIZE;
+      $("activity-search").value = "";
+      setUpFilters();
+      render();
+    });
 
     $("day-filter-clear").addEventListener("click", () => chooseDay(null));
     $("users-refresh").addEventListener("click", loadUsers);
@@ -1255,19 +1091,25 @@
     $("clear-samples-button").addEventListener("click", removeSamples);
     $("export-button").addEventListener("click", downloadCsv);
     $("lock-button").addEventListener("click", async () => {
+      await globalThis.SnapCal.googleAuth.signOut();
       await chrome.storage.session.remove(SESSION_UNLOCK_KEY);
       location.reload();
     });
 
     // Live updates: any change to the records (new event, samples, clearing) re-renders.
     chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "session" && changes.googleDashboardSession && !changes.googleDashboardSession.newValue) {
+        $("app").hidden = true;
+        $("gate").hidden = true;
+        location.reload();
+      }
       if (area === "local" && changes[analyticsStore.STORAGE_KEY]) reloadRecords();
     });
     window.addEventListener("scroll", tooltip.hide, { passive: true });
 
     await reloadRecords();
     // Users load in the background so the Overview teaser can show them.
-    if (usageConfig.USAGE_SERVER) loadUsers();
+    if (globalThis.SnapCal.authConfig.SERVER) loadUsers();
     else renderUsersTeaser();
     movePill();
   }
@@ -1275,6 +1117,7 @@
   async function init() {
     try {
       applyTheme((await settingsStore.get()).theme);
+      await globalThis.SnapCal.requireLogin("admin");
       if (await isUnlocked()) await showApp();
       else await showGate();
     } catch (error) {

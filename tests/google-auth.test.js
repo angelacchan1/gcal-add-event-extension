@@ -1,0 +1,45 @@
+const { test, before } = require("node:test");
+const assert = require("node:assert/strict");
+let authenticate, requireAdmin;
+before(async () => ({ authenticate, requireAdmin } = await import("../server/src/google-auth.js")));
+const env = { GOOGLE_CLIENT_ID: "client.apps.googleusercontent.com", ADMIN_EMAILS: "angelacchan1@gmail.com" };
+const request = () => new Request("https://example.com/v1/auth/me", { headers: { Authorization: "Bearer token" } });
+const google =
+  (info = {}, user = {}) =>
+  async (url) =>
+    String(url).includes("tokeninfo")
+      ? Response.json({ aud: env.GOOGLE_CLIENT_ID, sub: "123", expires_in: 3600, ...info })
+      : Response.json({ sub: "123", email: "user@gmail.com", email_verified: true, ...user });
+
+test("only the server allowlist grants admin access", async () => {
+  const user = await authenticate(request(), env, google({}, { role: "admin" }));
+  assert.equal(user.role, "user");
+  assert.throws(
+    () => requireAdmin(user),
+    (error) => error.status === 403
+  );
+  const admin = await authenticate(request(), env, google({}, { email: "angelacchan1@gmail.com" }));
+  assert.equal(admin.role, "admin");
+  requireAdmin(admin);
+});
+test("rejects missing configuration and missing credentials", async () => {
+  await assert.rejects(authenticate(request(), {}, google()), (error) => error.status === 503);
+  await assert.rejects(
+    authenticate(new Request("https://example.com"), env, google()),
+    (error) => error.status === 401
+  );
+});
+test("rejects tokens for another application and expired tokens", async () => {
+  await assert.rejects(
+    authenticate(request(), env, google({ aud: "another-client" })),
+    (error) => error.status === 401
+  );
+  await assert.rejects(authenticate(request(), env, google({ expires_in: 0 })), (error) => error.status === 401);
+});
+test("rejects unverified email and mismatched Google identities", async () => {
+  await assert.rejects(
+    authenticate(request(), env, google({}, { email_verified: false })),
+    (error) => error.status === 401
+  );
+  await assert.rejects(authenticate(request(), env, google({}, { sub: "999" })), (error) => error.status === 401);
+});

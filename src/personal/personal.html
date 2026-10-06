@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <script src="../lib/settings.js"></script>
+    <script src="../ui/theme.js"></script>
+    <script src="../ui/apply-theme.js"></script>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="personal.css" />
+    <link rel="stylesheet" href="../ui/login-gate.css" />
+  </head>
+  <body>
+    <div id="reading-progress" aria-hidden="true"></div>
+    <header class="topbar">
+      <a class="brand" href="personal.html"
+        ><img src="../../icons/icon-48.png" alt="" width="32" height="32" /><strong>GCal Add Event</strong></a
+      >
+      <nav class="product-tabs" role="tablist" aria-label="Product and account pages">
+        <span id="nav-indicator" aria-hidden="true"></span>
+        <button
+          id="tab-overview"
+          role="tab"
+          aria-selected="true"
+          aria-controls="overview-view"
+          data-view="overview"
+          type="button"
+        >
+          Overview
+        </button>
+        <button
+          id="tab-about"
+          role="tab"
+          aria-selected="false"
+          aria-controls="about-view"
+          data-view="about"
+          tabindex="-1"
+          type="button"
+        >
+          About
+        </button>
+        <button
+          id="tab-support"
+          role="tab"
+          aria-selected="false"
+          aria-controls="support-view"
+          data-view="support"
+          tabindex="-1"
+          type="button"
+        >
+          Support
+        </button>
+        <button
+          id="tab-planner"
+          role="tab"
+          aria-selected="false"
+          aria-controls="planner-view"
+          data-view="planner"
+          tabindex="-1"
+          type="button"
+          hidden
+        >
+          Dashboard
+        </button>
+        <button
+          id="tab-activity"
+          role="tab"
+          aria-selected="false"
+          aria-controls="activity-view"
+          data-view="activity"
+          tabindex="-1"
+          type="button"
+          hidden
+        >
+          Activity
+        </button>
+      </nav>
+      <div class="account-actions">
+        <button id="profile-button" class="button ghost" type="button" hidden>Personalize</button>
+        <a class="admin-link" href="../dashboard/dashboard.html">Admin</a>
+        <button id="sign-in" class="button primary" type="button">Sign in with Google</button>
+        <button id="sign-out" class="button ghost" type="button" hidden>Sign out</button>
+      </div>
+    </header>
+    <main data-view="overview">
+      <section id="overview-view" role="tabpanel" aria-labelledby="tab-overview">
+        <section class="product-hero">
+          <div class="product-heading">
+            <p class="product-label">Chrome extension</p>
+            <h1>GCal Add Event</h1>
+            <div class="product-actions">
+              <button id="get-started" class="button primary" type="button">Get started with Google</button
+              ><button id="explore-planner" class="product-link" type="button">
+                About the extension <span aria-hidden="true">&#8599;</span>
+              </button>
+            </div>
+          </div>
+          <div class="product-scene">
+            <img
+              src="../../site/assets/hero.webp"
+              alt="GCal Add Event captures a campus event and prepares its date, time, location, and category for Google Calendar."
+              fetchpriority="high"
+            />
+          </div>
+          <button id="see-capture" class="product-link" type="button">
+            Capture methods <span aria-hidden="true">&#8595;</span>
+          </button>
+        </section>
+        <section class="capture-showcase" aria-labelledby="capture-title">
+          <div class="showcase-heading">
+            <span class="section-index">01 / Capture</span>
+            <h2 id="capture-title" tabindex="-1">Capture methods</h2>
+          </div>
+          <div class="capture-modes" role="group" aria-label="Capture examples">
+            <button type="button" data-demo="image" aria-pressed="true">Image</button>
+            <button type="button" data-demo="highlight" aria-pressed="false">Highlight</button>
+            <button type="button" data-demo="click" aria-pressed="false">Page</button>
+          </div>
+          <figure class="capture-demo">
+            <img
+              id="capture-demo-image"
+              src="../../site/assets/demo-image.webp"
+              alt="An event flyer converted into editable Google Calendar event details."
+              loading="lazy"
+            />
+            <figcaption id="capture-demo-caption">
+              From flyer to calendar. Review the details before you save.
+            </figcaption>
+          </figure>
+          <div class="preview-actions">
+            <button id="expand-preview" class="button ghost" type="button">View full size</button
+            ><span id="demo-position">01 / 03</span>
+          </div>
+          <button class="product-link" type="button" data-open-page="support">
+            Find answers <span aria-hidden="true">&#8599;</span>
+          </button>
+        </section>
+        <section class="account-overview" aria-labelledby="account-overview-title">
+          <div class="showcase-heading">
+            <span class="section-index">02 / Account</span>
+            <h2 id="account-overview-title">Your account</h2>
+          </div>
+          <div class="account-overview-links">
+            <button type="button" data-account-entry>
+              <span class="feature-number">01</span><strong>Personal dashboard</strong
+              ><span aria-hidden="true">&#8599;</span>
+            </button>
+            <a href="../../site/privacy.html"
+              ><span class="feature-number">02</span><strong>Privacy &amp; data</strong
+              ><span aria-hidden="true">&#8599;</span></a
+            >
+            <button type="button" data-open-page="support">
+              <span class="feature-number">03</span><strong>Support</strong><span aria-hidden="true">&#8599;</span>
+            </button>
+          </div>
+        </section>
+      </section>
+      <section id="about-view" class="public-page" role="tabpanel" aria-labelledby="tab-about" hidden>
+        <div class="page-intro">
+          <img src="../../icons/icon-128.png" alt="" width="72" height="72" />
+          <p class="product-kicker">About GCal Add Event</p>
+          <h1>GCal Add Event</h1>
+          <p>
+            Plans are everywhere. In messages, on flyers, and on the pages you already browse. Getting them into your
+            calendar should feel natural.
+          </p>
+        </div>
+        <div class="about-principles">
+          <section>
+            <span class="principle-number">01</span>
+            <h2>Built around your day.</h2>
+            <p>
+              GCal Add Event turns event text and images into details you can review before opening Google Calendar. You
+              keep the final say: an event is saved only when you save it in Calendar.
+            </p>
+          </section>
+          <section>
+            <span class="principle-number">02</span>
+            <h2>Personal means personal.</h2>
+            <p>
+              Your dashboard belongs to your verified Google account. Images are processed on your computer. Dashboard
+              history contains event dates, categories, and capture methods, not event titles, images, or locations.
+            </p>
+            <a class="product-link" href="../../site/privacy.html"
+              >Read our privacy policy <span aria-hidden="true">&#8599;</span></a
+            >
+          </section>
+          <section>
+            <span class="principle-number">03</span>
+            <h2>A companion. Not another calendar.</h2>
+            <p>
+              Google Calendar stays your calendar. Your dashboard tracks events sent through this extension; it does not
+              read or synchronize your complete Google Calendar.
+            </p>
+          </section>
+        </div>
+        <div class="public-page-end">
+          <strong>Your Google account</strong
+          ><button class="button primary" type="button" data-account-entry>Sign in with Google</button>
+        </div>
+      </section>
+      <section id="support-view" class="public-page" role="tabpanel" aria-labelledby="tab-support" hidden>
+        <div class="page-intro">
+          <p class="product-kicker">GCal Add Event Support</p>
+          <h1>Support</h1>
+          <p>Answers about your account, your events, and your privacy.</p>
+        </div>
+        <div class="support-questions">
+          <label class="support-search"
+            >Search support<input
+              id="support-search"
+              type="search"
+              placeholder="Search accounts, events, privacy..."
+              autocomplete="off"
+          /></label>
+          <p id="support-search-status" class="muted small" role="status" hidden></p>
+          <details>
+            <summary>How do I access my dashboard?</summary>
+            <p>
+              Choose Sign in with Google and use your own Google account. During testing, the extension owner must add
+              your email to the Google OAuth test-user list. Your account opens your personal dashboard, not the admin
+              dashboard.
+            </p>
+          </details>
+          <details>
+            <summary>Why is Google sign-in not working?</summary>
+            <p>
+              Reload the extension at chrome://extensions, check your internet connection, and confirm your email is an
+              authorized test user. If the Google sign-in window is cancelled, try again. A newly deployed server can
+              take a few minutes to become available.
+            </p>
+          </details>
+          <details>
+            <summary>Where do my events go?</summary>
+            <p>
+              The extension opens a prepared event in Google Calendar. Review its date, time, and location, then select
+              Save in Google Calendar. The dashboard records sent events, not confirmation that you saved them.
+            </p>
+          </details>
+          <details>
+            <summary>Why don't all my calendar events appear?</summary>
+            <p>
+              The dashboard only tracks events sent through this extension while signed in. It does not import existing
+              Google Calendar events or synchronize changes made in Calendar.
+            </p>
+          </details>
+          <details>
+            <summary>How can I delete my dashboard history?</summary>
+            <p>
+              After signing in, open Personalize and choose Clear my dashboard history. This removes your account's
+              dashboard records; it does not delete events from Google Calendar.
+            </p>
+          </details>
+          <details>
+            <summary>Who can access Admin?</summary>
+            <p>
+              Admin access is restricted to accounts authorized by the extension owner. Google sign-in does not grant an
+              ordinary user admin access.
+            </p>
+          </details>
+        </div>
+        <div class="public-page-end">
+          <div>
+            <strong>Still need a hand?</strong>
+            <p>Do not include access tokens or private event details in a report.</p>
+          </div>
+          <a
+            class="button ghost"
+            href="https://github.com/angelacchan1/gcal-add-event-extension/issues"
+            target="_blank"
+            rel="noopener"
+            >Report an issue</a
+          >
+        </div>
+      </section>
+      <div id="workspace-view" hidden>
+        <section class="intro">
+          <div>
+            <p class="eyebrow"><span class="workspace-dot"></span><span id="workspace-state">Public workspace</span></p>
+            <h1 id="greeting">Your week, in focus.</h1>
+            <p class="muted" id="workspace-description">A clear space for what's next.</p>
+          </div>
+          <div class="intro-actions">
+            <a class="button ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">Open Calendar</a
+            ><a class="button primary" href="../import/import.html">Add an event</a>
+          </div>
+        </section>
+        <div id="public-notice" class="public-notice">
+          <img src="../../icons/icon-48.png" width="36" height="36" alt="" />
+          <div>
+            <strong>Your space. Your schedule.</strong>
+            <p>Your personal activity is available after sign-in.</p>
+          </div>
+          <button id="connect-account" class="button ghost" type="button">Connect Google account</button>
+        </div>
+        <section class="metrics" aria-label="Your activity">
+          <div>
+            <p class="metric-label">Sent this week</p>
+            <strong id="week-count">0</strong><span id="week-change"></span>
+          </div>
+          <div>
+            <p class="metric-label">Coming up</p>
+            <strong id="upcoming-count">0</strong><span>Next 7 days</span>
+          </div>
+          <div>
+            <p class="metric-label">Your top category</p>
+            <strong id="top-category">—</strong><span>Last 30 days</span>
+          </div>
+          <div class="goal">
+            <p class="metric-label">Your weekly goal</p>
+            <strong id="goal-value">0 / 5</strong
+            ><progress id="goal-progress" max="5" value="0" aria-label="Weekly goal progress"></progress
+            ><span id="goal-note"></span>
+          </div>
+        </section>
+        <section id="planner-view" class="planner" role="tabpanel" aria-labelledby="tab-planner" hidden>
+          <div class="section-head">
+            <div>
+              <h2 id="planner-title">Your week</h2>
+              <p class="muted small" id="week-label"></p>
+            </div>
+            <div class="week-controls">
+              <button
+                id="previous-week"
+                class="icon-button"
+                type="button"
+                title="Previous week"
+                aria-label="Previous week"
+              >
+                &#8592;</button
+              ><button id="this-week" class="button ghost" type="button">This week</button
+              ><button id="next-week" class="icon-button" type="button" title="Next week" aria-label="Next week">
+                &#8594;
+              </button>
+            </div>
+          </div>
+          <div id="category-filter" class="categories" role="group" aria-label="Filter by category"></div>
+          <div id="week-grid" class="week-grid" role="group" aria-label="Choose a day"></div>
+          <div class="agenda-head">
+            <h3 id="agenda-title">This week's events</h3>
+            <button id="show-week" class="link-button" type="button" hidden>Show full week</button>
+          </div>
+          <div id="agenda" class="agenda" aria-live="polite"></div>
+          <p class="source-note">Sent events only. Saving, changes, and deletions in Google Calendar are not synced.</p>
+        </section>
+        <section id="activity-view" class="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
+          <div class="section-head">
+            <h2 id="activity-title">Your activity</h2>
+            <div class="range-control" role="group" aria-label="Activity period">
+              <button type="button" data-range="7">7 days</button
+              ><button type="button" data-range="30" aria-pressed="true">30 days</button>
+            </div>
+          </div>
+          <div class="activity-layout">
+            <div><div id="activity-chart" class="chart"></div></div>
+            <div class="insights">
+              <h3>Your patterns</h3>
+              <p id="capture-insight"></p>
+              <p id="category-insight"></p>
+              <p id="rhythm-insight"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <p id="status" class="message error" role="alert" hidden></p>
+    </main>
+    <footer class="product-footer">
+      <div class="footer-brand">
+        <img src="../../icons/icon-48.png" width="32" height="32" alt="" /><strong>GCal Add Event</strong>
+      </div>
+      <div class="footer-group">
+        <h2>Product</h2>
+        <a href="#overview">Overview</a><a href="#about">About</a
+        ><a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="footer-group">
+        <h2>Resources</h2>
+        <a href="#support">Support</a><a href="../../site/privacy.html">Privacy</a
+        ><a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
+      </div>
+      <div class="footer-bottom">
+        <span id="product-version"></span
+        ><button id="back-to-top" class="product-link" type="button">
+          Back to top <span aria-hidden="true">&#8593;</span>
+        </button>
+      </div>
+    </footer>
+    <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-dialog-title">
+      <div class="preview-dialog-head">
+        <h2 id="preview-dialog-title">Capture example</h2>
+        <button id="close-preview" class="icon-button" type="button" title="Close preview" aria-label="Close preview">
+          X
+        </button>
+      </div>
+      <img id="full-preview" alt="" />
+      <p id="full-preview-caption"></p>
+      <div class="viewer-controls">
+        <button
+          id="preview-previous"
+          class="icon-button"
+          type="button"
+          title="Previous example"
+          aria-label="Previous example"
+        >
+          &#8592;</button
+        ><span id="viewer-position" role="status"></span
+        ><button id="preview-next" class="icon-button" type="button" title="Next example" aria-label="Next example">
+          &#8594;
+        </button>
+      </div>
+    </dialog>
+    <dialog id="profile-dialog" aria-labelledby="profile-title">
+      <form id="profile-form">
+        <h2 id="profile-title">Make it yours</h2>
+        <label>Display name<input id="profile-name" maxlength="40" autocomplete="given-name" /></label
+        ><label>Weekly event goal<input id="profile-goal" type="number" min="1" max="100" step="1" required /></label
+        ><label>Default category<select id="profile-category"></select></label>
+        <p class="muted small">Saved in this Chrome profile.</p>
+        <button id="clear-account-history" class="link-button" type="button">Clear my dashboard history</button>
+        <div class="dialog-actions">
+          <button id="profile-cancel" class="button ghost" type="button">Cancel</button
+          ><button class="button primary" type="submit">Save preferences</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="tooltip" class="tooltip" role="status" hidden></div>
+    <script src="../lib/dom.js"></script>
+    <script src="../lib/auth-config.js"></script>
+    <script src="../lib/google-auth.js"></script>
+    <script src="../ui/login-gate.js"></script>
+    <script src="../lib/categories.js"></script>
+    <script src="../lib/analytics.js"></script>
+    <script src="../lib/analytics-store.js"></script>
+    <script src="../lib/personal-dashboard.js"></script>
+    <script src="../dashboard/charts.js"></script>
+    <script src="personal.js"></script>
+  </body>
+</html>

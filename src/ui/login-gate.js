@@ -1,0 +1,41 @@
+(function (global) {
+  "use strict";
+  /** Identity is always verified on the server, including restored sessions. */
+  async function requireLogin(role = "user") {
+    const { googleAuth, dom } = global.SnapCal;
+    let user = null;
+    let initialError = googleAuth.configured() ? "" : "Google sign-in setup is pending. Contact the extension owner.";
+    try {
+      user = await googleAuth.verify();
+    } catch (error) {
+      initialError = error.message;
+    }
+    if (user && (role !== "admin" || user.role === "admin")) return user;
+    const gate = dom.el("section", { className: "login-gate", role: "main" });
+    const message = dom.el("p", { role: "status", className: "muted" }, [
+      initialError || (user ? "This account does not have admin access." : "Sign in to access your dashboard."),
+    ]);
+    const button = dom.el("button", { className: "button primary", type: "button" }, [
+      user ? "Use another Google account" : "Sign in with Google",
+    ]);
+    gate.append(dom.el("h1", {}, [role === "admin" ? "Admin sign-in" : "Your dashboard"]), message, button);
+    document.body.prepend(gate);
+    return new Promise((resolve) => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          if (user) await googleAuth.signOut();
+          user = await googleAuth.signIn();
+          if (role === "admin" && user.role !== "admin") throw new Error("This account does not have admin access.");
+          gate.remove();
+          resolve(user);
+        } catch (error) {
+          message.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+  (global.SnapCal ??= {}).requireLogin = requireLogin;
+})(globalThis);

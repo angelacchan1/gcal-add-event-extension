@@ -1,0 +1,101 @@
+(function (global) {
+  "use strict";
+  const SESSION_KEY = "googleDashboardSession";
+  const EVENTS_UPDATED_KEY = "accountEventsUpdated";
+  let logoutRevision = 0;
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "session" && changes[SESSION_KEY] && !changes[SESSION_KEY].newValue) logoutRevision++;
+  });
+  function server() {
+    const url = new URL(global.SnapCal.authConfig.SERVER);
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/")
+      throw new Error("Google sign-in is not configured.");
+    return url.origin;
+  }
+  function configured() {
+    try {
+      server();
+      return Boolean(
+        chrome.runtime.getManifest().oauth2?.client_id &&
+        !chrome.runtime.getManifest().oauth2.client_id.startsWith("CONFIGURE")
+      );
+    } catch {
+      return false;
+    }
+  }
+  async function request(path, token, init = {}) {
+    const response = await fetch(`${server()}${path}`, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${token}` },
+      credentials: "omit",
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      if (response.status === 401 && (await session())?.token === token) {
+        await chrome.storage.session.remove(SESSION_KEY);
+        await chrome.identity.removeCachedAuthToken({ token });
+      }
+      throw new Error(body.error ?? `The server answered ${response.status}.`);
+    }
+    return response.status === 204 ? null : response.json();
+  }
+  async function signIn() {
+    const revision = logoutRevision;
+    if (!configured()) throw new Error("Google sign-in is not configured yet. Contact the extension owner.");
+    const result = await chrome.identity.getAuthToken({ interactive: true });
+    const token = typeof result === "string" ? result : result.token;
+    if (!token) throw new Error("Google sign-in was cancelled.");
+    try {
+      const user = await request("/v1/auth/me", token);
+      if (revision !== logoutRevision) throw new Error("Sign-in was cancelled by sign-out. Please try again.");
+      await chrome.storage.session.set({ [SESSION_KEY]: { token, user } });
+      return user;
+    } catch (error) {
+      await chrome.identity.removeCachedAuthToken({ token });
+      throw error;
+    }
+  }
+  /** @returns {Promise<{token: string, user: {id: string, email: string, name: string, role: string}} | null>} */
+  async function session() {
+    return /** @type {any} */ ((await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY] ?? null);
+  }
+  async function verify() {
+    const revision = logoutRevision;
+    if (!configured()) return null;
+    const current = await session();
+    if (!current?.token) return null;
+    const user = await request("/v1/auth/me", current.token);
+    // Verification must never recreate a session removed in another tab.
+    if (revision !== logoutRevision || (await session())?.token !== current.token) return null;
+    return user;
+  }
+  async function signOut() {
+    logoutRevision++;
+    const current = await session();
+    await chrome.storage.session.remove(SESSION_KEY);
+    if (current?.token) await chrome.identity.removeCachedAuthToken({ token: current.token });
+  }
+  async function api(path, init = {}) {
+    const current = await session();
+    if (!current?.token) throw new Error("Sign in with Google.");
+    const result = await request(path, current.token, init);
+    if (path === "/v1/me/events" && (init.method === "POST" || init.method === "DELETE")) {
+      await chrome.storage.local.set({
+        [EVENTS_UPDATED_KEY]: { accountId: current.user.id, revision: crypto.randomUUID() },
+      });
+    }
+    return result;
+  }
+  (global.SnapCal ??= {}).googleAuth = {
+    configured,
+    signIn,
+    signOut,
+    verify,
+    session,
+    api,
+    SESSION_KEY,
+    EVENTS_UPDATED_KEY,
+  };
+})(globalThis);

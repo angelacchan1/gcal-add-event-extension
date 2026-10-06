@@ -1,14 +1,18 @@
 /**
- * GCal Add Event usage server: counts installs and active users without
- * knowing who they are. Runs on Cloudflare Workers with a D1 (SQLite) database.
+ * GCal Add Event dashboard server. Runs on Cloudflare Workers with D1.
+ * Anonymous usage counts are separate from authenticated personal metadata.
  *
  *   POST /v1/ping   { id, version, used }  → 204
  *        Stores the random install ID, the extension version, and today's date
  *        (UTC, set here, not by the client). Never the IP address.
- *   GET  /v1/stats  Authorization: Bearer <STATS_TOKEN>  → totals for the admin dashboard
+ *   GET  /v1/stats  Google access token + verified admin role → usage totals
+ *   GET  /v1/auth/me  Google access token → verified account and role
+ *   GET/POST/DELETE /v1/me/events  Google access token → account-scoped metadata
  *
  * Every night (cron), daily rows older than RETENTION_DAYS are deleted.
  */
+
+import { authenticate, requireAdmin, AuthError } from "./google-auth.js";
 
 // A version 4 UUID, which is what crypto.randomUUID() makes in the extension.
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -21,7 +25,7 @@ const MAX_VERSIONS = 10;
 const CORS_HEADERS = {
   // Extensions have their own origins (chrome-extension://<id>), so any origin may call.
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
 };
@@ -180,10 +184,63 @@ async function handlePing(request, env) {
  * @param {any} env
  */
 async function handleStats(request, env) {
-  if (!env.STATS_TOKEN) return json({ error: "The stats token isn't set up on the server." }, 503);
-  const token = (request.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!token || !sameSecret(token, env.STATS_TOKEN)) return json({ error: "Wrong admin token." }, 401);
+  requireAdmin(await authenticate(request, env));
   return json(await readStats(env.DB, new Date()));
+}
+
+async function handleAccount(request, env, pathname) {
+  const user = await authenticate(request, env);
+  if (pathname === "/v1/me/events" && request.method === "DELETE") {
+    await env.DB.prepare("DELETE FROM account_events WHERE account_id = ?").bind(user.id).run();
+    return empty(204);
+  }
+  if (pathname === "/v1/auth/me" && request.method === "GET") return json(user);
+  if (pathname === "/v1/me/events" && request.method === "GET") {
+    const rows = await env.DB.prepare(
+      "SELECT record FROM account_events WHERE account_id = ? ORDER BY added_on DESC, id DESC LIMIT 5000"
+    )
+      .bind(user.id)
+      .all();
+    return json(rows.results.map((row) => JSON.parse(row.record)));
+  }
+  if (pathname === "/v1/me/events" && request.method === "POST") {
+    const text = await request.text();
+    if (text.length > 2048) return json({ error: "Too large." }, 413);
+    let input;
+    try {
+      input = JSON.parse(text);
+    } catch {
+      return json({ error: "Not JSON." }, 400);
+    }
+    const realDay = (value) =>
+      typeof value === "string" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+      !Number.isNaN(Date.parse(value)) &&
+      new Date(value).toISOString().slice(0, 10) === value;
+    if (
+      !input ||
+      typeof input.id !== "string" ||
+      !/^[a-zA-Z0-9-]{1,64}$/.test(input.id) ||
+      !realDay(input.eventDate) ||
+      !["fitness", "before-lunch", "academic", "social", "work", "other"].includes(input.category) ||
+      !["text", "screenshot", "image"].includes(input.inputType)
+    )
+      return json({ error: "Invalid event record." }, 400);
+    const record = {
+      id: input.id,
+      addedOn: realDay(input.addedOn) ? input.addedOn : utcDay(new Date()),
+      eventDate: input.eventDate,
+      category: input.category,
+      inputType: input.inputType,
+    };
+    await env.DB.prepare(
+      "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, id) DO NOTHING"
+    )
+      .bind(user.id, record.id, record.addedOn, JSON.stringify(record))
+      .run();
+    return empty(204);
+  }
+  return json({ error: "Not found." }, 404);
 }
 
 export default {
@@ -197,8 +254,11 @@ export default {
     try {
       if (pathname === "/v1/ping" && request.method === "POST") return await handlePing(request, env);
       if (pathname === "/v1/stats" && request.method === "GET") return await handleStats(request, env);
+      if (pathname === "/v1/auth/me" || pathname === "/v1/me/events")
+        return await handleAccount(request, env, pathname);
       return json({ error: "Not found." }, 404);
-    } catch {
+    } catch (error) {
+      if (error instanceof AuthError) return json({ error: error.message }, error.status);
       // Don't echo internals (or anything from the request) back.
       return json({ error: "Something went wrong." }, 500);
     }

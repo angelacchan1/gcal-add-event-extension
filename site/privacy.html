@@ -28,10 +28,10 @@
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
-          There's no account and no sign-in. The extension reads a page only when you ask it to, reads images on your
-          own computer, and keeps a very small amount of data in your browser. Event details leave your computer only
-          when you add an event, and only to Google Calendar. The one thing it sends us is an anonymous count of how
-          many people use it (a random ID and the version, at most once a day), which you can turn off.
+          Capturing an event does not require an account. Dashboards require Google sign-in. Images are read on your
+          computer. While signed in, event dates, categories, and capture methods are stored on the dashboard server
+          under your Google account ID. Event titles, text, locations, and images are not sent to that server. The
+          separate anonymous usage count can be turned off.
         </p>
       </div>
 
@@ -40,7 +40,7 @@
         The extension builds a link to Google Calendar's "new event" page with the event's title, date and time, place,
         repeat, and notes filled in, and opens it in a new tab. Google receives those details when the page opens, and
         the event is saved to your calendar only if you press Save there. Google's privacy policy covers what happens on
-        Google's side. The extension never connects to your Google account and can't see your calendar.
+        Google's side. Dashboard sign-in verifies your Google identity but does not grant access to read your calendar.
       </p>
 
       <h2>What the extension reads</h2>
@@ -96,6 +96,10 @@
             <td>To show the extension the way you like.</td>
           </tr>
           <tr>
+            <td>An optional display name, weekly event goal, and preferred category</td>
+            <td>To personalize My dashboard in this Chrome profile. Change or clear the name in Personalize.</td>
+          </tr>
+          <tr>
             <td>A random install ID, and the last day the usage count was sent</td>
             <td>The anonymous usage count (below). Deleted when you turn the count off.</td>
           </tr>
@@ -106,8 +110,22 @@
         </tbody>
       </table>
       <p>
-        All of this lives in Chrome's storage for the extension on this computer. Apart from the anonymous usage count
-        below, nothing is sent to us or to anyone else.
+        These local records and preferences live in Chrome's storage. Signed-in accounts also have the account metadata
+        described below on the dashboard server.
+      </p>
+
+      <h2>Google dashboard sign-in</h2>
+      <p>
+        Google verifies your identity. The server receives a temporary Google access token and checks its client ID,
+        expiration, and verified account identity with Google. Your account ID separates your dashboard records from
+        other users. Your verified email is checked against the server's admin allowlist. Tokens are kept only in
+        Chrome's session storage, not in local preferences. Signing out removes the extension's session.
+      </p>
+      <p>
+        While signed in, the server stores your account ID and each sent event's date added, event date, category, and
+        capture method. This history remains until you clear it in My dashboard &gt; Personalize &gt; Clear my dashboard
+        history. That action does not delete events from Google Calendar. Signed-out local history is not automatically
+        attached to an account.
       </p>
 
       <h2 id="usage-count">The anonymous usage count</h2>
@@ -135,13 +153,17 @@
       <h2>What it never does</h2>
       <ul>
         <li>No tracking, ads, or selling data.</li>
-        <li>No third-party services, and nothing sent anywhere except the anonymous usage count above.</li>
-        <li>No access to your Google account, email, or calendar.</li>
+        <li>No event text or images sent to the dashboard server.</li>
+        <li>No permission to read your Google Calendar or email messages.</li>
         <li>No reading of pages you haven't asked it to read.</li>
       </ul>
 
       <h2>Permissions, in plain words</h2>
       <ul>
+        <li><code>identity</code>: sign in with Google to access dashboards.</li>
+        <li>
+          The configured server host permission lets the extension read and save your protected dashboard metadata.
+        </li>
         <li><code>activeTab</code>: read the current page, only right after you ask.</li>
         <li><code>scripting</code>: show the selection tool and event card on that page.</li>
         <li><code>contextMenus</code>: add the right-click menu items.</li>

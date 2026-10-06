@@ -2,7 +2,7 @@
  * Toolbar popup: start a capture on this page, open the "Add from an image
  * or text" page (also by pasting an image here or typing a quick event),
  * the "Share anonymous usage count" switch, and links to the privacy page
- * and the admin dashboard.
+ * and the personal dashboard.
  */
 (function () {
   "use strict";
@@ -96,6 +96,29 @@
 
   $("pick-button").addEventListener("click", pickOnPage);
   $("import-button").addEventListener("click", () => openImportPage(null));
+  document.addEventListener("dragover", (event) => {
+    if (!Array.from(event.dataTransfer?.types ?? []).includes("Files")) return;
+    event.preventDefault();
+    document.body.classList.add("dragging");
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  });
+  document.addEventListener("dragleave", (event) => {
+    if (!event.relatedTarget) document.body.classList.remove("dragging");
+  });
+  document.addEventListener("drop", async (event) => {
+    event.preventDefault();
+    document.body.classList.remove("dragging");
+    const file = Array.from(event.dataTransfer?.files ?? []).find((item) => item.type.startsWith("image/"));
+    if (!file) return showError("Choose a PNG or JPEG image.");
+    $("import-button").disabled = true;
+    try {
+      await openImportPage({ kind: "image", dataUrl: await imageInput.toDataUrl(file) });
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      $("import-button").disabled = false;
+    }
+  });
   $("quick-form").addEventListener("submit", (event) => {
     event.preventDefault();
     const text = $("quick-input").value.trim();
@@ -113,7 +136,7 @@
     }
   });
   $("privacy-button").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL(PRIVACY_PAGE) }));
-  $("admin-button").addEventListener("click", () => {
+  $("dashboard-button").addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
     window.close();
   });

@@ -1,20 +1,28 @@
 /* Toolbar menu: a short list of choices, a quick-add field, and two links (see DESIGN.md). */
 body {
-  width: 360px;
+  width: 380px;
+  --primary: #1a73e8;
+  --primary-hover: #1967d2;
+  --on-primary: #ffffff;
+  --focus: light-dark(#1a73e8, #aecbfa);
+  --focus-halo: #1a73e830;
+  --radius-lg: 8px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 16px 16px 12px;
+  padding: 20px 20px 18px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 12px;
 }
 .brand img {
   border-radius: var(--radius-md);
 }
 .brand h1 {
-  font-size: 14.5px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
 }
 .brand p {
   font-size: 12px;
@@ -22,15 +30,15 @@ body {
 .actions {
   display: grid;
   gap: 8px;
-  padding: 0 12px 12px;
+  padding: 0 16px 16px;
 }
 .action {
   display: grid;
-  grid-template-columns: 32px 1fr auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 58px;
+  min-height: 60px;
   padding: 10px 12px;
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-lg);
@@ -65,15 +73,15 @@ body {
   gap: 1px;
 }
 .action strong {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 550;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
 }
 .action small {
   color: var(--text-muted);
   font-size: 12px;
 }
-/* The main action gets the ink icon; the rest stay quiet. */
+/* Primary capture action. */
 .primary-action svg {
   background: var(--primary);
   border-color: var(--primary);
@@ -102,7 +110,7 @@ body {
 }
 .quick-label {
   font: 500 10.5px/1.3 var(--font-mono);
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -190,4 +198,92 @@ body {
 }
 .usage-row .link-button {
   font-size: 12px;
+}
+
+.primary-action {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.primary-action:hover {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+.primary-action svg {
+  border-color: #ffffff40;
+  background: #ffffff14;
+}
+.primary-action kbd {
+  color: #fff;
+  background: #ffffff14;
+  border-color: #ffffff40;
+  font-size: 10px;
+  padding: 2px 4px;
+}
+.quick {
+  margin-top: 8px;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+}
+.quick-label {
+  text-transform: none;
+  font: 500 12px/1.4 var(--font);
+}
+.quick-row {
+  grid-template-columns: minmax(0, 1fr) 38px;
+}
+.quick-row input {
+  min-width: 0;
+}
+.action {
+  transition:
+    background 160ms,
+    border-color 160ms,
+    transform 160ms;
+}
+.action:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.action:disabled {
+  opacity: 0.55;
+}
+.footer {
+  padding: 14px 20px;
+}
+.footer #dashboard-button {
+  color: light-dark(#1967d2, #aecbfa);
+}
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}
+
+.brand {
+  border-top: 4px solid #4285f4;
+}
+#import-button {
+  border-left: 4px solid #34a853;
+}
+#import-button:hover {
+  background: light-dark(#e6f4ea, #183529);
+}
+.primary-action svg {
+  background: #4285f4;
+  color: #101114;
+  stroke: #101114;
+}
+body.dragging #import-button {
+  border-color: #34a853;
+  background: light-dark(#ceead6, #183529);
+  outline: 2px solid #34a853;
+}
+.quick-row .button:hover svg {
+  transform: translateX(2px);
+}
+.quick-row svg {
+  transition: transform 160ms;
 }
