@@ -306,23 +306,24 @@ fixed, so it now scores 100% too. Add new real-world misses to the held-out set 
 The dashboard is the extension's options page. The first time it's opened, the admin creates a passcode
 (6+ characters). After that the passcode is required once per browser session. Regular users never see it.
 
-**What it shows**, in six sections with a side rail that follows along:
+**What it shows**, in five tabs (click them, use ← →, or press **1**–**5**; the address remembers the tab):
 
-1. **Users:** how many people have installed the extension and how many use it: active today, in the last 7 days,
+1. **Overview:** events added as one big number with a per-day chart, this week, top category, and busiest day
+   (click any of them for details), an **adding streak** (days in a row with an event added), what's **coming up**
+   in the next 7 days, auto-written **highlights**, and a summary of Users.
+2. **Users:** how many people have installed the extension and how many use it: active today, in the last 7 days,
    and in the last 30 days, plus active users per day and the versions in use. These come from the anonymous usage
    count across everyone's browsers (see [Counting users](#counting-users)).
-2. **Overview:** events added as one big number, this week vs. last week, top category, busiest day, and events
-   added per day.
 3. **Calendar:** a month-style grid of when the events happen (by each event's own date). Choose a day to see its
-   events in Activity.
-4. **Categories:** one proportion bar and a row per category. Choose a category to filter the whole dashboard.
-5. **Rhythm:** busiest days of the week (the busiest in amber) and how events were captured (highlighted text,
-   screenshot, pasted image).
-6. **Activity:** the recent-activity table, filtered by the chosen day and category.
+   events beside the calendar, then **Show in Activity**.
+4. **Breakdown:** a donut and a card per category (with a little trend line). Choose a category to filter every tab.
+   Also busiest days of the week (the busiest in pink) and how events were captured.
+5. **Activity:** every event in the filters, by capture type (**All / Highlighted text / Screenshot / Pasted
+   image**), newest or oldest first, and filtered to a chosen day.
 
-Sections 2–6 use this browser's own records and can be filtered by 7 / 14 / 30 days and by category.
+Every tab except Users uses this browser's own records and can be filtered by 7 / 14 / 30 days and by category.
 
-**Tools:** _Load 10 sample events_ (removable with _Remove sample data_), _Export CSV_, _Lock_, _Show more_, an
+**Tools:** _Load 10 sample events_ and _Remove sample data_ (both with **Undo**), _Export CSV_, _Lock_, _Show more_, an
 **Auto / Light / Dark** theme switch (the card, popup, and image page use it too), and **Settings** to change the
 passcode, save the usage server's admin token, forget learned categories, or erase all analytics. **Forgot the
 passcode?** The unlock screen has a reset link; it also erases the analytics and the saved usage token, so it can't
@@ -546,7 +547,7 @@ src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to exten
 src/ui/base.css                 Shared look for the popup and image page
 site/                           Landing page, privacy page, real screenshots
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
-vendor/fonts/                   Geist and Geist Mono fonts, also copied to site/assets/fonts (`npm run vendor`)
+vendor/fonts/                   Geist and Geist Mono (all pages; also in site/assets/fonts), Nunito and DM Sans (dashboard)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
                                 evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
 server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, wrangler.toml

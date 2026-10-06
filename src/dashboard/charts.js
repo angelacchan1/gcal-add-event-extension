@@ -168,75 +168,119 @@
     container.replaceChildren(head, el("div", { className: "cal-grid" }, cells));
   }
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
   /**
-   * Part-to-whole bar for categories, with a row per category. Rows are
-   * buttons: choosing one filters the dashboard to that category.
+   * Creates an SVG element (dom.el makes HTML elements only).
+   * @param {string} tag
+   * @param {Record<string, string|number>} [attributes]
+   * @param {Element[]} [children]
+   */
+  function svgEl(tag, attributes = {}, children = []) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+    node.append(...children);
+    return node;
+  }
+
+  /**
+   * Donut chart for parts of a whole. Hovering or focusing a slice shows it in
+   * the middle; choosing one (click, Enter, or Space) calls onSelect.
    *
    * @param {HTMLElement} container
-   * @param {{ id: string, label: string, value: number, color: string }[]} rows
-   * @param {{ selected: string, onSelect: (id: string) => void }} options
+   * @param {{ id: string, label: string, value: number, color: string }[]} slices
+   * @param {{ selected: string, onSelect: (id: string) => void, unit: [string, string], totalLabel: string }} options
    */
-  function renderProportion(container, rows, { selected, onSelect }) {
-    const total = rows.reduce((sum, row) => sum + row.value, 0);
+  function renderDonut(container, slices, { selected, onSelect, unit, totalLabel }) {
+    const RADIUS = 76;
+    const STROKE = 26;
+    const GAP = 4; // surface gap between slices, in the circle's length
+    const circumference = 2 * Math.PI * RADIUS;
+    const total = slices.reduce((sum, slice) => sum + slice.value, 0);
     const percent = (value) => (total === 0 ? 0 : Math.round((value / total) * 100));
 
-    const bar = el(
-      "div",
-      {
-        className: "proportion",
-        role: "img",
-        "aria-label": rows.map((row) => `${row.label} ${percent(row.value)}%`).join(", "),
-      },
-      rows
-        .filter((row) => row.value > 0)
-        .map((row) =>
-          el("div", {
-            className: `proportion-part${selected === row.id ? " selected" : ""}`,
-            "data-id": row.id,
-            style: { flex: String(row.value), background: row.color },
-          })
-        )
-    );
+    const centerValue = el("p", { className: "donut-value" });
+    const centerLabel = el("p", { className: "donut-label" });
+    const showCenter = (slice) => {
+      centerValue.textContent = String(slice ? slice.value : total);
+      centerLabel.textContent = slice ? `${slice.label} · ${percent(slice.value)}%` : totalLabel;
+    };
 
-    const list = el(
-      "div",
-      { className: "proportion-rows" },
-      rows.map((row) => {
-        const button = el(
-          "button",
-          {
-            type: "button",
-            className: `proportion-row${selected === row.id ? " selected" : ""}`,
-            "aria-pressed": String(selected === row.id),
-            "aria-label": `${row.label}: ${describeCount(row.value, ["event", "events"])}, ${percent(row.value)}%. ${
-              selected === row.id ? "Showing only this category; choose again to show all." : "Show only this category."
-            }`,
-          },
-          [
-            el("span", { className: "proportion-name" }, [
-              el("span", { className: "dot", style: { background: row.color } }),
-              row.label,
-            ]),
-            el("span", { className: "proportion-count" }, [String(row.value)]),
-            el("span", { className: "proportion-percent" }, [`${percent(row.value)}%`]),
-          ]
-        );
-        button.addEventListener("click", () => onSelect(row.id));
-        // Hovering a row lights up its part of the bar.
-        const part = () => bar.querySelector(`[data-id="${row.id}"]`);
-        button.addEventListener("mouseenter", () => {
-          bar.classList.add("focusing");
-          part()?.classList.add("lit");
-        });
-        button.addEventListener("mouseleave", () => {
-          bar.classList.remove("focusing");
-          part()?.classList.remove("lit");
-        });
-        return button;
-      })
-    );
+    const visible = slices.filter((slice) => slice.value > 0);
+    let offset = 0;
+    const arcs = visible.map((slice) => {
+      const length = (slice.value / total) * circumference;
+      const arc = svgEl("circle", {
+        class: `donut-slice${selected === slice.id ? " selected" : ""}`,
+        cx: 100,
+        cy: 100,
+        r: RADIUS,
+        fill: "none",
+        stroke: slice.color,
+        "stroke-width": STROKE,
+        "stroke-dasharray": `${Math.max(0.5, length - (visible.length > 1 ? GAP : 0))} ${circumference}`,
+        "stroke-dashoffset": -offset,
+        tabindex: 0,
+        role: "button",
+        "aria-pressed": String(selected === slice.id),
+        "aria-label": `${slice.label}: ${describeCount(slice.value, unit)}, ${percent(slice.value)}%`,
+      });
+      offset += length;
+      arc.addEventListener("mouseenter", () => showCenter(slice));
+      arc.addEventListener("focus", () => showCenter(slice));
+      arc.addEventListener("mouseleave", () => showCenter(null));
+      arc.addEventListener("blur", () => showCenter(null));
+      arc.addEventListener("click", () => onSelect(slice.id));
+      arc.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        onSelect(slice.id);
+      });
+      return arc;
+    });
 
-    container.replaceChildren(bar, list);
+    const chart = svgEl("svg", { viewBox: "0 0 200 200", class: "donut-svg", "aria-hidden": "false" }, [
+      svgEl("circle", { class: "donut-track", cx: 100, cy: 100, r: RADIUS, fill: "none", "stroke-width": STROKE }),
+      // Start at 12 o'clock.
+      svgEl("g", { transform: "rotate(-90 100 100)" }, arcs),
+    ]);
+    showCenter(slices.find((slice) => slice.id === selected) ?? null);
+    container.replaceChildren(
+      el("div", { className: `donut${selected !== "all" ? " has-selection" : ""}` }, [
+        chart,
+        el("div", { className: "donut-center", "aria-live": "polite" }, [centerValue, centerLabel]),
+      ])
+    );
+  }
+
+  /**
+   * A tiny trend line with a soft fill, for cards.
+   * @param {number[]} values oldest first
+   * @param {string} color
+   * @returns {Element}
+   */
+  function sparkline(values, color) {
+    const WIDTH = 120;
+    const HEIGHT = 36;
+    const max = Math.max(1, ...values);
+    const step = values.length > 1 ? WIDTH / (values.length - 1) : WIDTH;
+    const points = values.map((value, index) => [index * step, HEIGHT - 3 - (value / max) * (HEIGHT - 6)]);
+    const line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+    return svgEl(
+      "svg",
+      { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, class: "sparkline", "aria-hidden": "true", preserveAspectRatio: "none" },
+      [
+        svgEl("polygon", { points: `0,${HEIGHT} ${line} ${WIDTH},${HEIGHT}`, fill: color, opacity: 0.16 }),
+        svgEl("polyline", {
+          points: line,
+          fill: "none",
+          stroke: color,
+          "stroke-width": 2.5,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        }),
+      ]
+    );
   }
 
   /**
@@ -284,7 +328,8 @@
     createTooltip,
     renderColumnChart,
     renderCalendar,
-    renderProportion,
+    renderDonut,
+    sparkline,
     renderSplit,
     niceScale,
   };

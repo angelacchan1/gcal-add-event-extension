@@ -220,6 +220,55 @@
   }
 
   /**
+   * Adding streaks: runs of days in a row on which at least one event was
+   * added. The current streak counts back from today, or from yesterday when
+   * nothing has been added yet today (the day isn't over, so the streak isn't broken).
+   *
+   * @param {EventRecord[]} records
+   * @param {{ now?: Date }} [options]
+   * @returns {{ current: number, best: number, addedToday: boolean, activeDays: number }}
+   */
+  function streaks(records, { now = new Date() } = {}) {
+    const days = new Set(records.map((record) => record.addedOn).filter(isRealDay));
+    const today = parseDay(isoDay(now));
+    const dayBefore = (offset) => isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - offset));
+    const addedToday = days.has(dayBefore(0));
+
+    let current = 0;
+    for (let offset = addedToday ? 0 : 1; days.has(dayBefore(offset)); offset += 1) current += 1;
+
+    const nextDay = (day) => {
+      const date = parseDay(day);
+      return isoDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1));
+    };
+    let best = 0;
+    let run = 0;
+    let previous = "";
+    for (const day of [...days].sort()) {
+      run = previous && day === nextDay(previous) ? run + 1 : 1;
+      best = Math.max(best, run);
+      previous = day;
+    }
+    return { current, best: Math.max(best, current), addedToday, activeDays: days.size };
+  }
+
+  /**
+   * Events whose own date falls within the next `days` days (today included), soonest first.
+   *
+   * @param {EventRecord[]} records
+   * @param {{ now?: Date, days?: number }} [options]
+   * @returns {EventRecord[]}
+   */
+  function upcoming(records, { now = new Date(), days = 7 } = {}) {
+    const today = parseDay(isoDay(now));
+    const from = isoDay(today);
+    const to = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days - 1));
+    return records
+      .filter((record) => record.eventDate >= from && record.eventDate <= to)
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+  }
+
+  /**
    * The ten demo events (the user's examples), spread over the last two weeks
    * so the dashboard can be previewed. Titles are here only to describe each
    * sample; like real records, the samples don't store them.
@@ -300,6 +349,8 @@
     summarize,
     eventCalendar,
     MAX_CALENDAR_WEEKS,
+    streaks,
+    upcoming,
     buildSampleRecords,
     toCsv,
   };

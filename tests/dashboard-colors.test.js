@@ -31,12 +31,13 @@ function contrast(foreground, background) {
 }
 
 const palette = readPalette();
-const TEXT = ["ink", "ink-2", "muted", "amber-text", "sky-text"];
-const BACKGROUNDS = ["ground", "ground-2", "panel"];
+const TEXT = ["ink", "ink-2", "muted", "violet-text"];
+const BACKGROUNDS = ["canvas", "recess", "card-solid"];
 
 describe("dashboard colors meet WCAG AA", () => {
   test("the palette was found", () => {
-    for (const name of [...TEXT, ...BACKGROUNDS, "sky"]) assert.ok(palette[name], `--${name} is missing`);
+    for (const name of [...TEXT, ...BACKGROUNDS, "series", "violet-soft"])
+      assert.ok(palette[name], `--${name} is missing`);
   });
 
   for (const theme of ["light", "dark"]) {
@@ -48,9 +49,13 @@ describe("dashboard colors meet WCAG AA", () => {
         });
       }
     }
+    test(`${theme}: violet text on its soft tint (badges, the day filter) ≥ 4.5:1`, () => {
+      const ratio = contrast(palette["violet-text"][theme], palette["violet-soft"][theme]);
+      assert.ok(ratio >= 4.5, `${ratio.toFixed(2)}:1`);
+    });
     for (const background of BACKGROUNDS) {
-      test(`${theme}: chart bars (sky) on ${background} ≥ 3:1`, () => {
-        const ratio = contrast(palette.sky[theme], palette[background][theme]);
+      test(`${theme}: chart bars (series) on ${background} ≥ 3:1`, () => {
+        const ratio = contrast(palette.series[theme], palette[background][theme]);
         assert.ok(ratio >= 3, `${ratio.toFixed(2)}:1`);
       });
     }

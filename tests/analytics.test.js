@@ -211,6 +211,64 @@ describe("eventCalendar", () => {
   });
 });
 
+describe("streaks", () => {
+  const now = new Date(2026, 9, 5, 12); // Mon, Oct 5, 2026
+  const added = (...days) =>
+    days.map((addedOn, index) => ({
+      id: String(index),
+      addedOn,
+      eventDate: addedOn,
+      category: "work",
+      inputType: "text",
+    }));
+
+  test("counts days in a row up to today", () => {
+    const result = analytics.streaks(added("2026-10-03", "2026-10-04", "2026-10-05", "2026-10-05"), { now });
+    assert.deepEqual(result, { current: 3, best: 3, addedToday: true, activeDays: 3 });
+  });
+
+  test("a streak isn't broken until the day is over", () => {
+    const result = analytics.streaks(added("2026-10-03", "2026-10-04"), { now });
+    assert.equal(result.current, 2);
+    assert.equal(result.addedToday, false);
+  });
+
+  test("a missed day ends the streak; the best run is kept", () => {
+    const result = analytics.streaks(added("2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-10-02"), {
+      now,
+    });
+    assert.equal(result.current, 0);
+    assert.equal(result.best, 4);
+  });
+
+  test("runs across a month end", () => {
+    assert.equal(analytics.streaks(added("2026-09-30", "2026-10-01"), { now: new Date(2026, 9, 1, 9) }).current, 2);
+  });
+
+  test("sample data has a streak to show", () => {
+    assert.equal(analytics.streaks(buildSampleRecords(now), { now }).current, 5);
+  });
+
+  test("no records, no streak", () => {
+    assert.deepEqual(analytics.streaks([], { now }), { current: 0, best: 0, addedToday: false, activeDays: 0 });
+  });
+});
+
+describe("upcoming", () => {
+  const now = new Date(2026, 9, 5, 12);
+  const on = (eventDate) => ({ id: eventDate, addedOn: "2026-10-01", eventDate, category: "work", inputType: "text" });
+
+  test("events dated from today through the next week, soonest first", () => {
+    const result = analytics.upcoming([on("2026-10-11"), on("2026-10-04"), on("2026-10-05"), on("2026-10-12")], {
+      now,
+    });
+    assert.deepEqual(
+      result.map((record) => record.eventDate),
+      ["2026-10-05", "2026-10-11"]
+    );
+  });
+});
+
 describe("buildSampleRecords", () => {
   test("creates the 10 sample events within the last two weeks, without titles", () => {
     const samples = buildSampleRecords(NOW);

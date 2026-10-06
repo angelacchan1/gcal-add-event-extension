@@ -81,13 +81,23 @@ A menu, not an app.
 **Image and text page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text box on the
 left, the event card on the right. Welcoming and clear about privacy.
 
-**Admin dashboard.** The website's bold label style, dark by default with a light "paper" version (it follows the
-Auto/Light/Dark setting). A side rail with numbered sections that light up as you scroll, the range and theme
-switches, and the actions. Five sections with big Syne headings: an Overview led by one huge number, a Calendar of
-when events happen (click a day to filter Activity), Categories as one proportion bar (click a category to filter
-everything), Rhythm (weekday columns with the busiest in amber, and capture shares as large figures), and Activity.
-Counts and percentages use Geist, which reads better than Syne at small sizes. On narrow screens the rail becomes a
-bar across the top.
+**Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas
+(`#f4f1fa`), with a dark "clay at night" version (`#15121d`) that follows the Auto/Light/Dark setting. Candy accents:
+violet `#7c3aed` (the main color and buttons), pink `#db2777`, sky `#0ea5e9`, emerald `#10b981`, and amber `#f59e0b`,
+with category colors from `theme.js`. **Nunito** (weights up to 900) for headings and numbers, **DM Sans** for text,
+both bundled in `vendor/fonts/`.
+
+- **Clay physics:** every card has a four-layer shadow (outer depth, top-left highlight, inner bounce light, inner
+  rim). Cards float up on hover; buttons lift on hover and squish (`scale(0.92)`) with a pressed-in shadow when
+  clicked. Inputs, the tab tray, and empty calendar days are pressed into the surface.
+- **Super-rounded:** 48px for hero cards and the passcode card, 32px for cards, 20px for buttons and inputs, round
+  orbs and chips. No sharp corners.
+- **Glass and blobs:** cards are translucent with a backdrop blur over three slowly drifting colored blobs.
+- **Tabs:** a floating clay top bar with a bouncy violet pill that slides to the chosen tab.
+- **Feedback:** numbers count up, toasts confirm actions (with Undo where it makes sense), and highlights,
+  stat orbs, and upcoming events link to the tab with the details.
+- Text never goes lighter than `#635f69` (light) or `#a9a3b4` (dark); `tests/dashboard-colors.test.js` checks every
+  text and chart color against every background. Gradient text is used only for the giant number.
 
 **Website.** A dark "label" style, interactive and bold. Ground `#0a0c0e`, bone ink `#ede7dc`, and two accents
 taken from the hero photo: amber `#e8913c` (the events page) and sky `#38bdf8` (the extension's card). The accents
