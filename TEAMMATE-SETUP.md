@@ -37,5 +37,3 @@ You only need **Google Chrome** and a **Google account**. No VS Code, Git, or No
 5. Click **Add to Calendar** and check the prefilled Google Calendar event. Click **Save** to create it, or close the tab without saving.
 
 To test a real page, open [Cornell's events calendar](https://events.cornell.edu/), open an event, highlight its details, and right-click > **Add ... to Google Calendar**. Refresh the page first if it was open before installation.
-
-If something goes wrong, [create an issue](https://github.com/angelacchan1/gcal-add-event-extension/issues/new) with the page link, what you clicked, what happened, and a screenshot.
