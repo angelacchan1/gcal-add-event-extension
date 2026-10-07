@@ -10,6 +10,7 @@
     <script src="../ui/apply-theme.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
     <link rel="stylesheet" href="personal.css" />
+    <link rel="stylesheet" href="product-layout.css" />
     <link rel="stylesheet" href="../ui/login-gate.css" />
   </head>
   <body>
@@ -80,7 +81,8 @@
       <div class="account-actions">
         <button id="profile-button" class="button ghost" type="button" hidden>Personalize</button>
         <a class="admin-link" href="../dashboard/dashboard.html">Admin</a>
-        <button id="sign-in" class="button primary" type="button">Sign in with Google</button>
+        <button id="sign-in" class="button ghost" type="button">Sign in with Google</button>
+        <button id="sign-up" class="button primary" type="button">Sign up with Google</button>
         <button id="sign-out" class="button ghost" type="button" hidden>Sign out</button>
       </div>
     </header>
@@ -89,9 +91,11 @@
         <section class="product-hero">
           <div class="product-heading">
             <p class="product-label">Chrome extension</p>
-            <h1>GCal Add Event</h1>
+            <h1><span class="product-wordmark">GCal Add</span> <em class="editorial-word">Event</em></h1>
+            <p class="product-free"><strong>No subscription required</strong></p>
             <div class="product-actions">
-              <button id="get-started" class="button primary" type="button">Get started with Google</button
+              <a href="../import/import.html" class="button primary">Capture now</a>
+              <button id="get-started" class="button ghost" type="button">Get started with Google</button
               ><button id="explore-planner" class="product-link" type="button">
                 About the extension <span aria-hidden="true">&#8599;</span>
               </button>
@@ -110,27 +114,78 @@
         </section>
         <section class="capture-showcase" aria-labelledby="capture-title">
           <div class="showcase-heading">
-            <span class="section-index">01 / Capture</span>
             <h2 id="capture-title" tabindex="-1">Capture methods</h2>
           </div>
           <div class="capture-modes" role="group" aria-label="Capture examples">
             <button type="button" data-demo="image" aria-pressed="true">Image</button>
             <button type="button" data-demo="highlight" aria-pressed="false">Highlight</button>
-            <button type="button" data-demo="click" aria-pressed="false">Page</button>
+            <button type="button" data-demo="click" aria-pressed="false">Screenshot</button>
           </div>
-          <figure class="capture-demo">
+          <div class="capture-paths" aria-label="Right-click capture options">
+            <details>
+              <summary><span>Review and edit</span><span class="disclosure-symbol" aria-hidden="true"></span></summary>
+              <p>
+                Right-click highlighted text or choose Screenshot → Review and edit. Check the editable draft, then open
+                Google Calendar.
+              </p>
+            </details>
+            <details>
+              <summary>
+                <span>Direct to Google Calendar</span><span class="disclosure-symbol" aria-hidden="true"></span>
+              </summary>
+              <p>
+                Right-click highlighted text or choose Screenshot → Direct to Google Calendar. An event name and valid
+                date open a filled-in Calendar tab without the extension's edit card. Select Save in Google Calendar.
+              </p>
+              <p>
+                No time means all-day. A start time without an end defaults to one hour. Missing required details show a
+                brief message instead.
+              </p>
+            </details>
+          </div>
+          <figure
+            class="capture-demo"
+            tabindex="0"
+            role="group"
+            aria-label="Capture examples"
+            aria-roledescription="carousel"
+          >
             <img
               id="capture-demo-image"
               src="../../site/assets/demo-image.webp"
               alt="An event flyer converted into editable Google Calendar event details."
               loading="lazy"
             />
+            <div class="inline-carousel-controls" aria-label="Preview navigation">
+              <button
+                id="inline-preview-previous"
+                class="button ghost carousel-arrow"
+                type="button"
+                aria-label="Previous capture preview"
+                title="Previous preview"
+              >
+                &#8592;
+              </button>
+              <span id="inline-preview-position" class="carousel-position" aria-live="polite" aria-atomic="true"
+                >Image · 1 / 3</span
+              >
+              <button
+                id="inline-preview-next"
+                class="button ghost carousel-arrow"
+                type="button"
+                aria-label="Next capture preview"
+                title="Next preview"
+              >
+                &#8594;
+              </button>
+            </div>
             <figcaption id="capture-demo-caption">
               From flyer to calendar. Review the details before you save.
             </figcaption>
           </figure>
           <div class="preview-actions">
             <button id="expand-preview" class="button ghost" type="button">View full size</button
+            ><button id="play-previews" class="button ghost" type="button">Watch demo</button
             ><span id="demo-position">01 / 03</span>
           </div>
           <button class="product-link" type="button" data-open-page="support">
@@ -139,20 +194,17 @@
         </section>
         <section class="account-overview" aria-labelledby="account-overview-title">
           <div class="showcase-heading">
-            <span class="section-index">02 / Account</span>
             <h2 id="account-overview-title">Your account</h2>
           </div>
           <div class="account-overview-links">
             <button type="button" data-account-entry>
-              <span class="feature-number">01</span><strong>Personal dashboard</strong
-              ><span aria-hidden="true">&#8599;</span>
+              <strong>Personal dashboard</strong><span aria-hidden="true">&#8599;</span>
             </button>
             <a href="../../site/privacy.html"
-              ><span class="feature-number">02</span><strong>Privacy &amp; data</strong
-              ><span aria-hidden="true">&#8599;</span></a
+              ><strong>Privacy &amp; data</strong><span aria-hidden="true">&#8599;</span></a
             >
             <button type="button" data-open-page="support">
-              <span class="feature-number">03</span><strong>Support</strong><span aria-hidden="true">&#8599;</span>
+              <strong>Support</strong><span aria-hidden="true">&#8599;</span>
             </button>
           </div>
         </section>
@@ -237,6 +289,14 @@
             <p>
               The extension opens a prepared event in Google Calendar. Review its date, time, and location, then select
               Save in Google Calendar. The dashboard records sent events, not confirmation that you saved them.
+            </p>
+          </details>
+          <details>
+            <summary>What is the difference between Direct and Review?</summary>
+            <p>
+              Both highlighted text and screenshots have two right-click options. Review opens the extension's editable
+              card. Direct skips that card and opens Google Calendar when an event name and valid date are found. Direct
+              never falls back to the edit card. You still select Save in Google Calendar.
             </p>
           </details>
           <details>
@@ -367,9 +427,6 @@
       <p id="status" class="message error" role="alert" hidden></p>
     </main>
     <footer class="product-footer">
-      <div class="footer-brand">
-        <img src="../../icons/icon-48.png" width="32" height="32" alt="" /><strong>GCal Add Event</strong>
-      </div>
       <div class="footer-group">
         <h2>Product</h2>
         <a href="#overview">Overview</a><a href="#about">About</a
@@ -435,6 +492,12 @@
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/personal-dashboard.js"></script>
     <script src="../dashboard/charts.js"></script>
+    <script src="experience.js"></script>
+    <script src="../lib/date-parser.js"></script>
+    <script src="../lib/time-zones.js"></script>
+    <script src="../lib/recurrence.js"></script>
+    <script src="../lib/calendar-url.js"></script>
+    <script src="feature-demo.js"></script>
     <script src="personal.js"></script>
   </body>
 </html>

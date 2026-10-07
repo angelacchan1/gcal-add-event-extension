@@ -1,4 +1,26 @@
 /* "Add from an image or text" page: a calm two-column workspace (see DESIGN.md). */
+body .intro h1 {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+body .workspace {
+  gap: 28px;
+}
+.template-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.template-tools select {
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 6px;
+  padding: 8px;
+}
 body {
   min-height: 100vh;
 }

@@ -1,0 +1,55 @@
+@font-face {
+  font-family: "Workspace Inter";
+  src: url("../../vendor/fonts/inter-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Workspace Inter";
+  src: url("../../vendor/fonts/inter-600.woff2") format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+body {
+  --font: "Workspace Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  letter-spacing: 0;
+}
+button:not(:disabled),
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--primary, var(--violet));
+  outline-offset: 3px;
+}
+dialog {
+  box-shadow: 0 24px 64px #00000024;
+}
+dialog::backdrop {
+  backdrop-filter: blur(6px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: workspace-enter 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .action:not(:disabled):hover svg {
+    transform: translateY(-2px);
+  }
+}
+@keyframes workspace-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

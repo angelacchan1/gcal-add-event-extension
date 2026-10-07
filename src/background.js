@@ -21,6 +21,7 @@ importScripts(
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js",
+  "lib/capture-safety.js",
   "ui/theme.js",
   "lib/font-files.js",
   "lib/settings.js",
@@ -91,6 +92,8 @@ const CONTENT_SCRIPTS = [
   "src/lib/event-parser.js",
   "src/lib/categories.js",
   "src/lib/calendar-url.js",
+  "vendor/calendar/ical.js",
+  "src/lib/calendar-export.js",
   "src/lib/settings.js",
   "src/lib/calendar-actions.js",
   "src/lib/structured-data.js",
@@ -151,7 +154,7 @@ async function showUnsupportedPage(tabId) {
  */
 /**
  * @param {chrome.tabs.Tab | undefined} tab
- * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string }} request
+ * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string, direct?: boolean }} request
  * @returns {Promise<boolean>} false when Chrome doesn't allow extensions on the page
  */
 async function startSnap(tab, request) {
@@ -201,14 +204,19 @@ async function readFrameSelection(tabId, frameId, menuText) {
  * @param {chrome.contextMenus.OnClickData} info
  * @param {chrome.tabs.Tab | undefined} tab
  */
-async function startHighlight(info, tab) {
+async function startHighlight(info, tab, direct = false) {
   const menuText = info.selectionText ?? "";
   if (tab?.id === undefined || !info.frameId || info.frameId === TOP_FRAME_ID) {
-    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText });
+    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText, direct });
   }
   // The card always opens in the top page, even when the text was highlighted inside a frame.
   const selectionText = await readFrameSelection(tab.id, info.frameId, menuText);
-  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true });
+  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true, direct });
+}
+
+/** Skip the extension card only when one complete, unambiguous draft was found. */
+async function openSelectionDirectly(info, tab) {
+  return startHighlight(info, tab, true);
 }
 
 function openDashboard() {
@@ -228,12 +236,22 @@ chrome.runtime.onInstalled.addListener((details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU.HIGHLIGHT,
-      title: "Add “%s” to Google Calendar",
+      title: "Highlighted text → Review and edit",
+      contexts: ["selection"],
+    });
+    chrome.contextMenus.create({
+      id: "selection-direct-calendar",
+      title: "Highlighted text → Direct to Google Calendar",
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
       id: MENU.SCREENSHOT,
-      title: "Screenshot an event → Google Calendar",
+      title: "Screenshot → Review and edit",
+      contexts: ["page", "image", "link", "frame", "video"],
+    });
+    chrome.contextMenus.create({
+      id: "screenshot-direct-calendar",
+      title: "Screenshot → Direct to Google Calendar",
       contexts: ["page", "image", "link", "frame", "video"],
     });
     chrome.contextMenus.create({
@@ -251,10 +269,17 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   switch (info.menuItemId) {
+    case "selection-direct-calendar":
+      return openSelectionDirectly(info, tab).catch((error) => {
+        console.warn("Direct Calendar open failed:", error);
+        return undefined;
+      });
     case MENU.HIGHLIGHT:
       return startHighlight(info, tab);
     case MENU.SCREENSHOT:
       return startSnap(tab, { mode: MODE.SCREENSHOT });
+    case "screenshot-direct-calendar":
+      return startSnap(tab, { mode: MODE.SCREENSHOT, direct: true });
     case MENU.IMAGE:
       return startSnap(tab, { mode: MODE.IMAGE, srcUrl: info.srcUrl ?? "" });
     case MENU.DASHBOARD:
@@ -431,11 +456,13 @@ async function handleGetFonts() {
 
 /** @param {chrome.runtime.MessageSender} sender */
 async function handleCapture(sender) {
-  if (sender.tab?.windowId === undefined) throw new Error("No tab to capture.");
-  return chrome.tabs.captureVisibleTab(sender.tab.windowId, { format: "png" });
+  return globalThis.SnapCal.captureSafety.capture(chrome.tabs, sender.tab);
 }
 
 const MESSAGE_HANDLERS = {
+  GET_DIRECT_PREFERENCES: async () => ({
+    preferences: (await chrome.storage.local.get("directPreferences")).directPreferences ?? {},
+  }),
   OPEN_CALENDAR: async (message, sender) => {
     await handleOpenCalendar(message, sender);
     return {};

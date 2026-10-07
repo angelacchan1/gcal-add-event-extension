@@ -220,7 +220,32 @@
     }
   }
 
-  const api = { buildCalendarUrl, checkEvent, prepareEvent, isCalendarUrl, CALENDAR_BASE_URL };
+  /** Minimum information for a direct Calendar draft; optional fields use prepareEvent's fallbacks. */
+  function canOpenDirectly(event) {
+    return typeof event?.title === "string" && Boolean(event.title.trim()) && isRealDate(event.date);
+  }
+
+  function directDefaults(event, raw = {}) {
+    const duration = [15, 30, 60, 90, 120].includes(raw.duration) ? raw.duration : 60;
+    const result = { ...event };
+    if (!result.startTime && raw.requireTime === true)
+      throw new Error("Direct is set to require a start time. Capture a time or change Direct preferences.");
+    if (result.startTime && !dateParser.findTimeRange(result.details || "").end && isRealDate(result.date)) {
+      const end = dateParser.shiftDateTime(result.date, result.startTime, duration);
+      result.endTime = end.time;
+      result.endDate = end.date;
+    }
+    return result;
+  }
+  const api = {
+    buildCalendarUrl,
+    checkEvent,
+    prepareEvent,
+    isCalendarUrl,
+    canOpenDirectly,
+    directDefaults,
+    CALENDAR_BASE_URL,
+  };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).calendarUrl = api;

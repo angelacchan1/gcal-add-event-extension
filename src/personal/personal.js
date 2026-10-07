@@ -11,14 +11,22 @@
   const state = { profile: personal.sanitize(null), records: [], offset: 0, day: null, category: "all", range: 30 };
   let activeView = "overview";
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const motionOff = () => reducedMotion.matches || document.documentElement.classList.contains("motion-reduced");
+  document.addEventListener("motionpreference", () => {
+    if (motionOff()) {
+      stopPlayback();
+      document.getAnimations().forEach((animation) => animation.cancel());
+      /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
+    }
+  });
   function enter(node, delay = 0) {
-    if (!node || reducedMotion.matches) return;
+    if (!node || motionOff()) return;
     node.animate(
       [
-        { opacity: 0, transform: "translateY(18px)" },
+        { opacity: 0, transform: "translateY(24px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
-      { duration: 600, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+      { duration: 800, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
     );
   }
   const revealed = new WeakSet();
@@ -50,6 +58,7 @@
     if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
     if ((view === "planner" || view === "activity") && !account) view = "overview";
     activeView = view;
+    if (view !== "overview") stopPlayback();
     document.querySelector("main").dataset.view = view;
     $("overview-view").hidden = view !== "overview";
     $("about-view").hidden = view !== "about";
@@ -117,6 +126,15 @@
     },
   };
   let demoMode = "image";
+  function stopPlayback() {
+    globalThis.SnapCal.featureDemo.pause();
+  }
+  $("play-previews").addEventListener("click", () => {
+    globalThis.SnapCal.featureDemo.open(demoMode);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopPlayback();
+  });
   function updatePreview(mode) {
     const previous = Object.keys(demos).indexOf(demoMode);
     const index = Object.keys(demos).indexOf(mode);
@@ -126,6 +144,8 @@
     image.alt = demos[mode].alt;
     $("capture-demo-caption").textContent = demos[mode].caption;
     $("demo-position").textContent = `0${index + 1} / 03`;
+    $("inline-preview-position").textContent =
+      `${{ image: "Image", highlight: "Selected text", click: "Screenshot" }[mode]} · ${index + 1} / 3`;
     document
       .querySelectorAll("[data-demo]")
       .forEach((item) => item.setAttribute("aria-pressed", String(item.getAttribute("data-demo") === mode)));
@@ -137,7 +157,7 @@
       $("viewer-position").textContent = `${index + 1} / 3`;
     }
     target.getAnimations().forEach((animation) => animation.cancel());
-    if (!reducedMotion.matches)
+    if (!motionOff())
       target.animate(
         [
           { opacity: 0.35, transform: `translateX(${index >= previous ? 20 : -20}px)` },
@@ -146,9 +166,42 @@
         { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
       );
   }
-  document
-    .querySelectorAll("[data-demo]")
-    .forEach((button) => button.addEventListener("click", () => updatePreview(button.getAttribute("data-demo"))));
+  const captureButtons = [...document.querySelectorAll(".capture-modes [data-demo]")];
+  captureButtons.forEach((button) =>
+    button.addEventListener("click", () => {
+      stopPlayback();
+      const mode = button.getAttribute("data-demo");
+      const changed = mode !== demoMode;
+      updatePreview(mode);
+      document.querySelectorAll(".capture-method-details article").forEach((item) => {
+        item.querySelector("details").open = item.getAttribute("data-method") === mode;
+      });
+      if (changed && !motionOff()) {
+        button.getAnimations().forEach((animation) => animation.cancel());
+        button.animate([{ transform: "scale(0.97)" }, { transform: "scale(1.02)" }, { transform: "scale(1)" }], {
+          duration: 280,
+          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+        });
+      }
+    })
+  );
+  captureButtons.forEach((button, index) => {
+    button.setAttribute("aria-controls", "capture-demo-image");
+    button.addEventListener("keydown", (event) => {
+      const key = /** @type {KeyboardEvent} */ (event).key;
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+      event.preventDefault();
+      const next =
+        key === "Home"
+          ? 0
+          : key === "End"
+            ? captureButtons.length - 1
+            : (index + (key === "ArrowRight" ? 1 : -1) + captureButtons.length) % captureButtons.length;
+      const target = /** @type {HTMLButtonElement} */ (captureButtons[next]);
+      target.focus();
+      target.click();
+    });
+  });
   $("see-capture").addEventListener("click", () => {
     $("capture-title").scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
     $("capture-title").focus({ preventScroll: true });
@@ -157,18 +210,82 @@
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
     $("tab-overview").focus({ preventScroll: true });
   });
-  $("expand-preview").addEventListener("click", () => {
+  function openPreview() {
+    stopPlayback();
     $("full-preview").src = $("capture-demo-image").src;
     $("full-preview").alt = demos[demoMode].alt;
     $("full-preview-caption").textContent = demos[demoMode].caption;
     $("preview-dialog").showModal();
     $("viewer-position").textContent = `${Object.keys(demos).indexOf(demoMode) + 1} / 3`;
     enter($("full-preview"));
-  });
+  }
+  $("expand-preview").addEventListener("click", openPreview);
   function stepPreview(direction) {
     const modes = Object.keys(demos);
     updatePreview(modes[(modes.indexOf(demoMode) + direction + modes.length) % modes.length]);
   }
+  $("inline-preview-previous").addEventListener("click", () => {
+    stopPlayback();
+    stepPreview(-1);
+  });
+  $("inline-preview-next").addEventListener("click", () => {
+    stopPlayback();
+    stepPreview(1);
+  });
+  const gallery = document.querySelector(".capture-demo");
+  let drag = null;
+  let draggedImage = false;
+  $("capture-demo-image").addEventListener("click", () => {
+    if (!draggedImage) openPreview();
+    draggedImage = false;
+  });
+  gallery.addEventListener("pointerdown", (event) => {
+    if (/** @type {Element} */ (event.target).closest("button")) return;
+    const pointer = /** @type {PointerEvent} */ (event);
+    if (pointer.button !== 0) return;
+    draggedImage = false;
+    stopPlayback();
+    drag = { x: pointer.clientX, y: pointer.clientY, id: pointer.pointerId };
+    $("capture-demo-image")
+      .getAnimations()
+      .forEach((animation) => animation.cancel());
+  });
+  gallery.addEventListener("pointermove", (event) => {
+    const pointer = /** @type {PointerEvent} */ (event);
+    if (!drag || pointer.pointerId !== drag.id || motionOff()) return;
+    const delta = pointer.clientX - drag.x;
+    if (Math.abs(delta) > 8 || Math.abs(pointer.clientY - drag.y) > 8) draggedImage = true;
+    if (Math.abs(delta) <= Math.abs(pointer.clientY - drag.y)) return;
+    /** @type {HTMLElement} */ (gallery).setPointerCapture(pointer.pointerId);
+    gallery.classList.add("is-dragging");
+    $("capture-demo-image").style.transform = `translateX(${Math.max(-60, Math.min(60, delta * 0.4))}px)`;
+  });
+  function finishDrag(event) {
+    if (!drag) return;
+    const delta = event.clientX - drag.x;
+    const vertical = event.clientY - drag.y;
+    drag = null;
+    gallery.classList.remove("is-dragging");
+    $("capture-demo-image").style.transform = "";
+    if (event.type === "pointerup" && Math.abs(delta) > 50 && Math.abs(delta) > Math.abs(vertical))
+      stepPreview(delta < 0 ? 1 : -1);
+  }
+  gallery.addEventListener("pointerup", finishDrag);
+  gallery.addEventListener("pointercancel", finishDrag);
+  gallery.addEventListener("lostpointercapture", finishDrag);
+  gallery.addEventListener("mouseenter", stopPlayback);
+  gallery.addEventListener("focusin", stopPlayback);
+  gallery.addEventListener("keydown", (event) => {
+    const key = /** @type {KeyboardEvent} */ (event).key;
+    if (event.target === gallery && (key === "Enter" || key === " ")) {
+      event.preventDefault();
+      openPreview();
+      return;
+    }
+    if (key !== "ArrowLeft" && key !== "ArrowRight") return;
+    event.preventDefault();
+    stepPreview(key === "ArrowRight" ? 1 : -1);
+  });
   $("preview-previous").addEventListener("click", () => stepPreview(-1));
   $("preview-next").addEventListener("click", () => stepPreview(1));
   $("preview-dialog").addEventListener("keydown", (event) => {
@@ -211,8 +328,13 @@
     const height = document.documentElement.scrollHeight - innerHeight;
     $("reading-progress").style.transform = `scaleX(${height > 0 ? Math.min(1, scrollY / height) : 0})`;
     const image = document.querySelector(".product-scene img");
-    if (activeView === "overview" && !reducedMotion.matches) {
-      /** @type {HTMLElement} */ (image).style.transform = `translateY(${Math.min(12, scrollY * 0.025)}px)`;
+    if (activeView === "overview" && !motionOff()) {
+      const progress = Math.min(
+        1,
+        Math.max(0, scrollY / Math.max(1, document.querySelector(".product-hero").clientHeight))
+      );
+      /** @type {HTMLElement} */ (image).style.transform =
+        `translateY(${progress * 12}px) scale(${1 + progress * 0.035})`;
     }
   }
   window.addEventListener(
@@ -226,7 +348,8 @@
   window.addEventListener("resize", positionIndicator);
   document.fonts.ready.then(positionIndicator);
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) {
+    if (motionOff()) {
+      stopPlayback();
       document.getAnimations().forEach((animation) => animation.cancel());
       /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
     }
@@ -263,6 +386,7 @@
         : `${state.profile.goal - summary.thisWeek} more to your goal`;
     document.body.dataset.account = account ? "signed-in" : "public";
     $("sign-in").hidden = Boolean(account);
+    $("sign-up").hidden = Boolean(account);
     $("sign-out").hidden = !account;
     $("profile-button").hidden = !account;
     $("tab-planner").hidden = !account;
@@ -393,6 +517,28 @@
       );
   }
 
+  const retry = el("button", { className: "button ghost", type: "button", hidden: true }, ["Retry"]);
+  const dismiss = el(
+    "button",
+    { className: "button ghost", type: "button", hidden: true, "aria-label": "Dismiss error" },
+    ["Dismiss"]
+  );
+  $("status").after(retry, dismiss);
+  retry.addEventListener("click", async () => {
+    retry.disabled = true;
+    try {
+      if (account) await load();
+      else await signIn();
+      $("status").hidden = retry.hidden = dismiss.hidden = true;
+    } catch (error) {
+      showError(error);
+    } finally {
+      retry.disabled = false;
+    }
+  });
+  dismiss.addEventListener("click", () => {
+    $("status").hidden = retry.hidden = dismiss.hidden = true;
+  });
   function showError(error) {
     if (account) {
       document.querySelector("header").hidden = false;
@@ -400,14 +546,22 @@
     }
     $("status").textContent = error.message ?? "Couldn't load your dashboard.";
     $("status").hidden = false;
+    retry.hidden = dismiss.hidden = false;
     $("status").scrollIntoView({ block: "nearest" });
   }
   async function load() {
     const revision = ++loadRevision;
     const owner = account;
-    const records = await globalThis.SnapCal.googleAuth.api("/v1/me/events");
+    $("workspace-view").setAttribute("aria-busy", "true");
+    let records;
+    try {
+      records = await globalThis.SnapCal.googleAuth.api("/v1/me/events");
+    } finally {
+      if (revision === loadRevision) $("workspace-view").setAttribute("aria-busy", "false");
+    }
     if (!owner || owner !== account || revision !== loadRevision) return;
     state.records = records.map(analytics.sanitizeRecord).filter(Boolean);
+    document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
     render();
   }
   $("previous-week").addEventListener("click", () => {
@@ -447,15 +601,41 @@
     $("profile-dialog").showModal();
   });
   $("profile-cancel").addEventListener("click", () => $("profile-dialog").close());
+  const deleteDialog = /** @type {HTMLDialogElement} */ (
+    el("dialog", { className: "delete-dialog" }, [
+      el("h2", {}, ["Clear dashboard history?"]),
+      el("p", { className: "muted" }, [
+        "This removes your account's capture history. Events in Google Calendar are not deleted.",
+      ]),
+    ])
+  );
+  const deleteCancel = el("button", { type: "button", className: "button ghost" }, ["Cancel"]);
+  const deleteConfirm = /** @type {HTMLButtonElement} */ (
+    el("button", { type: "button", className: "button primary" }, ["Clear history"])
+  );
+  deleteDialog.append(el("div", { className: "history-controls" }, [deleteCancel, deleteConfirm]));
+  document.body.append(deleteDialog);
+  deleteCancel.addEventListener("click", () => deleteDialog.close());
   $("clear-account-history").addEventListener("click", async () => {
-    if (!window.confirm("Clear your account's dashboard history? This does not delete events from Google Calendar."))
-      return;
+    deleteDialog.showModal();
+    deleteCancel.focus();
+  });
+  deleteConfirm.addEventListener("click", async () => {
+    const owner = account;
+    if (!owner) return deleteDialog.close();
+    deleteConfirm.disabled = true;
     try {
       await globalThis.SnapCal.googleAuth.api("/v1/me/events", { method: "DELETE" });
+      if (account !== owner) return;
       await load();
+      deleteDialog.close();
       $("profile-dialog").close();
     } catch (error) {
+      deleteDialog.close();
+      $("profile-dialog").close();
       showError(error);
+    } finally {
+      deleteConfirm.disabled = false;
     }
   });
   $("profile-form").addEventListener("submit", async (event) => {
@@ -501,6 +681,9 @@
     await load();
   }
   function resetPublic() {
+    deleteDialog.close();
+    retry.hidden = dismiss.hidden = true;
+    document.dispatchEvent(new CustomEvent("accountrecords", { detail: [] }));
     account = null;
     state.records = [];
     state.profile = personal.sanitize(null);
@@ -512,31 +695,39 @@
     render();
   }
   let signingIn = false;
-  async function signIn() {
+  async function signIn(signUp = false) {
     if (signingIn) return;
     signingIn = true;
-    $("sign-in").textContent = "Connecting...";
+    const activeButton = $(signUp ? "sign-up" : "sign-in");
+    activeButton.textContent = "Connecting...";
     document.querySelector(".account-actions").setAttribute("aria-busy", "true");
     $("sign-in").disabled = true;
+    $("sign-up").disabled = true;
     $("connect-account").disabled = true;
     $("get-started").disabled = true;
     $("status").hidden = true;
     try {
       await openAccount(await globalThis.SnapCal.googleAuth.signIn());
-      if (account) selectView("planner");
+      if (account) {
+        selectView("planner");
+        if (signUp) $("profile-button").click();
+      }
     } catch (error) {
       showError(error);
     } finally {
       signingIn = false;
       $("sign-in").textContent = "Sign in with Google";
+      $("sign-up").textContent = "Sign up with Google";
       document.querySelector(".account-actions").setAttribute("aria-busy", "false");
       $("sign-in").disabled = false;
+      $("sign-up").disabled = false;
       $("connect-account").disabled = false;
       $("get-started").disabled = false;
     }
   }
-  $("sign-in").addEventListener("click", signIn);
-  $("connect-account").addEventListener("click", signIn);
+  $("sign-in").addEventListener("click", () => signIn());
+  $("sign-up").addEventListener("click", () => signIn(true));
+  $("connect-account").addEventListener("click", () => signIn());
   $("get-started").addEventListener("click", () => (account ? selectView("planner") : signIn()));
   document
     .querySelectorAll("[data-account-entry]")

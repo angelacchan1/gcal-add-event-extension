@@ -44,13 +44,17 @@
       box-shadow: var(--shadow-lg);
       font: 400 14px/1.45 var(--font);
       -webkit-font-smoothing: antialiased;
-      animation: enter 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+      animation: enter 280ms cubic-bezier(0.16, 1, 0.3, 1);
     }
     .card.embedded {
       position: relative; top: auto; right: auto; z-index: auto;
       width: 100%; max-height: none; animation: none; box-shadow: none;
     }
     .card.embedded header { cursor: default; }
+    .card input:focus-visible, .card textarea:focus-visible, .card select:focus-visible {
+      outline: 2px solid var(--accent-strong); outline-offset: 2px;
+    }
+    .card button { transition: background 160ms, box-shadow 160ms; }
     @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
     @keyframes enter { from { opacity: 0; transform: translateY(-6px) scale(0.99); } to { opacity: 1; transform: none; } }
 
@@ -222,7 +226,7 @@
       margin: 2px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--hairline); background: var(--surface);
     }
     .shortcut { letter-spacing: 0.04em; text-transform: none; }
-    .actions { display: flex; gap: 6px; margin-left: auto; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
     .button {
       min-height: 34px; padding: 7px 14px; border: 1px solid transparent; border-radius: var(--radius-md);
       font: inherit; font-weight: 550; font-size: 13.5px; cursor: pointer; white-space: nowrap;
@@ -425,6 +429,7 @@
    *   looks up whether the same event was added before
    * @param {HTMLElement|null} [options.container] show the card inside this element instead of floating over the page
    * @param {(events: object[]) => Promise<void>} options.onSubmit Throw to keep the card open and show the message.
+   * @param {(() => Promise<void>)|null} [options.onRetry]
    * @returns {Promise<void>} resolves when the card closes
    */
   function openEventPanel(
@@ -439,6 +444,7 @@
       findEarlierCopy = async () => null,
       container = null,
       onSubmit,
+      onRetry = null,
     }
   ) {
     closeActive?.();
@@ -502,6 +508,21 @@
       const submitButton = el("button", { className: "button primary", type: "submit" }, ["Add to Calendar"]);
       const addAllButton = el("button", { className: "button tonal", type: "button" });
       const cancelButton = el("button", { className: "button secondary", type: "button" }, ["Cancel"]);
+      const exportButton = el("button", { className: "button secondary", type: "button" }, ["Export .ics"]);
+      const retryButton = el("button", { className: "text-button", type: "button", hidden: !onRetry }, [
+        "Retry capture",
+      ]);
+      retryButton.addEventListener("click", () => {
+        close();
+        onRetry?.().catch(console.error);
+      });
+      exportButton.addEventListener("click", () => {
+        try {
+          global.SnapCal.calendarExport.download({ ...events[index], ...readEvent() });
+        } catch (error) {
+          showError(error.message);
+        }
+      });
       const closeButton = el("button", { className: "icon-button", type: "button", "aria-label": "Close" }, [
         svgIcon(CLOSE_ICON),
       ]);
@@ -560,7 +581,7 @@
         notesDetails,
         el("footer", {}, [
           el("span", { className: "shortcut" }, [isMac ? "⌘ Enter to add" : "Ctrl+Enter to add"]),
-          el("div", { className: "actions" }, [cancelButton, addAllButton, submitButton]),
+          el("div", { className: "actions" }, [retryButton, cancelButton, exportButton, addAllButton, submitButton]),
         ]),
       ]);
 

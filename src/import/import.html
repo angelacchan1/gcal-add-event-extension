@@ -10,6 +10,7 @@
     <script src="../ui/apply-theme.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
     <link rel="stylesheet" href="import.css" />
+    <link rel="stylesheet" href="../ui/workspace-polish.css" />
   </head>
   <body>
     <header class="topbar">
@@ -56,7 +57,17 @@
           </div>
 
           <div id="text-pane" role="tabpanel" aria-labelledby="tab-text" hidden>
+            <div class="template-tools">
+              <select id="event-template" aria-label="Event template">
+                <option value="">Choose a template</option>
+              </select>
+              <button id="save-template" class="button ghost" type="button">Save template</button>
+              <button id="delete-template" class="button ghost" type="button" disabled>Delete template</button>
+            </div>
+            <p class="muted small">Saved templates stay on this device.</p>
+            <p id="template-status" class="muted" role="status"></p>
             <form id="text-form" class="text-form" novalidate>
+              <label for="text-input">Event details</label>
               <textarea
                 id="text-input"
                 rows="9"
@@ -67,6 +78,7 @@
           </div>
 
           <p id="input-error" class="message error" role="alert" hidden></p>
+          <button id="retry-image" class="button ghost" type="button" hidden>Retry image reading</button>
         </section>
 
         <section class="result-panel" aria-label="Event">
@@ -98,6 +110,8 @@
     <script src="../lib/event-parser.js"></script>
     <script src="../lib/categories.js"></script>
     <script src="../lib/calendar-url.js"></script>
+    <script src="../../vendor/calendar/ical.js"></script>
+    <script src="../lib/calendar-export.js"></script>
     <script src="../lib/calendar-actions.js"></script>
     <script src="../lib/event-summary.js"></script>
     <script src="../lib/image-input.js"></script>

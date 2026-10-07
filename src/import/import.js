@@ -11,6 +11,92 @@
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
+  const builtins = {
+    Meeting: "Meeting\nDate: \nTime: \nLocation: ",
+    Appointment: "Appointment\nDate: \nTime: \nLocation: ",
+    Class: "Class\nDate: \nTime: \nLocation: ",
+  };
+  let templates = {};
+  const templateKey = "localEventTemplates";
+  function templateBusy(busy, message) {
+    $("template-status").textContent = message;
+    $("event-template").disabled = busy;
+    $("save-template").disabled = busy;
+    $("delete-template").disabled = busy || !Object.hasOwn(templates, $("event-template").value);
+    document.querySelector(".template-tools").setAttribute("aria-busy", String(busy));
+  }
+  templateBusy(true, "Loading templates...");
+  function renderTemplates() {
+    $("event-template").replaceChildren(
+      new Option("Choose a template", ""),
+      ...Object.keys({ ...builtins, ...templates }).map((name) => new Option(name, name))
+    );
+  }
+  chrome.storage.local
+    .get(templateKey)
+    .then((stored) => {
+      const raw = stored[templateKey];
+      if (raw && typeof raw === "object")
+        templates = Object.fromEntries(
+          Object.entries(raw)
+            .filter(([name, value]) => name.length <= 80 && typeof value === "string" && value.length <= 5000)
+            .slice(0, 10)
+        );
+      renderTemplates();
+    })
+    .catch((error) => showError(error.message))
+    .finally(() => templateBusy(false, ""));
+  $("event-template").addEventListener("change", () => {
+    const name = $("event-template").value;
+    if (name) $("text-input").value = { ...builtins, ...templates }[name];
+    $("delete-template").disabled = !Object.hasOwn(templates, name);
+  });
+  $("save-template").addEventListener("click", async () => {
+    const text = $("text-input").value.trim();
+    const name = text.split("\n")[0]?.trim().slice(0, 80);
+    if (!name || text.length > 5000)
+      return showError("Use a title on the first line and no more than 5,000 characters.");
+    if (Object.keys(templates).length >= 10 && !Object.hasOwn(templates, name))
+      return showError("Delete a template before adding another (maximum 10).");
+    try {
+      templateBusy(true, "Saving template...");
+      await chrome.storage.local.set({ [templateKey]: { ...templates, [name]: text } });
+      templates = { ...templates, [name]: text };
+      renderTemplates();
+      $("event-template").value = name;
+      showError("");
+      $("template-status").textContent = "Template saved on this device.";
+    } catch (error) {
+      showError(error.message);
+      $("template-status").textContent = "";
+    } finally {
+      templateBusy(false, $("template-status").textContent);
+    }
+  });
+  $("delete-template").addEventListener("click", async () => {
+    const name = $("event-template").value;
+    if (!Object.hasOwn(templates, name)) return;
+    const next = { ...templates };
+    delete next[name];
+    try {
+      templateBusy(true, "Deleting template...");
+      await chrome.storage.local.set({ [templateKey]: next });
+      templates = next;
+      renderTemplates();
+      $("delete-template").disabled = true;
+      showError("");
+      $("template-status").textContent = "Template deleted.";
+    } catch (error) {
+      showError(error.message);
+      $("template-status").textContent = "";
+    } finally {
+      templateBusy(false, $("template-status").textContent);
+    }
+  });
+  let retryImage = "";
+  $("retry-image").addEventListener("click", () => {
+    if (retryImage) readImage(retryImage);
+  });
 
   /** @param {"image"|"text"} name */
   function selectTab(name) {
@@ -69,6 +155,7 @@
       theme,
       container: $("card-slot"),
       findEarlierCopy: calendarActions.findEarlierCopy,
+      onRetry: source === "image" ? () => readImage(retryImage) : null,
       onSubmit: async (events) => {
         await calendarActions.sendToCalendar(events, source);
         added = true;
@@ -81,6 +168,8 @@
 
   /** @param {string} dataUrl */
   async function readImage(dataUrl) {
+    retryImage = dataUrl;
+    $("retry-image").hidden = true;
     showError("");
     selectTab("image");
     $("preview").hidden = false;
@@ -95,6 +184,7 @@
       await showCard(text, { source: "image", readFromImage: Boolean(text) });
     } catch (error) {
       setStatus("");
+      $("retry-image").hidden = false;
       showError(`Couldn't read the image: ${error.message}`);
     }
   }

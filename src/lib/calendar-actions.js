@@ -129,11 +129,16 @@
     return response.fonts;
   }
 
+  async function loadDirectPreferences() {
+    const response = await send({ type: "GET_DIRECT_PREFERENCES" });
+    return response?.preferences ?? {};
+  }
   (global.SnapCal ??= {}).calendarActions = {
     withCategories,
     findEarlierCopy,
     sendToCalendar,
     loadTheme,
+    loadDirectPreferences,
     readTextInImage,
     loadFonts,
   };

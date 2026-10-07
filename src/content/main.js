@@ -93,6 +93,44 @@
     ]);
 
     if (!isLatestRun()) return;
+    if (request.direct) {
+      let message = "";
+      if (!drafts.length || !drafts.every(SnapCal.calendarUrl.canOpenDirectly)) {
+        message =
+          "Direct Calendar needs an event name and a valid date. Capture text containing both, or use Review and edit.";
+      } else {
+        try {
+          const preferences = await calendarActions.loadDirectPreferences();
+          const directDrafts = drafts.map((draft) => SnapCal.calendarUrl.directDefaults(draft, preferences));
+          const duplicates = await Promise.all(drafts.map((draft) => calendarActions.findEarlierCopy(draft)));
+          if (duplicates.some(Boolean)) {
+            progress.showProgress("This event was already opened in Calendar.", {
+              theme,
+              loading: false,
+              action: {
+                label: "Open again",
+                run: () => {
+                  calendarActions
+                    .sendToCalendar(directDrafts, source)
+                    .catch((error) => progress.showProgress(error.message, { theme, loading: false }));
+                },
+              },
+            });
+            return;
+          }
+          await calendarActions.sendToCalendar(directDrafts, source);
+          const guesses = drafts.flatMap((draft) => draft.checks ?? []).map((check) => check.message);
+          if (guesses.length) message = `Opened Calendar. ${guesses.join(" ")}`;
+        } catch (error) {
+          message = error.message || "Couldn't open Google Calendar. Please try again.";
+        }
+      }
+      if (message && isLatestRun()) {
+        const notice = progress.showProgress(message, { theme, loading: false });
+        setTimeout(() => notice.close(), 6500);
+      }
+      return;
+    }
     await SnapCal.eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0 || usedPageData,
@@ -102,6 +140,7 @@
       theme,
       findEarlierCopy: calendarActions.findEarlierCopy,
       onSubmit: (events) => calendarActions.sendToCalendar(events, source),
+      onRetry: source === "screenshot" ? runScreenshotFlow : null,
     });
   }
 
@@ -169,8 +208,18 @@
     // The capture is for the preview and OCR; failing to capture shouldn't block the event.
     const images = await screenshot.captureRegion(box).catch((error) => {
       console.warn(LOG_PREFIX, "Screenshot failed:", error);
+      progress.showProgress(error.message, {
+        loading: false,
+        action: {
+          label: "Retry",
+          run: () => {
+            runScreenshotFlow().catch(console.error);
+          },
+        },
+      });
       return null;
     });
+    if (!images) return;
 
     const needsOcr = images && (forceOcr || !pageText || coverage >= PICTURE_COVERAGE_FOR_OCR);
     const imageText = needsOcr ? await readImageWithProgress(images.ocr) : "";

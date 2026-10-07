@@ -1,6 +1,42 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { buildCalendarUrl, checkEvent, prepareEvent, isCalendarUrl } = require("../src/lib/calendar-url.js");
+const {
+  buildCalendarUrl,
+  checkEvent,
+  prepareEvent,
+  isCalendarUrl,
+  canOpenDirectly,
+} = require("../src/lib/calendar-url.js");
+
+describe("direct Calendar minimum fields", () => {
+  test("accepts title and date without optional fields", () => {
+    assert.equal(canOpenDirectly({ title: "Festival", date: "2026-10-22" }), true);
+    assert.equal(
+      new URL(buildCalendarUrl({ title: "Festival", date: "2026-10-22" })).searchParams.get("dates"),
+      "20261022/20261023"
+    );
+  });
+  test("does not block optional-field warnings", () => {
+    assert.equal(
+      canOpenDirectly({
+        title: "Meeting",
+        date: "2026-10-22",
+        startTime: "14:00",
+        checks: [{ field: "startTime", message: "Confirm AM or PM" }],
+      }),
+      true
+    );
+  });
+  test("rejects missing titles, missing dates and impossible dates", () => {
+    for (const event of [
+      { title: " ", date: "2026-10-22" },
+      { title: "Meeting" },
+      { title: "Meeting", date: "2026-02-30" },
+      null,
+    ])
+      assert.equal(canOpenDirectly(event), false);
+  });
+});
 
 const BASE_EVENT = {
   title: "Fall Mixer",

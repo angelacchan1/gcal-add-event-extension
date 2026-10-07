@@ -1,4 +1,24 @@
 /* Toolbar menu: a short list of choices, a quick-add field, and two links (see DESIGN.md). */
+body .brand h1 {
+  font-size: 20px;
+  font-weight: 700;
+}
+.actions .action {
+  min-height: 68px;
+}
+.action svg {
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.actions .action strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+.quick:focus-within {
+  border-top-color: var(--primary);
+}
+.footer .link-button {
+  min-height: 36px;
+}
 body {
   width: 380px;
   --primary: #1a73e8;

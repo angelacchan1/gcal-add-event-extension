@@ -14,6 +14,7 @@
     .pill {
       position: fixed; top: 18px; left: 50%; transform: translateX(-50%); z-index: 2147483647;
       display: inline-flex; align-items: center; gap: 10px;
+      max-width: calc(100vw - 32px); box-sizing: border-box;
       padding: 8px 14px 8px 11px; border-radius: var(--radius-lg);
       background: var(--primary); color: var(--on-primary);
       box-shadow: var(--shadow-lg);
@@ -26,6 +27,7 @@
       border: 2px solid color-mix(in srgb, var(--on-primary) 22%, transparent); border-top-color: var(--accent);
       animation: spin 0.8s linear infinite;
     }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 5px; padding: 7px 10px; cursor: pointer; flex-shrink: 0; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes enter { from { opacity: 0; transform: translate(-50%, -6px); } }
     @media (prefers-reduced-motion: reduce) {
@@ -37,10 +39,10 @@
   /**
    * Shows the pill until `close()` is called.
    * @param {string} message
-   * @param {{ theme?: "system"|"light"|"dark" }} [options]
+   * @param {{ theme?: "system"|"light"|"dark", loading?: boolean, action?: { label: string, run: () => void } }} [options]
    * @returns {{ close: () => void }}
    */
-  function showProgress(message, { theme = "system" } = {}) {
+  function showProgress(message, { theme = "system", loading = true, action } = {}) {
     document.getElementById(HOST_ID)?.remove();
     const host = document.createElement("div");
     host.id = HOST_ID;
@@ -55,7 +57,20 @@
     const spinner = document.createElement("span");
     spinner.className = "spinner";
     spinner.setAttribute("aria-hidden", "true");
-    pill.append(spinner, message);
+    if (loading) pill.append(spinner);
+    const text = document.createElement("span");
+    text.textContent = message;
+    pill.append(text);
+    if (action) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = action.label;
+      button.addEventListener("click", () => {
+        host.remove();
+        action.run();
+      });
+      pill.append(button);
+    }
 
     root.append(style, pill);
     document.documentElement.append(host);

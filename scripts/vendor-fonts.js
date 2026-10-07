@@ -19,6 +19,26 @@ const SITE_DIR = path.join(ROOT, "site", "assets", "fonts");
 
 /** @type {Array<[source: string, name: string, dirs: string[]]>} [source in node_modules, file name, folders] */
 const FILES = [
+  ...[400, 500, 600, 700].map(
+    (weight) =>
+      /** @type {[string, string, string[]]} */ ([
+        `@fontsource/inter/files/inter-latin-${weight}-normal.woff2`,
+        `inter-${weight}.woff2`,
+        [EXTENSION_DIR],
+      ])
+  ),
+  ["@fontsource/inter/LICENSE", "OFL-Inter.txt", [EXTENSION_DIR]],
+  [
+    "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2",
+    "instrument-serif.woff2",
+    [EXTENSION_DIR],
+  ],
+  [
+    "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2",
+    "instrument-serif-italic.woff2",
+    [EXTENSION_DIR],
+  ],
+  ["@fontsource/instrument-serif/LICENSE", "OFL-Instrument-Serif.txt", [EXTENSION_DIR]],
   ["@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", "geist-latin.woff2", [EXTENSION_DIR, SITE_DIR]],
   [
     "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2",
