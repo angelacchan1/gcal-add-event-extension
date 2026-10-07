@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="personal.css" />
     <link rel="stylesheet" href="product-layout.css" />
     <link rel="stylesheet" href="../ui/login-gate.css" />
+    <link rel="stylesheet" href="../ui/insights.css" />
+    <link rel="stylesheet" href="recap.css" />
   </head>
   <body>
     <div id="reading-progress" aria-hidden="true"></div>
@@ -343,7 +345,8 @@
             <p class="muted" id="workspace-description">A clear space for what's next.</p>
           </div>
           <div class="intro-actions">
-            <a class="button ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">Open Calendar</a
+            <button id="wrapped-button" class="button wrapped-cta" type="button">Your semester, wrapped</button
+            ><a class="button ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">Open Calendar</a
             ><a class="button primary" href="../import/import.html">Add an event</a>
           </div>
         </section>
@@ -422,6 +425,15 @@
               <p id="rhythm-insight"></p>
             </div>
           </div>
+          <section class="year" aria-labelledby="year-title">
+            <div class="section-head">
+              <div>
+                <h3 id="year-title">Your year in events</h3>
+                <p id="year-summary" class="muted small"></p>
+              </div>
+            </div>
+            <div id="year-heatmap"></div>
+          </section>
         </section>
       </div>
       <p id="status" class="message error" role="alert" hidden></p>
@@ -491,6 +503,8 @@
     <script src="../lib/analytics.js"></script>
     <script src="../lib/analytics-store.js"></script>
     <script src="../lib/personal-dashboard.js"></script>
+    <script src="../lib/heatmap.js"></script>
+    <script src="../lib/wrapped.js"></script>
     <script src="../dashboard/charts.js"></script>
     <script src="experience.js"></script>
     <script src="../lib/date-parser.js"></script>
@@ -499,5 +513,6 @@
     <script src="../lib/calendar-url.js"></script>
     <script src="feature-demo.js"></script>
     <script src="personal.js"></script>
+    <script src="recap.js"></script>
   </body>
 </html>

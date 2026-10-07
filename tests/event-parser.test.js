@@ -107,6 +107,15 @@ describe("parseEvent: repeating events", () => {
     assert.deepEqual(draft.repeat, { freq: "WEEKLY", interval: 1, byDay: ["MO", "WE", "FR"], until: "2026-12-10" });
   });
 
+  test("starts on whichever named weekday comes first", () => {
+    const wednesday = new Date(2026, 9, 7, 12, 0);
+    const draft = parseEvent("Yoga club meets every Tuesday and Thursday at 7am until Dec 10", wednesday);
+    assert.equal(draft.date, "2026-10-08", "Thursday comes before next Tuesday");
+    assert.deepEqual(draft.repeat.byDay, ["TU", "TH"]);
+    const starting = parseEvent("Yoga every Tuesday and Thursday 7am starting Oct 20", wednesday);
+    assert.equal(starting.date, "2026-10-20", "a written start date still wins");
+  });
+
   test("uses a date span as the repeat window", () => {
     const draft = parseEvent("Office hours every Wednesday 2pm, Oct 7 – Dec 9", NOW);
     assert.deepEqual([draft.date, draft.endDate, draft.repeat.until], ["2026-10-07", "2026-10-07", "2026-12-09"]);

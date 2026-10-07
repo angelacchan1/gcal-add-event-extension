@@ -1,7 +1,9 @@
 /**
  * The steps every capture shares, used by the page scripts (highlight,
- * screenshot, image) and the "Add from an image or text" page:
- * suggest categories, check for duplicates, and open Google Calendar.
+ * screenshot, image), the popup, and the "Add from an image or text" page:
+ * suggest categories, check for duplicates and conflicts, and add to Google
+ * Calendar (with one click when it's connected, otherwise in a filled-in tab),
+ * with Undo.
  *
  * Talks to the background worker, which keeps the stored data; pages never
  * read analytics or learned categories themselves.
@@ -9,7 +11,9 @@
 (function (global) {
   "use strict";
 
-  const { categories, calendarUrl, settings } = global.SnapCal;
+  const { categories, calendarUrl, settings, travel } = global.SnapCal;
+  // These failures mean one-click add isn't available right now, so events open in Calendar tabs instead.
+  const FALL_BACK_CODES = ["auth", "scope", "setup"];
 
   // After the extension is reloaded or updated, pages opened before can't reach it any more.
   const UPDATED_MESSAGE = "GCal Add Event was just updated. Refresh this page (⌘R or Ctrl+R) and try again.";
@@ -75,26 +79,117 @@
   }
 
   /**
-   * Opens each event in Google Calendar through the background worker (which
-   * avoids popup blockers) and logs it.
-   *
-   * @param {object[]} events
-   * @param {"highlight"|"screenshot"|"image"|"text"} source
+   * A message's failure as an Error that keeps the background's `code`.
+   * @param {any} response
+   * @param {string} fallback
    */
-  async function sendToCalendar(events, source) {
+  function failure(response, fallback) {
+    return Object.assign(new Error(response?.error ?? fallback), { code: response?.code ?? "" });
+  }
+
+  /**
+   * How events will be added: `connected` is true when one-click add is on and working.
+   * @returns {Promise<{ preferences: any, connected: boolean, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> }>}
+   */
+  async function calendarStatus() {
+    try {
+      const response = await send({ type: "CALENDAR_STATUS" });
+      if (response?.ok) return response;
+    } catch {
+      // Falls through to the filled-in tab.
+    }
+    return {
+      preferences: { addMode: "tab", travel: { autoOn: false, minutes: 15 }, reminders: {} },
+      connected: false,
+      calendars: [],
+    };
+  }
+
+  /**
+   * Opens each event (and its travel block) in a filled-in Google Calendar tab, through the
+   * background worker (which avoids popup blockers), and logs it.
+   * @param {object[]} events
+   * @param {string} source
+   */
+  async function openInTabs(events, source) {
     // Build every link first, so one bad event can't leave the others half-added.
-    const urls = events.map((event) => calendarUrl.buildCalendarUrl(event));
-    for (const [position, event] of events.entries()) {
+    const tabs = events.flatMap((event) => {
+      const block =
+        /** @type {any} */ (event).travelMinutes > 0
+          ? travel.travelEvent(event, /** @type {any} */ (event).travelMinutes)
+          : null;
+      return [
+        { url: calendarUrl.buildCalendarUrl(event), event, kind: "event" },
+        ...(block ? [{ url: calendarUrl.buildCalendarUrl(block), event: block, kind: "travel" }] : []),
+      ];
+    });
+    for (const [position, tab] of tabs.entries()) {
       const response = await send({
         type: "OPEN_CALENDAR",
-        url: urls[position],
-        event,
+        url: tab.url,
+        event: tab.event,
+        kind: tab.kind,
         source,
         position,
         // Lets the background learn when the user changes a suggested category.
-        suggestedCategory: /** @type {any} */ (event).suggestedCategory,
+        suggestedCategory: /** @type {any} */ (tab.event).suggestedCategory,
       });
-      if (!response?.ok) throw new Error(response?.error ?? "Couldn't open Google Calendar. Try again.");
+      if (!response?.ok) throw failure(response, "Couldn't open Google Calendar. Try again.");
+    }
+  }
+
+  /**
+   * Adds events to Google Calendar: with one click when it's connected (falling back to tabs if that
+   * stops working), otherwise in filled-in tabs. Each event may carry `travelMinutes`.
+   *
+   * @param {object[]} events
+   * @param {"highlight"|"screenshot"|"image"|"text"} source
+   * @param {{ calendarId?: string, colorId?: string }} [options] the card's calendar and color picks
+   * @returns {Promise<{ mode: "direct"|"tab", created?: Array<{ id: string, calendarId: string, htmlLink: string }>,
+   *   recordIds?: string[], events: object[], fallbackReason?: string }>}
+   */
+  async function sendToCalendar(events, source, { calendarId, colorId } = {}) {
+    const status = await calendarStatus();
+    let fallbackReason = "";
+    if (status.preferences.addMode === "direct") {
+      const response = await send({ type: "ADD_EVENTS", events, source, calendarId, colorId });
+      if (response?.ok) return { mode: "direct", created: response.created, recordIds: response.recordIds, events };
+      if (!FALL_BACK_CODES.includes(response?.code))
+        throw failure(response, "Couldn't add to Google Calendar. Try again.");
+      fallbackReason = response.error;
+    }
+    await openInTabs(events, source);
+    return { mode: "tab", events, fallbackReason };
+  }
+
+  /**
+   * Undoes a one-click add: deletes the events from Google Calendar and forgets them.
+   * @param {{ created?: object[], recordIds?: string[], events?: object[] }} result what sendToCalendar returned
+   */
+  async function undoAdd(result) {
+    const response = await send({
+      type: "UNDO_ADD",
+      created: result.created ?? [],
+      recordIds: result.recordIds ?? [],
+      events: (result.events ?? []).map((event) => ({
+        title: /** @type {any} */ (event).title,
+        date: /** @type {any} */ (event).date,
+      })),
+    });
+    if (!response?.ok) throw failure(response, "Couldn't undo. Delete the event in Google Calendar.");
+  }
+
+  /**
+   * "You have Chem lab then" when one-click add is on; "" otherwise or if the check fails.
+   * @param {object} event
+   * @param {string} [calendarId]
+   */
+  async function findConflicts(event, calendarId) {
+    try {
+      const response = await send({ type: "CALENDAR_CONFLICTS", event, calendarId });
+      return response?.ok ? String(response.message ?? "") : "";
+    } catch {
+      return "";
     }
   }
 
@@ -136,7 +231,10 @@
   (global.SnapCal ??= {}).calendarActions = {
     withCategories,
     findEarlierCopy,
+    calendarStatus,
     sendToCalendar,
+    undoAdd,
+    findConflicts,
     loadTheme,
     loadDirectPreferences,
     readTextInImage,

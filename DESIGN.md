@@ -68,18 +68,33 @@ Each surface, described the way a design prompt would: screen, elements, style, 
 **Event card (floating on any page).** Header with an ink app mark, a mono "ADD TO GOOGLE CALENDAR" label with a
 sky dot, and where the details came from; a screenshot preview; a pager for several events; a large title; a
 plain-English summary with a mono "IN 12 DAYS" tag; start, end, time zone, repeat, place, category, and notes;
-"Check before adding" warnings; and a footer with Cancel, Add all, and an ink Add to Calendar. Calm and organized:
-it should feel like confirming, not filling in a form.
+"Check before adding" warnings; and a footer with Cancel, Share, Add all, and an ink Add to Calendar. Calm and
+organized: it should feel like confirming, not filling in a form.
+
+- **Glass:** the card is frosted (84% surface over a 24px blur); the four Google colors appear only as a 3px stripe
+  across its top. Everything else stays black and white.
+- **Motion:** it springs open (scale and blur settle with a slight overshoot) while fields arrive one after another,
+  all within about 0.6s; after Add it becomes a calendar tile for the day and flies to the toolbar.
+- **Unsure fields** get a soft amber underline and an "Also mentioned: …" pill that cycles the alternatives.
+- **Scrub labels:** Starts/Ends have a dotted underline and an ew-resize cursor; dragging shows a time bubble.
+- **One-click mode** adds a "One-click add" chip, Calendar and Color pickers, and a reminders line; a dark glass
+  "Added · Undo · Open" toast follows.
 
 **Selection tool.** The page dims slightly; the event under the pointer gets a sky outline and an ink label naming
 it ("Career Fair · Tue, Oct 20, 1:00 PM · CLICK"). After a drag, the box gets square handles and a small white
 toolbar. Quiet, precise, out of the way.
 
-**Toolbar menu.** Two choices as rows (the main one with an ink icon), a quick-add field, a tip, and footer links.
-A menu, not an app.
+**Toolbar menu.** A large "What's happening?" quick-add field that shows what it understood as colored chips (title,
+day, time, place), two capture tiles (the main one ink), the last few events added, and footer links. Glass on a
+black-and-white base, with the Google colors as dots. A menu, not an app.
 
-**Image and text page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text box on the
-left, the event card on the right. Welcoming and clear about privacy.
+**Settings.** One huge headline ("Make it yours.") with a Google-color gradient word, then grouped cards of rows
+like a phone's settings: segmented controls with a sliding pill, switches, color swatches, and reminder chips.
+
+**Image, text, or syllabus page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text
+box on the left, the event card on the right. Syllabus mode widens the right column into a timeline grouped by
+month, each row color-coded by kind (exam red, quiz amber, deadline blue, day off green, lecture gray). Welcoming and
+clear about privacy.
 
 **Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas
 (`#f4f1fa`), with a dark "clay at night" version (`#15121d`) that follows the Auto/Light/Dark setting. Candy accents:
@@ -99,23 +114,24 @@ both bundled in `vendor/fonts/`.
 - Text never goes lighter than `#635f69` (light) or `#a9a3b4` (dark); `tests/dashboard-colors.test.js` checks every
   text and chart color against every background. Gradient text is used only for the giant number.
 
-**Website.** A dark "label" style, interactive and bold. Ground `#0a0c0e`, bone ink `#ede7dc`, and two accents
-taken from the hero photo: amber `#e8913c` (the events page) and sky `#38bdf8` (the extension's card). The accents
-stay in type, dots, and rules, never filled areas. **Syne** (a wide display face, SIL Open Font License, served from
-`site/assets/fonts/`) for headings; Geist for text, with small labels uppercase at 0.14em tracking.
+**Website.** Apple-style: huge type (Geist, 750 weight, tight tracking), one idea per screen, generous space, and
+frosted glass. Black-and-white (light `#fbfbfd` / dark `#000000`, following the system), with the four Google colors
+only in the gradient headline, the spec numbers, and small accents.
 
-- **Portal hero:** a sticky stage where two panels part as you scroll, uncovering a real screenshot of the
-  extension; the wordmark grows while its tracking tightens and its halves travel to the edges. Everything is
-  bound to scroll position, so it closes again when you scroll back up.
-- **Statement:** one sentence with an amber phrase, an outlined numeral, and a flyer disc that drifts and turns
-  with scroll.
-- **Ways in:** a deck of real screenshots you can throw aside by dragging, or flip with ← → (and the dots).
-- **What's inside, What it reads:** hairline-ruled rows and a table of real parser results (checked against the
-  parser; no invented numbers, quotes, or badges).
-- **Close:** install steps, buttons, and the wordmark cropped by the bottom of the page.
+- **Scroll story:** a pinned stage over about four screens. As you scroll, the flyer's details are highlighted, the
+  card slides out and fills in field by field, then shrinks into a week view where the event lands on Friday with a
+  small overshoot. Bound to scroll position, so it rewinds when you scroll back.
+- **Statement:** one sentence, two tones.
+- **Bento grid:** nine tiles of different sizes; each plays a small animation when it scrolls into view and again on
+  hover or focus (the highlight sweeps, the screenshot box draws itself, letters come into focus, the syllabus
+  rows slide in, the day flies to the calendar, the QR code pops in, a dot travels to the pin, a number counts up).
+- **Playground:** a big text box and a card that fills in live from the real parser, with the real Calendar link.
+- **Spec sheet:** black, three giant numbers sized to their column, and a row of small facts.
+- **Privacy:** a gradient lock and three plain sentences.
+- **Dock:** a glass download pill that appears after the story and hides at the download section; the nav turns
+  to frosted glass after scrolling, and to dark glass over the black spec sheet.
 
-With reduced motion or without JavaScript, the page renders finished: the portal open, every section shown, and
-the deck as a grid. Only the deck cards have a drop shadow.
+With reduced motion or without JavaScript, the page renders finished: the story's last frame, every section shown.
 
 ## Accessibility checklist
 

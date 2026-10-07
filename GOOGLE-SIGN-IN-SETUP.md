@@ -17,7 +17,7 @@ This adds a public key to `manifest.json` and prints the extension ID. Keep that
 1. Sign in to [Google Cloud Console](https://console.cloud.google.com/) as the owner. Create or select a project.
 2. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). Complete the app's branding, contact email, and audience setup.
 3. For testing, choose an external audience and add your teammates' Google email addresses as test users. Include `angelacchan1@gmail.com`.
-4. In **Data Access**, configure the identity scopes `openid`, `email`, and `profile`. No Calendar read/write scope is required.
+4. In **Data Access**, configure the identity scopes `openid`, `email`, and `profile`. Dashboard sign-in needs nothing else; optional one-click add needs two Calendar scopes (step 5).
 5. Open [Clients](https://console.cloud.google.com/auth/clients), click **Create client**, and choose **Chrome Extension**.
 6. Enter a client name and the extension ID printed in step 1. Create it and note its **Client ID**. A client secret is not needed in the extension.
 
@@ -66,3 +66,29 @@ Check all of these before considering login live:
 New events sent while signed in are associated with that Google account. The server stores the account's Google subject ID and event date/category/capture metadata; it never stores event titles, screenshots, locations, or times. Names and personal preferences remain local, keyed by account. Signed-out captures remain local and do not get assigned to an account later.
 
 The local extension code and local storage can be inspected by whoever controls the computer. The access boundary for account data and admin server statistics is server-side authorization, not hiding links or the old local passcode.
+
+## 5. Turn on one-click add (optional)
+
+One-click add puts events straight into the user's Google Calendar (instead of opening a filled-in tab), with
+reminders, colors, a conflict check, and Undo. It uses the same OAuth client; the requests go from the user's browser
+straight to Google, not through the Worker.
+
+1. In the same Google Cloud project, open **APIs & Services → Library**, search for **Google Calendar API**, and
+   choose **Enable**.
+2. In **Google Auth Platform → Data Access**, choose **Add or remove scopes** and add:
+   - `https://www.googleapis.com/auth/calendar.events` (add events, and read the time being added for conflicts)
+   - `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (list calendars to pick one)
+3. Save. While the app is in **Testing**, only the test users from step 2 can connect, and Google shows them an
+   "unverified app" screen first; that's expected. Publishing to everyone requires Google's verification for these
+   scopes.
+4. Reload the extension, open **Settings** from the toolbar menu, and choose **One-click add**. Allow both boxes on
+   Google's screen.
+
+Check before considering it live:
+
+- The card shows **One-click add**, lists your calendars, and the event appears in Google Calendar right after Add.
+- **Undo** in the toast removes it; a time that overlaps another event shows "You have … then".
+- **Disconnect** in Settings switches back to opening a tab.
+
+If Google answers "access not configured", the Calendar API isn't enabled yet (step 1); the extension falls back to
+opening a filled-in tab and says so.

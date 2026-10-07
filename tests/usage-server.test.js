@@ -189,6 +189,30 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     assert.equal((await (await read(TOKEN)).json()).length, 1);
   });
 
+  test("deletes one record (Undo) only from the signed-in account", async () => {
+    const insert = env.DB.database.prepare(
+      "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, '{}')"
+    );
+    insert.run("100", "undo-me", "2026-10-01");
+    insert.run("100", "keep-me", "2026-10-01");
+    insert.run("200", "undo-me", "2026-10-01");
+    const remove = (id, token = TOKEN) =>
+      worker.default.fetch(
+        new Request(`https://usage.example/v1/me/events?id=${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env
+      );
+    assert.equal((await remove("undo-me")).status, 204);
+    assert.equal((await remove("bad id!")).status, 400);
+    const ids = env.DB.database.prepare("SELECT account_id, id FROM account_events ORDER BY account_id, id").all();
+    assert.deepEqual(
+      ids.map((row) => `${row.account_id}:${row.id}`),
+      ["100:keep-me", "200:undo-me"]
+    );
+  });
+
   test("keeps only each account's newest records", async () => {
     const insert = env.DB.database.prepare(
       "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, '{}')"

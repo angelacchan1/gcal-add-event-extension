@@ -1,0 +1,103 @@
+/**
+ * How events reach Google Calendar, chosen on the settings page:
+ *  - addMode "tab" (the default): open a filled-in Calendar tab, as before.
+ *  - addMode "direct": one click adds the event (needs Calendar access, granted on the settings page),
+ *    into the chosen calendar, with the chosen color, reminder presets, and a conflict check.
+ * Plus the travel-time block for events at an address. The storage area is injected so tests use a fake.
+ */
+(function (global) {
+  "use strict";
+
+  /** @type {typeof import("./reminders.js")} */
+  const reminders = typeof require === "function" ? require("./reminders.js") : global.SnapCal.reminders;
+
+  const STORAGE_KEY = "calendarPreferences";
+  const ADD_MODES = Object.freeze(["tab", "direct"]);
+  // Google Calendar's event colors are "1" to "11"; "" keeps the calendar's own color.
+  const COLOR_IDS = Object.freeze(["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
+  const TRAVEL_MINUTES = Object.freeze([5, 10, 15, 20, 30, 45, 60, 90]);
+  const MAX_CALENDAR_ID_LENGTH = 300;
+
+  /**
+   * @typedef {{
+   *   addMode: "tab"|"direct",
+   *   calendarId: string,
+   *   colorId: string,
+   *   checkConflicts: boolean,
+   *   travel: { autoOn: boolean, minutes: number },
+   *   reminders: Record<string, number[] | null>,
+   * }} CalendarPreferences
+   */
+
+  /** @returns {CalendarPreferences} */
+  const defaults = () => ({
+    addMode: "tab",
+    calendarId: "primary",
+    colorId: "",
+    checkConflicts: true,
+    travel: { autoOn: false, minutes: 15 },
+    reminders: reminders.sanitizePresets(null),
+  });
+
+  /**
+   * Fills in defaults and drops anything unexpected.
+   * @param {unknown} raw
+   * @returns {CalendarPreferences}
+   */
+  function sanitize(raw) {
+    const value = raw && typeof raw === "object" ? /** @type {Record<string, any>} */ (raw) : {};
+    const base = defaults();
+    const calendarId =
+      typeof value.calendarId === "string" &&
+      value.calendarId.trim() &&
+      value.calendarId.length <= MAX_CALENDAR_ID_LENGTH
+        ? value.calendarId.trim()
+        : base.calendarId;
+    const travel = value.travel && typeof value.travel === "object" ? value.travel : {};
+    return {
+      addMode: ADD_MODES.includes(value.addMode) ? value.addMode : base.addMode,
+      calendarId,
+      colorId: COLOR_IDS.includes(value.colorId) ? value.colorId : base.colorId,
+      checkConflicts: typeof value.checkConflicts === "boolean" ? value.checkConflicts : base.checkConflicts,
+      travel: {
+        autoOn: typeof travel.autoOn === "boolean" ? travel.autoOn : base.travel.autoOn,
+        minutes: TRAVEL_MINUTES.includes(travel.minutes) ? travel.minutes : base.travel.minutes,
+      },
+      reminders: reminders.sanitizePresets(value.reminders),
+    };
+  }
+
+  /**
+   * @param {{ get(key: string): Promise<Record<string, any>>, set(items: Record<string, any>): Promise<void> }} storageArea
+   */
+  function createPreferencesStore(storageArea) {
+    /** @returns {Promise<CalendarPreferences>} */
+    async function get() {
+      const stored = await storageArea.get(STORAGE_KEY);
+      return sanitize(stored[STORAGE_KEY]);
+    }
+
+    /**
+     * Saves changes, refusing values the settings page never offers.
+     * @param {Partial<CalendarPreferences>} changes
+     * @returns {Promise<CalendarPreferences>}
+     */
+    async function update(changes) {
+      if ("addMode" in changes && !ADD_MODES.includes(changes.addMode))
+        throw new Error("Unknown way of adding events.");
+      if ("colorId" in changes && !COLOR_IDS.includes(changes.colorId)) throw new Error("Unknown event color.");
+      if ("travel" in changes && !TRAVEL_MINUTES.includes(changes.travel?.minutes)) {
+        throw new Error("Pick a travel time from the list.");
+      }
+      const next = sanitize({ ...(await get()), ...changes });
+      await storageArea.set({ [STORAGE_KEY]: next });
+      return next;
+    }
+
+    return { get, update };
+  }
+
+  const api = { STORAGE_KEY, ADD_MODES, COLOR_IDS, TRAVEL_MINUTES, defaults, sanitize, createPreferencesStore };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else (global.SnapCal ??= {}).calendarPreferences = api;
+})(globalThis);

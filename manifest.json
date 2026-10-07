@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "GCal Add Event Extension",
-  "version": "0.6.0",
-  "description": "Add events to Google Calendar from text or images. Capture without sign-in; dashboards require Google login.",
+  "version": "0.7.0",
+  "description": "Add events to Google Calendar from text, images, or a whole syllabus. One-click add is optional; capture needs no sign-in.",
   "minimum_chrome_version": "123",
   "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen", "identity"],
   "oauth2": {

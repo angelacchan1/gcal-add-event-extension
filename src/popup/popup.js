@@ -1,15 +1,22 @@
 /**
- * Toolbar popup: start a capture on this page, open the "Add from an image
- * or text" page (also by pasting an image here or typing a quick event),
- * the "Share anonymous usage count" switch, and links to the privacy page
- * and the personal dashboard.
+ * Toolbar popup: a quick-add field that shows what it understood as you type
+ * (and adds with one click when Google Calendar is connected), start a capture
+ * on this page, open the "Add from an image, text, or syllabus" page (also by
+ * pasting an image here), the last few events added (kept in memory only), the
+ * "Share anonymous usage count" switch, and links to settings, the privacy
+ * page, and the personal dashboard.
  */
 (function () {
   "use strict";
 
-  const { imageInput, settings, usageConfig } = globalThis.SnapCal;
+  const { imageInput, settings, usageConfig, eventParser, calendarActions, calendarUrl, recentCaptures, recurrence } =
+    globalThis.SnapCal;
   const IMPORT_PAGE = "src/import/import.html";
   const PRIVACY_PAGE = "site/privacy.html";
+  const SETTINGS_PAGE = "src/settings/settings.html";
+  const PREVIEW_DELAY_MS = 120;
+  const recent = recentCaptures.createRecentCaptures(chrome.storage.session);
+  let oneClick = false;
   const settingsStore = settings.createSettingsStore(chrome.storage.local);
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
@@ -119,12 +126,177 @@
       $("import-button").disabled = false;
     }
   });
-  $("quick-form").addEventListener("submit", (event) => {
+  // ---------- Quick add ----------
+
+  const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+  /** @param {string} iso */
+  const dayLabel = (iso) => {
+    const [year, month, day] = iso.split("-").map(Number);
+    return dayFormat.format(new Date(year, month - 1, day));
+  };
+  /** @param {string} time HH:MM */
+  const timeLabel = (time) => timeFormat.format(new Date(`2000-01-01T${time}:00`));
+
+  /** @param {string} className @param {string} text @param {number} index */
+  function chip(className, text, index) {
+    const node = document.createElement("span");
+    node.className = `chip ${className}`;
+    node.style.setProperty("--i", String(index));
+    const label = document.createElement("span");
+    label.textContent = text;
+    node.append(label);
+    return node;
+  }
+
+  /** The draft the quick-add text gives, or null when it's empty. */
+  function quickDraft() {
+    const text = $("quick-input").value.trim();
+    return text ? eventParser.parseEvent(text) : null;
+  }
+
+  /** Shows what was understood: title, day, time, place, and repeat, as chips. */
+  function updatePreview() {
+    const draft = quickDraft();
+    const chips = [];
+    if (draft) {
+      if (draft.title) chips.push(["title", draft.title]);
+      chips.push(draft.date ? ["when", dayLabel(draft.date)] : ["missing", "No date yet"]);
+      if (draft.date) chips.push(["time", draft.startTime ? timeLabel(draft.startTime) : "All day"]);
+      if (draft.location) chips.push(["place", draft.location]);
+      if (draft.repeat) chips.push(["when", recurrence.describeRecurrence(draft.repeat, draft.date)]);
+    }
+    $("quick-preview").replaceChildren(...chips.map(([kind, text], index) => chip(kind, text, index)));
+    const ready = draft && calendarUrl.canOpenDirectly(draft);
+    $("quick-hint").textContent = !draft
+      ? "Type an event. Press Enter to review it."
+      : oneClick && ready
+        ? "Enter adds it to Google Calendar. Shift+Enter to review first."
+        : ready
+          ? "Enter opens it to check and add."
+          : "Add a name and a day, or press Enter to fill in the rest.";
+  }
+
+  let previewTimer = 0;
+  $("quick-input").addEventListener("input", () => {
+    clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(updatePreview, PREVIEW_DELAY_MS);
+    $("quick-done").hidden = true;
+  });
+
+  /** @type {any} */
+  let lastAdded = null;
+  let reviewNext = false;
+
+  /** One-click add straight from the popup; false when it should open for review instead. */
+  async function addDirectly(text) {
+    const draft = eventParser.parseEvent(text);
+    if (!oneClick || !calendarUrl.canOpenDirectly(draft)) return false;
+    const [withCategory] = await calendarActions.withCategories([draft]);
+    const result = await calendarActions.sendToCalendar([withCategory], "text");
+    if (result.mode !== "direct") return true; // it opened in a Calendar tab instead
+    lastAdded = result;
+    $("quick-done-text").textContent = "Added to Google Calendar";
+    $("quick-undo").hidden = false;
+    const link = result.created?.[0]?.htmlLink ?? "";
+    $("quick-open").hidden = !link;
+    if (link) $("quick-open").href = link;
+    $("quick-done").hidden = false;
+    $("quick-input").value = "";
+    updatePreview();
+    await showRecent();
+    return true;
+  }
+
+  $("quick-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const text = $("quick-input").value.trim();
     if (!text) return $("quick-input").focus();
-    openImportPage({ kind: "text", text });
+    const review = reviewNext;
+    reviewNext = false;
+    $("quick-submit").disabled = true;
+    try {
+      if (review || !(await addDirectly(text))) await openImportPage({ kind: "text", text });
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      $("quick-submit").disabled = false;
+    }
   });
+  // Shift+Enter always opens the card to review first.
+  $("quick-input").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.shiftKey) {
+      reviewNext = true;
+      event.preventDefault();
+      $("quick-form").requestSubmit();
+    }
+  });
+  $("quick-undo").addEventListener("click", async () => {
+    if (!lastAdded) return;
+    $("quick-undo").disabled = true;
+    try {
+      await calendarActions.undoAdd(lastAdded);
+      $("quick-done-text").textContent = "Removed from Google Calendar";
+      $("quick-undo").hidden = true;
+      $("quick-open").hidden = true;
+      lastAdded = null;
+      await showRecent();
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      $("quick-undo").disabled = false;
+    }
+  });
+
+  // ---------- Recent (in memory until Chrome closes) ----------
+
+  async function showRecent() {
+    let items = [];
+    try {
+      items = await recent.list();
+    } catch {
+      // Without session storage the list just stays hidden.
+    }
+    $("recent").hidden = items.length === 0;
+    $("recent-list").replaceChildren(
+      ...items.map((item) => {
+        const [year, month, day] = item.date.split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        const link = document.createElement("a");
+        link.href = item.link || `https://calendar.google.com/calendar/r/day/${year}/${month}/${day}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        const badge = document.createElement("span");
+        badge.className = "recent-day";
+        badge.setAttribute("aria-hidden", "true");
+        const monthLabel = document.createElement("small");
+        monthLabel.textContent = new Intl.DateTimeFormat(undefined, { month: "short" }).format(date);
+        const dayNumber = document.createElement("strong");
+        dayNumber.textContent = String(day);
+        badge.append(monthLabel, dayNumber);
+        const text = document.createElement("span");
+        text.className = "recent-text";
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        const when = document.createElement("span");
+        when.textContent = [dayLabel(item.date), item.startTime ? timeLabel(item.startTime) : "", item.location]
+          .filter(Boolean)
+          .join(" · ");
+        text.append(title, when);
+        link.append(badge, text);
+        const row = document.createElement("li");
+        row.append(link);
+        return row;
+      })
+    );
+  }
+
+  async function showMode() {
+    const status = await calendarActions.calendarStatus();
+    oneClick = status.connected;
+    $("mode-chip").hidden = !oneClick;
+    updatePreview();
+  }
   document.addEventListener("paste", async (event) => {
     const file = imageInput.imageFromClipboard(event);
     if (!file) return; // pasted text goes into the quick-add box as usual
@@ -136,6 +308,9 @@
     }
   });
   $("privacy-button").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL(PRIVACY_PAGE) }));
+  $("settings-button").addEventListener("click", () =>
+    chrome.tabs.create({ url: chrome.runtime.getURL(SETTINGS_PAGE) })
+  );
   $("dashboard-button").addEventListener("click", () => {
     chrome.runtime.openOptionsPage();
     window.close();
@@ -144,6 +319,10 @@
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
   showShortcut();
   checkCurrentPage();
+  showRecent();
+  showMode().catch(() => {
+    // Without the background, quick add opens the review page as before.
+  });
   setUpUsageSwitch().catch(() => {
     // Without settings, the switch stays hidden and the background keeps its last choice.
   });

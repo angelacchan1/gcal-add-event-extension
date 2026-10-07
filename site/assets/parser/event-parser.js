@@ -1,0 +1,259 @@
+/**
+ * Turns the text captured from a page into draft calendar events.
+ * Pure logic: no DOM, no Chrome APIs. Accuracy is measured with
+ * `npm run accuracy` against realistic samples.
+ */
+(function (global) {
+  "use strict";
+
+  const load = (name, file) => (typeof require === "function" ? require(file) : global.SnapCal[name]);
+  /** @type {typeof import("./date-parser.js")} */
+  const dateParser = load("dateParser", "./date-parser.js");
+  /** @type {typeof import("./time-zones.js")} */
+  const timeZones = load("timeZones", "./time-zones.js");
+  /** @type {typeof import("./recurrence.js")} */
+  const recurrence = load("recurrence", "./recurrence.js");
+  /** @type {typeof import("./event-text.js")} */
+  const eventText = load("eventText", "./event-text.js");
+
+  const DEFAULT_DURATION_MINUTES = 60;
+  const MAX_EVENTS = 10;
+  // A date span with daily hours ("Oct 19-20, 9am-4pm") repeats each day; longer spans are one long event.
+  const MAX_DAILY_SPAN_DAYS = 14;
+
+  // Dates on these lines are about the event (deadlines, ticket sales, posts), not when it happens.
+  const SIDE_DATE_LINE =
+    /\b(?:rsvp|register|registration|deadline|due|submit|tickets?|sign[- ]?ups?|apply|applications?|early[- ]bird|on sale|posted|updated|published|edited)\b/i;
+  const NEXT_WEEKDAY = new RegExp(`\\bnext\\s+${dateParser.WEEKDAY_PATTERN}`, "i");
+  const ANY_WEEKDAY = new RegExp(`\\b(?:next\\s+)?${dateParser.WEEKDAY_PATTERN}`, "gi");
+
+  /** @param {string} line */
+  const isSideLine = (line) => SIDE_DATE_LINE.test(line);
+
+  /**
+   * Splits text into trimmed, non-empty lines.
+   * @param {string} text
+   * @returns {string[]}
+   */
+  function toLines(text) {
+    return text
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+  }
+
+  /**
+   * Lines split into sentences, so "Please RSVP by Oct 30." in a paragraph
+   * doesn't hide the event's own date in the sentence before it.
+   * @param {string[]} lines
+   */
+  const sentencesOf = (lines) => lines.flatMap((line) => line.split(/(?<=[.!?])\s+(?=[A-Z])/));
+
+  /** @param {unknown} rawText */
+  const normalize = (rawText) =>
+    String(rawText ?? "")
+      .replace(/\u00a0/g, " ")
+      .trim();
+
+  /** @param {Date} now */
+  const todayIso = (now) => dateParser.formatIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+
+  /** "18:00" → "6:00 PM", for messages. */
+  function clockLabel(time) {
+    const [hours, minutes] = time.split(":").map(Number);
+    return `${((hours + 11) % 12) + 1}:${String(minutes).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
+  }
+
+  /** @param {string} isoDate → "Thu, Oct 15" */
+  function dayLabel(isoDate) {
+    return new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(
+      dateParser.parseIsoDate(isoDate)
+    );
+  }
+
+  /**
+   * Builds one event draft from captured text. Anything the text doesn't
+   * mention is left blank for the user to fill in, and guesses are listed
+   * in `checks` so the card can ask the user to confirm them.
+   *
+   * @param {string} rawText
+   * @param {Date} [now] injectable clock, for tests
+   * @returns {EventDraft}
+   */
+  function parseEvent(rawText, now = new Date()) {
+    const text = normalize(rawText);
+    const lines = toLines(text);
+    /** @type {EventCheck[]} */
+    const checks = [];
+
+    let repeat = recurrence.findRecurrence(text, now);
+    // Read the date from lines about the event itself, skipping "RSVP by Oct 14" and the like,
+    // and from text without the repeat's end ("every Tuesday until Dec 1" starts on a Tuesday).
+    const eventLines =
+      sentencesOf(lines)
+        .filter((sentence) => !isSideLine(sentence))
+        .join("\n") || text;
+    const whenText = repeat ? recurrence.withoutRepeatEnd(eventLines) : eventLines;
+
+    let date = "";
+    let endDate = "";
+    let startTime = "";
+    let endTime = "";
+
+    const dateTimeSpan = dateParser.findDateTimeSpan(whenText, now);
+    if (dateTimeSpan) {
+      // "Oct 17 9:00 AM – Oct 18 5:00 PM": one event across both days.
+      date = dateParser.formatIsoDate(dateTimeSpan.start);
+      endDate = dateParser.formatIsoDate(dateTimeSpan.end);
+      startTime = dateTimeSpan.startTime;
+      endTime = dateTimeSpan.endTime;
+    } else {
+      // If the event's own lines have no date, look at the whole text, still without the repeat's
+      // end ("Club meets MWF 4pm until Dec 10" starts on a Mon/Wed/Fri, not on Dec 10).
+      const wholeWhenText = repeat ? recurrence.withoutRepeatEnd(text) : text;
+      let range = dateParser.findDateRange(whenText, now);
+      if (!range.start && whenText !== wholeWhenText) range = dateParser.findDateRange(wholeWhenText, now);
+      date = range.start ? dateParser.formatIsoDate(range.start) : "";
+      endDate = range.end ? dateParser.formatIsoDate(range.end) : "";
+
+      const time = dateParser.findTimeRange(whenText);
+      startTime = time.start ?? "";
+      endTime = time.end ?? (time.start ? dateParser.addMinutes(time.start, DEFAULT_DURATION_MINUTES) : "");
+      if (time.guessed && startTime) {
+        const times = time.end ? `${clockLabel(startTime)}–${clockLabel(endTime)}` : clockLabel(startTime);
+        checks.push({
+          field: "startTime",
+          message: `“${time.guessed}” didn't say AM or PM, so it's set to ${times}. Check the time.`,
+        });
+      }
+
+      // "Flu shot clinic Oct 19-20, 9am-4pm" happens each day, not nonstop for two days.
+      if (!repeat && date && endDate && startTime && dateParser.daysBetween(date, endDate) <= MAX_DAILY_SPAN_DAYS) {
+        repeat = { freq: "DAILY", interval: 1, byDay: [], until: endDate };
+        endDate = "";
+      }
+    }
+
+    if (repeat) {
+      // "Every Tuesday and Thursday" names the days, not a start: begin on whichever comes first,
+      // unless the text also gives a real date ("starting Oct 20").
+      if (!dateTimeSpan && date && !dateParser.findDateRange(whenText.replace(ANY_WEEKDAY, " "), now).start) date = "";
+      // With a repeat, a span like "Oct 16 – Dec 4" is when it repeats, not one long event.
+      if (endDate && !repeat.until && !dateTimeSpan) repeat = { ...repeat, until: endDate };
+      if (!dateTimeSpan) endDate = "";
+      date = recurrence.firstOccurrenceOnOrAfter(repeat, date || todayIso(now));
+      repeat = recurrence.finishRule(repeat, date);
+    }
+
+    endDate ||= date;
+    // "10pm–2am" (or a default hour that runs past midnight) ends the next day.
+    if (startTime && date && endDate === date && endTime <= startTime) endDate = dateParser.addDays(date, 1);
+
+    const nextWeekday = whenText.match(NEXT_WEEKDAY);
+    if (nextWeekday && date) {
+      checks.push({
+        field: "date",
+        message: `“${nextWeekday[0]}” is set to ${dayLabel(date)}, the week after this one. Check the date.`,
+      });
+    }
+
+    const location = eventText.findLocation(lines);
+    return {
+      title: eventText.findTitle(lines, location, isSideLine),
+      date,
+      startTime,
+      endDate,
+      endTime,
+      allDay: !startTime,
+      timeZone: timeZones.findTimeZone(whenText),
+      location,
+      details: text,
+      repeat,
+      checks,
+    };
+  }
+
+  /** @param {string} line */
+  const hasEventDate = (line, now) => !isSideLine(line) && dateParser.findDateRange(line, now).start !== null;
+
+  /** @param {string} line */
+  function looksLikeTitle(line, now) {
+    return (
+      !hasEventDate(line, now) &&
+      !eventText.isOnlyDateOrTime(line) &&
+      !eventText.BOILERPLATE_LINE.test(line) &&
+      !/^\s*(?:when|date|time|location|where|venue|address|room)\s*:/i.test(line) &&
+      !/^(?:@|📍)/u.test(line) &&
+      !eventText.MEETING_LINK.test(line) &&
+      eventText.findLocation([line]) !== line.trim()
+    );
+  }
+
+  /**
+   * Splits text that lists several events into one block per event. Each
+   * line with an event date starts a new block, taking the title line just
+   * above it along when there is one. Lines above the first event (a list
+   * heading like "Upcoming events") are left out.
+   *
+   * @param {string[]} lines
+   * @param {Date} now
+   * @returns {string[][]}
+   */
+  function splitIntoBlocks(lines, now) {
+    const dateLines = lines.flatMap((line, index) => (hasEventDate(line, now) ? [index] : []));
+    if (dateLines.length < 2) return [lines];
+
+    const starts = dateLines.map((dateLine, k) => {
+      const titleLine = dateLine - 1;
+      const previousDateLine = k === 0 ? -1 : dateLines[k - 1];
+      return titleLine > previousDateLine && looksLikeTitle(lines[titleLine], now) ? titleLine : dateLine;
+    });
+    return starts.map((start, k) => lines.slice(start, starts[k + 1] ?? lines.length));
+  }
+
+  /**
+   * Finds every event in the text. A selection or screenshot of a schedule
+   * gives one draft per event; anything else gives exactly one draft.
+   *
+   * @param {string} rawText
+   * @param {Date} [now]
+   * @returns {EventDraft[]} at least one draft, at most MAX_EVENTS
+   */
+  function parseEvents(rawText, now = new Date()) {
+    const text = normalize(rawText);
+    const merged = [];
+    for (const block of splitIntoBlocks(toLines(text), now)) {
+      const draft = parseEvent(block.join("\n"), now);
+      const previous = merged[merged.length - 1];
+      // The same date and time again is a detail of the event before it, not a new event.
+      if (
+        previous &&
+        previous.draft.date === draft.date &&
+        (!draft.startTime || draft.startTime === previous.draft.startTime)
+      ) {
+        previous.lines.push(...block);
+        previous.draft = parseEvent(previous.lines.join("\n"), now);
+      } else {
+        merged.push({ lines: [...block], draft });
+      }
+    }
+
+    const events = merged.map((entry) => entry.draft).filter((draft) => draft.date);
+    return events.length >= 2 ? events.slice(0, MAX_EVENTS) : [parseEvent(text, now)];
+  }
+
+  /**
+   * Removes a date/time at the start or end of a title:
+   * "Fall Mixer — Fri, Oct 16 · 7pm" → "Fall Mixer", "Oct 16: Hack Night" → "Hack Night".
+   * @param {string} title
+   * @returns {string}
+   */
+  function stripDateFromTitle(title) {
+    return eventText.titleFromLine(title) || title;
+  }
+
+  const api = { parseEvent, parseEvents, stripDateFromTitle, isSideLine, DEFAULT_DURATION_MINUTES, MAX_EVENTS };
+
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else (global.SnapCal ??= {}).eventParser = api;
+})(globalThis);

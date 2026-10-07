@@ -98,14 +98,17 @@
     if (retryImage) readImage(retryImage);
   });
 
-  /** @param {"image"|"text"} name */
+  const TABS = ["image", "text", "syllabus"];
+
+  /** @param {"image"|"text"|"syllabus"} name */
   function selectTab(name) {
-    for (const tab of ["image", "text"]) {
+    for (const tab of TABS) {
       $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
       $(`${tab}-pane`).hidden = tab !== name;
     }
     if (name === "text") $("text-input").focus();
   }
+  const activeTab = () => TABS.find((tab) => $(`tab-${tab}`).getAttribute("aria-selected") === "true");
 
   /** @param {string} message */
   function showError(message) {
@@ -117,6 +120,47 @@
     $("placeholder").hidden = false;
     $("done").hidden = true;
   }
+
+  /**
+   * The "done" panel: opened in a tab, or added with one click (with Undo and a link to the event).
+   * @param {{ mode: "direct"|"tab", created?: Array<{ htmlLink: string }>, events: object[], fallbackReason?: string }} result
+   */
+  function showDone(result) {
+    const count = result.events.length;
+    const direct = result.mode === "direct";
+    $("done-title").textContent = direct
+      ? count === 1
+        ? "Added to Google Calendar"
+        : `Added ${count} events to Google Calendar`
+      : "Opened in Google Calendar";
+    $("done-note").textContent = direct
+      ? "It's in your calendar now. Changed your mind? Undo removes it."
+      : result.fallbackReason || "Check the details there and press Save.";
+    $("undo-button").hidden = !direct;
+    $("undo-button").disabled = false;
+    $("open-added").hidden = !direct || !result.created?.[0]?.htmlLink;
+    if (direct && result.created?.[0]?.htmlLink) $("open-added").href = result.created[0].htmlLink;
+    lastResult = result;
+    $("done").hidden = false;
+  }
+
+  /** @type {any} */
+  let lastResult = null;
+  $("undo-button").addEventListener("click", async () => {
+    if (!lastResult) return;
+    $("undo-button").disabled = true;
+    try {
+      await calendarActions.undoAdd(lastResult);
+      $("done-title").textContent = "Removed from Google Calendar";
+      $("done-note").textContent = "Nothing was kept. You can add it again.";
+      $("undo-button").hidden = true;
+      $("open-added").hidden = true;
+      lastResult = null;
+    } catch (error) {
+      $("done-note").textContent = error.message;
+      $("undo-button").disabled = false;
+    }
+  });
 
   /** @param {string} text */
   function setStatus(text, { busy = false } = {}) {
@@ -138,15 +182,17 @@
    */
   async function showCard(text, { source, readFromImage = false }) {
     const found = eventParser.parseEvents(text);
-    const [drafts, combined, theme] = await Promise.all([
+    const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
       found.length > 1 ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft) : null,
       calendarActions.loadTheme(),
+      calendarActions.calendarStatus(),
     ]);
 
     $("placeholder").hidden = true;
     $("done").hidden = true;
-    let added = false;
+    /** @type {any} */
+    let added = null;
     await eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0,
@@ -155,14 +201,25 @@
       theme,
       container: $("card-slot"),
       findEarlierCopy: calendarActions.findEarlierCopy,
+      calendar,
+      findConflicts: calendarActions.findConflicts,
       onRetry: source === "image" ? () => readImage(retryImage) : null,
-      onSubmit: async (events) => {
-        await calendarActions.sendToCalendar(events, source);
-        added = true;
+      onSubmit: async (events, options) => {
+        const result = await calendarActions.sendToCalendar(events, source, options);
+        // Several adds from one card (one at a time) show up together.
+        added =
+          added && added.mode === result.mode
+            ? {
+                ...result,
+                created: [...(added.created ?? []), ...(result.created ?? [])],
+                recordIds: [...(added.recordIds ?? []), ...(result.recordIds ?? [])],
+                events: [...added.events, ...result.events],
+              }
+            : result;
       },
     });
     // The card closed: either everything was added or the user cancelled.
-    if (added) $("done").hidden = false;
+    if (added) showDone(added);
     else showPlaceholder();
   }
 
@@ -210,17 +267,26 @@
 
   // ---------- Input ----------
 
-  $("tab-image").addEventListener("click", () => selectTab("image"));
-  $("tab-text").addEventListener("click", () => selectTab("text"));
-  for (const tab of ["tab-image", "tab-text"]) {
-    $(tab).addEventListener("keydown", (event) => {
-      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-        const next = tab === "tab-image" ? "text" : "image";
-        selectTab(next);
-        $(`tab-${next}`).focus();
-      }
+  for (const [index, name] of TABS.entries()) {
+    $(`tab-${name}`).addEventListener("click", () => selectTab(/** @type {any} */ (name)));
+    $(`tab-${name}`).addEventListener("keydown", (event) => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      const next = TABS[(index + step + TABS.length) % TABS.length];
+      selectTab(/** @type {any} */ (next));
+      $(`tab-${next}`).focus();
     });
   }
+
+  // Syllabus mode shares the result panel and the "done" panel (with Undo).
+  globalThis.SnapCal.syllabusMode.connect({
+    onShow() {
+      $("placeholder").hidden = true;
+      $("done").hidden = true;
+      eventPanel.closeOpenPanel();
+    },
+    onDone: (result) => showDone(result),
+  });
 
   const dropZone = $("drop-zone");
   dropZone.addEventListener("keydown", (event) => {
@@ -246,9 +312,17 @@
   document.addEventListener("drop", (event) => {
     event.preventDefault();
     dropZone.classList.remove("dragging");
+    // A PDF is always a syllabus; an image on the Syllabus tab is read as one too.
+    const pdf = Array.from(event.dataTransfer?.files ?? []).find((item) => item.type === "application/pdf");
+    if (pdf) {
+      selectTab("syllabus");
+      globalThis.SnapCal.syllabusMode.readFile(pdf);
+      return;
+    }
     const file = imageInput.imageFromDrop(event.dataTransfer);
     const text = event.dataTransfer?.getData("text/plain") ?? "";
-    if (file) readImageFile(file);
+    if (file && activeTab() === "syllabus") globalThis.SnapCal.syllabusMode.readFile(file);
+    else if (file) readImageFile(file);
     else if (text) {
       $("text-input").value = text;
       selectTab("text");
@@ -261,10 +335,13 @@
     const file = imageInput.imageFromClipboard(event);
     if (file) {
       event.preventDefault();
-      readImageFile(file);
+      if (activeTab() === "syllabus") globalThis.SnapCal.syllabusMode.readFile(file);
+      else readImageFile(file);
       return;
     }
-    if (event.target === $("text-input")) return;
+    // Typing fields (the event text, the syllabus box, the card) keep their own pastes.
+    const target = /** @type {HTMLElement} */ (event.target);
+    if (target.closest?.("textarea, input, [contenteditable]") || target.id === "snapcal-event-panel") return;
     const text = event.clipboardData?.getData("text/plain") ?? "";
     if (text.trim()) {
       event.preventDefault();
@@ -316,5 +393,6 @@
   }
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
+  if (location.hash === "#syllabus") selectTab("syllabus");
   takePendingImport();
 })();

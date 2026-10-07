@@ -58,6 +58,10 @@
   ];
   const TABLE_PAGE_SIZE = 12;
   const UPCOMING_DAYS = 7;
+  // While the Users tab is open, its numbers refresh on their own.
+  const LIVE_REFRESH_MS = 30_000;
+  const SPARK_WEEKS = 8;
+  const VERSION_COLORS = ["#4285f4", "#34a853", "#fbbc04", "#ea4335", "#a142f4", "#24c1e0", "#f538a0", "#5f6368"];
   const FAILED_ATTEMPT_DELAY_MS = 600;
   const COUNT_UP_MS = 700;
   const TOAST_MS = 5500;
@@ -312,13 +316,18 @@
       panel.classList.add("entering");
     }
     if (name === "users" && !state.usersStats) loadUsers();
+    scheduleLiveRefresh();
   }
 
   function setUpTabs() {
     const tabs = tabButtons();
     tabs.forEach((tab, index) => {
       tab.title = `${tab.textContent.trim()} (${index + 1})`;
-      tab.addEventListener("click", () => selectTab(tab.dataset.tab));
+      tab.addEventListener("click", () => {
+        // Morph the old tab into the new one (View Transitions), unless motion is reduced.
+        if (reducedMotion.matches || !document.startViewTransition) return selectTab(tab.dataset.tab);
+        document.startViewTransition(() => selectTab(tab.dataset.tab));
+      });
       tab.addEventListener("keydown", (event) => {
         const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
         if (target === undefined) return;
@@ -489,23 +498,33 @@
       '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
   };
 
-  function renderOverview({ rangeSummary, weekSummary, upcomingRecords }) {
+  /**
+   * @param {{ rangeSummary: any, weekSummary: any, upcomingRecords: EventRecord[],
+   *   trends: { weekly: number[], daily: number[], upcoming: number[], topCategory: number[] } }} summaries
+   */
+  function renderOverview({ rangeSummary, weekSummary, upcomingRecords, trends }) {
     const { thisWeek, lastWeek } = weekSummary;
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
     countUp($("total-number"), "total", rangeSummary.total);
     $("total-foot").textContent = `Selected ${state.range}-day period`;
 
-    const metric = (label, value, foot, tab) => {
+    /** A stat card; `series` (oldest first) draws a small trend line under it. */
+    const metric = (label, value, foot, tab, series = null, color = "#4285f4") => {
       const node = el("button", { className: "metric", type: "button" }, [
         el("p", { className: "kpi-label" }, [label]),
         el("p", { className: "stat-value" }, [String(value)]),
         el("p", { className: "stat-foot" }, [foot]),
       ]);
+      if (series && series.some((count) => count > 0)) {
+        const line = charts.sparkline(series, color);
+        line.setAttribute("class", "sparkline metric-spark");
+        node.append(line);
+      }
       node.addEventListener("click", () => selectTab(tab));
       return node;
     };
     $("kpis").replaceChildren(
-      metric("This week", thisWeek, "Current calendar week", "activity"),
+      metric("This week", thisWeek, `Current calendar week · last ${SPARK_WEEKS} weeks`, "activity", trends.weekly),
       metric("Last week", lastWeek, "Previous calendar week", "activity"),
       metric(
         "Weekly change",
@@ -517,14 +536,25 @@
         "Daily average",
         (rangeSummary.total / state.range).toFixed(1),
         "Events per day in this period",
-        "activity"
+        "activity",
+        trends.daily,
+        "#34a853"
       ),
-      metric("Upcoming events", upcomingRecords.length, "Next 7 days · selected category", "calendar"),
+      metric(
+        "Upcoming events",
+        upcomingRecords.length,
+        "Next 7 days · selected category",
+        "calendar",
+        trends.upcoming,
+        "#fbbc04"
+      ),
       metric(
         "Top category",
         rangeSummary.topCategory?.label ?? "—",
         rangeSummary.topCategory ? plural(rangeSummary.topCategory.count, "event") : "No events in this period",
-        "breakdown"
+        "breakdown",
+        trends.topCategory,
+        rangeSummary.topCategory ? categoryColor(rangeSummary.topCategory.id) : "#ea4335"
       ),
       metric("Busiest weekday", rangeSummary.busiestWeekday?.label ?? "—", "By event date in this period", "breakdown")
     );
@@ -826,15 +856,54 @@
         ? `Last ${state.range} days`
         : `${categories.categoryLabel(state.category)}, last ${state.range} days`;
 
+    const chosen = state.records.filter(matchesCategory);
     renderOverview({
       rangeSummary,
       weekSummary,
-      upcomingRecords: analytics.upcoming(state.records.filter(matchesCategory), { now, days: UPCOMING_DAYS }),
+      upcomingRecords: analytics.upcoming(chosen, { now, days: UPCOMING_DAYS }),
+      trends: trendsFor(chosen, filtered, rangeSummary, now),
     });
+    renderYear(chosen);
     renderTrend(rangeSummary);
     renderCalendar(filtered);
     renderBreakdown(rangeSummary, categorySummary, inRange);
     renderRecentTable(filtered);
+  }
+
+  /** Small trend lines for the stat cards. */
+  function trendsFor(chosen, filtered, rangeSummary, now) {
+    const dayOffset = (offset) => isoDayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset));
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const weekly = Array.from({ length: SPARK_WEEKS }, (_, index) => {
+      const start = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - (SPARK_WEEKS - 1 - index) * 7);
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7);
+      return chosen.filter((record) => record.addedOn >= isoDayOf(start) && record.addedOn < isoDayOf(end)).length;
+    });
+    const upcoming = Array.from(
+      { length: 14 },
+      (_, index) => chosen.filter((record) => record.eventDate === dayOffset(index)).length
+    );
+    const top = rangeSummary.topCategory?.id;
+    const topCategory = rangeSummary.byDay.map(
+      ({ day }) => filtered.filter((record) => record.addedOn === day && record.category === top).length
+    );
+    return { weekly, daily: rangeSummary.byDay.map(({ count }) => count), upcoming, topCategory };
+  }
+
+  /** @param {Date} date */
+  const isoDayOf = (date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+  /** The year at a glance (sample events included, so the demo data shows up too). */
+  function renderYear(chosen) {
+    const grid = globalThis.SnapCal.heatmap.yearGrid(chosen.map((record) => ({ addedOn: record.addedOn })));
+    charts.renderHeatmap($("admin-heatmap"), grid, {
+      tooltip,
+      unit: ["event", "events"],
+      formatDay: (day) => fullDayFormatter.format(parseLocalDay(day)),
+    });
+    $("year-caption").textContent =
+      `${plural(grid.total, "event")} on ${plural(grid.activeDays, "day")} in the last year`;
   }
 
   // ---------- Users (usage server) ----------
@@ -874,6 +943,26 @@
     return (await globalThis.SnapCal.googleAuth.session())?.token ?? "";
   }
 
+  let liveTimer = 0;
+  /** Refreshes the Users tab every 30 seconds while it's open and the page is visible. */
+  function scheduleLiveRefresh() {
+    clearTimeout(liveTimer);
+    if (state.tab !== "users") return;
+    liveTimer = window.setTimeout(async () => {
+      if (state.tab === "users" && document.visibilityState === "visible" && state.usersStats) {
+        try {
+          const server = globalThis.SnapCal.authConfig.SERVER;
+          state.usersStats = await usageReporter.fetchStats(server, await readUsageToken());
+          renderUsers(state.usersStats);
+          renderUsersTeaser();
+        } catch {
+          // A failed refresh keeps the last numbers; the next one tries again.
+        }
+      }
+      scheduleLiveRefresh();
+    }, LIVE_REFRESH_MS);
+  }
+
   /** Loads the user counts from the usage server, or explains what's missing. */
   async function loadUsers() {
     const server = globalThis.SnapCal.authConfig.SERVER;
@@ -911,7 +1000,10 @@
     const stat = (label, count, foot, tone) =>
       el("div", { className: "card orb-card static" }, [
         el("span", { className: `orb orb-${tone}`, "aria-hidden": "true" }, [dom.svgIcon(ICONS.users)]),
-        el("p", { className: "kpi-label" }, [label]),
+        el("p", { className: "kpi-label" }, [
+          label === "Active today" ? el("span", { className: "live-dot", "aria-hidden": "true" }) : null,
+          label,
+        ]),
         (() => {
           const value = el("p", { className: "stat-value numeric" }, [String(count)]);
           countUp(value, `users-${label}`, count);
@@ -920,7 +1012,7 @@
         el("p", { className: "stat-foot" }, [foot]),
       ]);
     $("user-stats").replaceChildren(
-      stat("Active today", stats.activeToday, "used the extension today (UTC)", "violet"),
+      stat("Active today", stats.activeToday, "live · refreshes every 30 seconds (UTC day)", "violet"),
       stat("Last 7 days", stats.active7, "different people this week", "pink"),
       stat("Last 30 days", stats.active30, "different people this month", "sky")
     );
@@ -940,12 +1032,44 @@
       { tooltip, unit: ["user", "users"] }
     );
 
+    // One bar split by version, like a storage meter: who's on which release.
+    const versionTotal = stats.versions.reduce((sum, entry) => sum + entry.users, 0);
+    $("versions-stack").setAttribute(
+      "aria-label",
+      stats.versions.map(({ version, users }) => `Version ${version}: ${percentOf(users, versionTotal)}%`).join(", ") ||
+        "No versions in use"
+    );
+    $("versions-stack").replaceChildren(
+      ...stats.versions.map(({ version, users }, index) => {
+        const color = VERSION_COLORS[index % VERSION_COLORS.length];
+        const part = el("span", {
+          className: "version-part",
+          style: { flex: String(users), background: color, "--delay": `${index * 80}ms` },
+        });
+        part.addEventListener("mouseenter", () =>
+          tooltip.show(part, `Version ${version}`, `${plural(users, "user")} · ${percentOf(users, versionTotal)}%`)
+        );
+        part.addEventListener("mouseleave", tooltip.hide);
+        return part;
+      })
+    );
     const mostUsers = Math.max(1, ...stats.versions.map((entry) => entry.users));
     $("versions-list").replaceChildren(
       ...(stats.versions.length > 0
         ? stats.versions.map(({ version, users }) =>
             el("div", { className: "version-row" }, [
-              el("span", { className: "version-name" }, [`Version ${version}`]),
+              el("span", { className: "version-name" }, [
+                el("span", {
+                  className: "dot",
+                  style: {
+                    background:
+                      VERSION_COLORS[
+                        stats.versions.findIndex((entry) => entry.version === version) % VERSION_COLORS.length
+                      ],
+                  },
+                }),
+                `Version ${version}`,
+              ]),
               el("span", { className: "version-bar", "aria-hidden": "true" }, [
                 el("span", { style: { width: `${(users / mostUsers) * 100}%` } }),
               ]),

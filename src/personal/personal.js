@@ -54,6 +54,11 @@
     $("nav-indicator").style.width = `${rect.width}px`;
     $("nav-indicator").style.transform = `translate(${rect.left - outer.left}px, ${rect.bottom - outer.top - 2}px)`;
   }
+  /** Morphs one view into the next (the View Transitions API), unless motion is off. */
+  function withTransition(update) {
+    if (motionOff() || !document.startViewTransition) return update();
+    document.startViewTransition(update);
+  }
   function selectView(view, addHistory = true) {
     if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
     if ((view === "planner" || view === "activity") && !account) view = "overview";
@@ -89,7 +94,7 @@
   }
   const tabs = [...document.querySelectorAll("[data-view][role='tab']")];
   tabs.forEach((tab) => {
-    tab.addEventListener("click", () => selectView(tab.getAttribute("data-view")));
+    tab.addEventListener("click", () => withTransition(() => selectView(tab.getAttribute("data-view"))));
     tab.addEventListener("keydown", (event) => {
       const key = /** @type {KeyboardEvent} */ (event).key;
       const visibleTabs = tabs.filter((item) => !(/** @type {HTMLElement} */ (item).hidden));

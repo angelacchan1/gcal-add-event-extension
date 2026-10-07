@@ -53,6 +53,16 @@ describe("event history", () => {
     assert.equal(await history.find({ title: "Hack Night", date: "2026-10-23" }), null);
   });
 
+  test("forgets one event after Undo and keeps the others", async () => {
+    const storage = fakeStorage();
+    const history = createEventHistory(storage, createFingerprinter(storage));
+    await history.remember({ title: "Fall Mixer", date: "2026-10-16" }, "2026-10-04");
+    await history.remember({ title: "Hack Night", date: "2026-10-23" }, "2026-10-04");
+    await history.forget({ title: "Fall Mixer", date: "2026-10-16" });
+    assert.equal(await history.find({ title: "Fall Mixer", date: "2026-10-16" }), null);
+    assert.deepEqual(await history.find({ title: "Hack Night", date: "2026-10-23" }), { addedOn: "2026-10-04" });
+  });
+
   test("keeps a bounded number of entries", async () => {
     const storage = fakeStorage();
     const history = createEventHistory(storage, createFingerprinter(storage));

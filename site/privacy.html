@@ -23,25 +23,65 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 5, 2026 · applies to version 0.6</p>
+      <p class="updated">Last updated October 7, 2026 · applies to version 0.7</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
-          Capturing an event does not require an account. Dashboards require Google sign-in. Images are read on your
-          computer. While signed in, event dates, categories, and capture methods are stored on the dashboard server
-          under your Google account ID. Event titles, text, locations, and images are not sent to that server. The
-          separate anonymous usage count can be turned off.
+          Capturing an event does not require an account. Dashboards require Google sign-in. Images and PDFs are read on
+          your computer. While signed in, event dates, categories, and capture methods are stored on the dashboard
+          server under your Google account ID. Event titles, text, locations, and images are not sent to that server. If
+          you turn on one-click add, the extension talks to Google Calendar directly, from your browser. The separate
+          anonymous usage count can be turned off.
         </p>
       </div>
 
       <h2>What happens when you add an event</h2>
       <p>
-        The extension builds a link to Google Calendar's "new event" page with the event's title, date and time, place,
-        repeat, and notes filled in, and opens it in a new tab. Google receives those details when the page opens, and
-        the event is saved to your calendar only if you press Save there. Google's privacy policy covers what happens on
-        Google's side. Dashboard sign-in verifies your Google identity but does not grant access to read your calendar.
+        By default, the extension builds a link to Google Calendar's "new event" page with the event's title, date and
+        time, place, repeat, and notes filled in, and opens it in a new tab. Google receives those details when the page
+        opens, and the event is saved to your calendar only if you press Save there. Google's privacy policy covers what
+        happens on Google's side. Dashboard sign-in verifies your Google identity but does not grant access to your
+        calendar.
       </p>
+
+      <h2 id="one-click">One-click add (optional)</h2>
+      <p>
+        If you connect Google Calendar on the extension's Settings page, pressing Add puts the event straight into your
+        calendar. Chrome asks Google for permission to <strong>see and edit events</strong> and to
+        <strong>see the list of your calendars</strong>, and keeps the access token itself. The extension uses that
+        access only to:
+      </p>
+      <ul>
+        <li>add the events you choose, with the calendar, color, and reminders you picked;</li>
+        <li>list your calendars, so you can pick one;</li>
+        <li>
+          check the time you're adding for overlapping events, so the card can say "You have Chem lab then". Those
+          titles are shown in the card and never stored or sent anywhere else;
+        </li>
+        <li>delete an event you just added, when you press Undo (only events it added in the last 30 minutes).</li>
+      </ul>
+      <p>
+        These requests go directly from your browser to Google. Nothing passes through our server, which never sees your
+        calendar. To stop, choose <strong>Disconnect</strong> in Settings; to remove the access from your Google account
+        too, use <a href="https://myaccount.google.com/connections">Google's connections page</a>.
+      </p>
+
+      <h2>Sharing, Semester Wrapped, and travel time</h2>
+      <ul>
+        <li>
+          <strong>Share</strong> makes a Google Calendar link and its QR code on your computer. The link holds the
+          event's title, time, place, and repeat (not your notes). It goes wherever you send it.
+        </li>
+        <li>
+          <strong>Semester Wrapped</strong> is built from your dashboard records, and its image is drawn on your
+          computer. Nothing is uploaded unless you share the image yourself.
+        </li>
+        <li>
+          <strong>Travel time</strong> adds a "Travel to …" event before events at a street address. It uses only the
+          address already on the card.
+        </li>
+      </ul>
 
       <h2>What the extension reads</h2>
       <ul>
@@ -58,11 +98,14 @@
           <strong>The page's public event information</strong>, if the page publishes it for search engines (many event
           and ticket sites do), so the times and places are exact.
         </li>
-        <li><strong>Images you paste, drop, or choose</strong> in the "Add from an image or text" page.</li>
+        <li>
+          <strong>Images, PDFs, and text you paste, drop, or choose</strong> on the "Add from an image, text, or
+          syllabus" page.
+        </li>
       </ul>
       <p>
-        Text inside pictures is read with an OCR engine (Tesseract) that's built into the extension and runs on your
-        computer. Pictures are never uploaded and never saved.
+        Text inside pictures is read with an OCR engine (Tesseract), and PDFs with PDF.js; both are built into the
+        extension and run on your computer. Pictures and PDFs are never uploaded and never saved.
       </p>
 
       <h2>What it stores, in your browser only</h2>
@@ -94,6 +137,20 @@
           <tr>
             <td>Your theme choice (Auto, Light, or Dark)</td>
             <td>To show the extension the way you like.</td>
+          </tr>
+          <tr>
+            <td>
+              How to add events (a tab or one-click), whether you connected Google Calendar, your calendar, color,
+              reminder presets per category, and travel-time choice
+            </td>
+            <td>The Settings page. No events or calendar data.</td>
+          </tr>
+          <tr>
+            <td>
+              Your last five added events (title, day, time, place, and a link to them), in memory only, cleared when
+              Chrome closes
+            </td>
+            <td>The toolbar menu's Recent list. Never written to disk or sent anywhere.</td>
           </tr>
           <tr>
             <td>An optional display name, weekly event goal, and preferred category</td>
@@ -154,13 +211,19 @@
       <ul>
         <li>No tracking, ads, or selling data.</li>
         <li>No event text or images sent to the dashboard server.</li>
-        <li>No permission to read your Google Calendar or email messages.</li>
+        <li>
+          No access to your Google Calendar unless you connect it for one-click add, and even then, no reading beyond
+          the time you're adding. No access to your email.
+        </li>
         <li>No reading of pages you haven't asked it to read.</li>
       </ul>
 
       <h2>Permissions, in plain words</h2>
       <ul>
-        <li><code>identity</code>: sign in with Google to access dashboards.</li>
+        <li>
+          <code>identity</code>: sign in with Google to access dashboards, and, only if you connect it, Google Calendar
+          for one-click add.
+        </li>
         <li>
           The configured server host permission lets the extension read and save your protected dashboard metadata.
         </li>
@@ -178,6 +241,9 @@
           history, or to forget learned categories.
         </li>
         <li>Turning off <strong>Share anonymous usage count</strong> deletes the random install ID.</li>
+        <li>
+          <strong>Disconnect</strong> in Settings stops one-click add; Google's connections page removes the access.
+        </li>
         <li>Removing the extension from Chrome deletes everything it stored.</li>
       </ul>
     </main>

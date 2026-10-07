@@ -25,6 +25,7 @@
   const SIDE_DATE_LINE =
     /\b(?:rsvp|register|registration|deadline|due|submit|tickets?|sign[- ]?ups?|apply|applications?|early[- ]bird|on sale|posted|updated|published|edited)\b/i;
   const NEXT_WEEKDAY = new RegExp(`\\bnext\\s+${dateParser.WEEKDAY_PATTERN}`, "i");
+  const ANY_WEEKDAY = new RegExp(`\\b(?:next\\s+)?${dateParser.WEEKDAY_PATTERN}`, "gi");
 
   /** @param {string} line */
   const isSideLine = (line) => SIDE_DATE_LINE.test(line);
@@ -134,6 +135,9 @@
     }
 
     if (repeat) {
+      // "Every Tuesday and Thursday" names the days, not a start: begin on whichever comes first,
+      // unless the text also gives a real date ("starting Oct 20").
+      if (!dateTimeSpan && date && !dateParser.findDateRange(whenText.replace(ANY_WEEKDAY, " "), now).start) date = "";
       // With a repeat, a span like "Oct 16 – Dec 4" is when it repeats, not one long event.
       if (endDate && !repeat.until && !dateTimeSpan) repeat = { ...repeat, until: endDate };
       if (!dateTimeSpan) endDate = "";
@@ -248,7 +252,7 @@
     return eventText.titleFromLine(title) || title;
   }
 
-  const api = { parseEvent, parseEvents, stripDateFromTitle, DEFAULT_DURATION_MINUTES, MAX_EVENTS };
+  const api = { parseEvent, parseEvents, stripDateFromTitle, isSideLine, DEFAULT_DURATION_MINUTES, MAX_EVENTS };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).eventParser = api;

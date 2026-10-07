@@ -1,8 +1,9 @@
 # GCal Add Event Extension
 
-A Chrome extension that turns any event you see into a Google Calendar event: on a web page, in a flyer, or in
-a screenshot from another app. Capturing events is free and does not require login. Personal and admin dashboards
-require Google sign-in; admin access is authorized by the server. No Calendar API key is needed.
+A Chrome extension that turns any event you see into a Google Calendar event: on a web page, in a flyer, in a
+screenshot from another app, or in a whole course syllabus. Capturing events is free and does not require login.
+Personal and admin dashboards require Google sign-in; admin access is authorized by the server. No Calendar API key
+is needed; connecting Google Calendar for **one-click add** is optional.
 
 - **Click an event:** open the toolbar menu → **Pick an event on this page** (or press **Control+Shift+4**). The
   event under the pointer lights up with a preview like "Fall Mixer · Fri, Oct 16, 7:00 PM"; click it. Or drag a box
@@ -11,8 +12,10 @@ require Google sign-in; admin access is authorized by the server. No Calendar AP
 - **Screenshot** → right-click → **Screenshot → Review and edit** or **Screenshot → Direct to Google Calendar**, then drag a box around the event.
 - **Right-click a picture** → **Add event from this image → Google Calendar**.
 - **Paste or drop an image, or paste text** (a flyer from your camera roll, a screenshot from another app, an email):
-  toolbar menu → **Add from an image or text**, press **⌘V** in the menu, or type a **Quick add** like
-  "Coffee with Sam Fri 3pm @ Libe Café".
+  toolbar menu → **Image, text, or syllabus**, press **⌘V** in the menu, or type in **What's happening?** at the top
+  of the menu ("Coffee with Sam Fri 3pm @ Libe Café"); it shows what it understood as you type.
+- **A whole syllabus:** drop the PDF or a screenshot on the **Syllabus** tab (or paste the schedule). Every exam,
+  quiz, deadline, and day off appears on a timeline to pick from, then **Add all** (or download one `.ics` file).
 
 Text inside pictures is read with built-in **OCR** that runs on your computer. Event pages that publish their exact
 details (Eventbrite, Meetup, ticket sites, many university calendars) are used for exact times and places.
@@ -26,7 +29,21 @@ Calendar opens pre-filled → **Save**. The card:
   still lets you **Add anyway**, so you never hit a dead end;
 - warns if you **already added** the event;
 - finds every event in a **list** (add them one by one or **Add all**);
-- remembers your **category corrections** for similar events.
+- remembers your **category corrections** for similar events;
+- marks **unsure** dates and times in amber when the text mentions others, with a button to switch to them;
+- lets you **drag the Starts/Ends labels** sideways (or use the arrow keys) to move times in 15-minute steps;
+- offers **Leave 15 min early** for events at a street address, adding a travel block before it;
+- **shares** the event as a Google Calendar link and a QR code (without your notes);
+- springs open, and after Add turns into a calendar tile that flies to the toolbar.
+
+### One-click add (optional)
+
+Connect Google Calendar on the **Settings** page (toolbar menu → Settings) and **Add** puts the event straight into
+your calendar: no tab to check and save. The card then lets you pick the **calendar** and **color**, shows the
+category's **reminders** (exams get a day's and an hour's notice by default; change them per category in Settings),
+warns about **conflicts** ("You have Chem lab then"), and an **Added · Undo · Open** toast follows. Quick add in the
+menu adds with Enter too. Requests go from your browser straight to Google; the owner turns this on once by
+following [step 5 of the Google setup](GOOGLE-SIGN-IN-SETUP.md#5-turn-on-one-click-add-optional).
 
 Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
 
@@ -41,7 +58,12 @@ The image/text import page includes local saved templates and **Export .ics**. S
 reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions with Review/Direct paths;
 its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
 
-A one-page **website** with a demo, install steps, and a **privacy page** lives in [`site/`](site/).
+A one-page **website** (a scroll story, a feature grid, a live playground running the real parser, and install
+steps) and a **privacy page** live in [`site/`](site/).
+
+The dashboards add **Semester Wrapped** (full-screen recap cards for the term, saved as an image made on your
+computer), a **year heatmap**, small **trend lines** in the stat cards, smooth tab changes, and, for the admin, a
+**live** active-today count and a chart of versions in use.
 
 ### At a glance
 
@@ -51,13 +73,17 @@ flowchart TD
     How -->|"Highlight it,<br/>right-click"| Text["The text"]
     How -->|"Click it or<br/>drag a box"| Area["That part of the page"]
     How -->|"Right-click a picture,<br/>or paste or drop an image"| Image["The image"]
+    How -->|"Drop a syllabus<br/>PDF or screenshot"| Syllabus["Syllabus tab"]
     Area --> Read["Text read from the page,<br/>or from the picture with OCR"]
     Image --> Ocr["OCR reads the text<br/>on your computer"]
     Text --> Find["Finds the details: title, date, time,<br/>time zone, place, repeat, category"]
     Read --> Find
     Ocr --> Find
+    Syllabus --> Timeline["Every exam, quiz, deadline,<br/>and day off on a timeline"]
+    Timeline -->|"Add all, or one .ics file"| Calendar
     Find --> Card["Review card: edit anything,<br/>see what to check"]
     Card -->|"Add to Calendar"| Calendar["Google Calendar opens<br/>pre-filled, you click Save"]
+    Card -->|"With one-click add on<br/>(optional, in Settings)"| Direct["Straight into your calendar,<br/>with reminders and Undo"]
     Card -.->|"also saved"| Stats["Only the day, the category,<br/>and how it was captured"]
     Stats -.-> Dashboard["Admin dashboard"]
 ```
@@ -259,7 +285,12 @@ terminal. Then click ↻ on the extension in `chrome://extensions` (and run `npm
 | Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → click the event, or drag and **Enter** |
 | Add highlighted text       | Highlight it → right-click → **Add "…" to Google Calendar** (the shortcut also uses highlighted text)     |
 | Add a picture on the page  | Right-click it → **Add event from this image → Google Calendar**                                          |
-| Add an image or text       | Toolbar menu → **Add from an image or text**, **⌘V** in the menu, or **Quick add**                        |
+| Add an image or text       | Toolbar menu → **Image, text, or syllabus**, **⌘V** in the menu, or **What's happening?**                 |
+| Add a syllabus             | Image, text, or syllabus → **Syllabus** → drop the PDF or a screenshot → pick dates → **Add all**         |
+| Change a time quickly      | Drag the card's **Starts**/**Ends** label sideways, or focus it and use the arrow keys                    |
+| Share an event             | Card → **Share** → **Copy link** or **Save QR code**                                                      |
+| One-click add, reminders   | Toolbar menu → **Settings**                                                                               |
+| Semester Wrapped           | My dashboard → **Your semester, wrapped**                                                                 |
 | Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                          |
 | Add the event              | **Add to Calendar** (or **Add anyway** with warnings), or **Cmd/Ctrl+Enter**                              |
 | Cancel / move the card     | **Esc** / drag it by its blue header                                                                      |
@@ -343,14 +374,17 @@ be used to get around the passcode.
 
 ### What's stored (all in this browser, `chrome.storage.local`)
 
-| Data                                      | Contents                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images. |
-| "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                      |
-| Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                             |
-| Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                |
-| Usage count (`usageReporter`)             | a random install ID and the last day the count was sent; deleted when the user turns the count off                        |
-| Google session (`chrome.storage.session`) | admin's browser only, until the browser closes or they sign out: the Google sign-in used for the Users section            |
+| Data                                      | Contents                                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images.     |
+| "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                          |
+| Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                 |
+| Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                    |
+| Usage count (`usageReporter`)             | a random install ID and the last day the count was sent; deleted when the user turns the count off                            |
+| Google session (`chrome.storage.session`) | admin's browser only, until the browser closes or they sign out: the Google sign-in used for the Users section                |
+| Calendar settings (`calendarPreferences`) | tab or one-click, calendar, color, reminder presets per category, travel time; `calendarConnected` once Calendar is connected |
+| Recent (`chrome.storage.session`)         | the popup's last five added events (title, day, time, place, link); in memory, gone when Chrome closes                        |
+| Undo list (`chrome.storage.session`)      | IDs of events one-click add created in the last 30 minutes, so Undo can't delete anything else                                |
 
 Records saved by older versions (which also held titles, sites, and times) are rewritten without them when the
 extension updates. Fingerprints use SHA-256 with a random per-browser salt, so they can't be turned back into titles.
@@ -379,10 +413,12 @@ deletes anonymous day-by-day rows after 90 days. Personal account history is sep
 
 ## Website
 
-[`site/`](site/) is a static one-page site (`index.html`) plus `privacy.html`: a dark, interactive design with a
-scroll-driven "portal" hero, a deck of screenshots you can throw aside, and a table of real parser results (see
-[DESIGN.md](DESIGN.md#screen-briefs)). The screenshots in `site/assets/` are real captures of the extension. With
-reduced motion or no JavaScript it renders as a finished, static page. To publish it:
+[`site/`](site/) is a static one-page site (`index.html`, `home.css`, `home.js`) plus `privacy.html`. The homepage
+tells the story as you scroll (a flyer is highlighted, the card slides out, the event lands in a week view), then a
+bento grid of features that animate on hover, a **live playground** that runs the extension's own parser on whatever
+you type (and opens the real Google Calendar link), a black spec sheet, the privacy summary, and install steps. A
+glass download bar follows you between the story and the download section. With reduced motion or no JavaScript it
+renders as a finished, static page. To publish it:
 
 ```bash
 npm run package        # writes site/downloads/gcal-add-event-extension.zip (the Download button's file)
@@ -400,7 +436,9 @@ Then upload the `site/` folder to any static host (GitHub Pages, Netlify, or Ver
 - **Guesses are guesses:** AM/PM for unlabeled times, "next Thursday", and how a list splits into events are best
   guesses, which is why the card points them out.
 - Chrome blocks extensions on `chrome://` pages, the Chrome Web Store, and its built-in PDF viewer; the popup offers
-  "Add from an image or text" there instead.
+  "Image, text, or syllabus" there instead (a PDF can be dropped on its Syllabus tab).
+- **Syllabus mode** reads rows with a written day ("Oct 14", "10/14"); weekly patterns without dates ("Tuesdays: lab")
+  are left out. Scanned PDFs are read with OCR, up to 5 pages.
 
 ## How it works
 
@@ -478,7 +516,20 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   font-files.js                 Gets the bundled fonts onto web pages (no network)
   event-history.js              "Already added" check (fingerprints)
   calendar-url.js               Checks the event and builds the Calendar link
-  calendar-actions.js           Steps every capture shares (categories, duplicates, opening Calendar, OCR)
+  calendar-actions.js           Steps every capture shares (categories, duplicates, adding to Calendar, Undo, OCR)
+  calendar-preferences.js       Settings for adding: tab or one-click, calendar, color, reminders, travel time
+  google-calendar.js            One-click add: the Calendar API (events, calendars, conflicts), plain-English errors
+  calendar-auth.js              Chrome's Google token for Calendar (separate from dashboard sign-in), one retry
+  reminders.js                  Reminder presets per category, in words and in the API's shape
+  travel.js                     "Off campus?" and the travel block before an event
+  alternatives.js               Other dates and times the text mentions (the card's unsure fields)
+  share.js                      Share link and QR code (vendor/qr)
+  syllabus.js                   Finds exams, quizzes, deadlines, and days off in a syllabus
+  pdf-text.js                   Reads a PDF's text in lines, on this computer (vendor/pdf)
+  wrapped.js                    Semester Wrapped numbers
+  heatmap.js                    The year heatmap grid
+  recent-captures.js            The popup's Recent list (session storage)
+  calendar-export.js            .ics files (one or many events, with reminders)
   analytics.js                  Minimal analytics records, summaries, sample data, CSV
   analytics-store.js            Record storage (cleans old records; swappable for a server)
   admin-auth.js                 Admin passcode (salted PBKDF2-SHA256)
@@ -493,18 +544,23 @@ src/content/                    Runs inside the web page
   screenshot.js                 Crops the tab capture to the box
   page-events.js                Reads the page's JSON-LD and microdata
   progress.js                   "Reading the text in the image…" indicator
+  card-widgets.js               Card parts: time scrubbing, unsure-field button, share sheet, flight, Added toast
   event-panel.js                The event card (shadow DOM, light/dark, floating or inline)
   main.js                       Wires the steps together for each mode
-src/popup/                      Toolbar menu
-src/import/                     "Add from an image or text" page
+src/popup/                      Toolbar menu: quick add with a live preview, capture tiles, Recent
+src/settings/                   Settings: one-click add, calendar, color, conflicts, reminders, travel time, theme
+src/import/                     "Image, text, or syllabus" page (syllabus-mode.js: the timeline review)
 src/offscreen/                  Hidden page that runs OCR
 src/personal/                   Public product page, personal dashboard, and simulated feature walkthroughs (options page)
 src/dashboard/                  Admin analytics page (verified admin access)
 src/ui/theme.js                 Colors (light and dark), fonts, corners, and shadows, shared by every surface
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
-site/                           Landing page, privacy page, real screenshots
+src/ui/insights.css             Heatmap, stat-card trend lines, smooth tab changes (both dashboards)
+site/                           Homepage (index.html, home.css, home.js), privacy page, screenshots,
+                                assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
+vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), copied by `npm run vendor`
 vendor/fonts/                   Geist and Geist Mono (all pages; also in site/assets/fonts), Nunito and DM Sans (dashboard)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
                                 evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
@@ -550,7 +606,8 @@ npm run typecheck    # TypeScript check of all the JavaScript
 npm run lint         # ESLint
 npm run format       # Prettier
 npm run check        # lint + format check + typecheck + tests (run before committing; CI runs this too)
-npm run vendor       # copy the OCR engine and fonts into vendor/ (only after updating those packages)
+npm run vendor       # copy the OCR engine, fonts, PDF.js, and the QR encoder into vendor/ (after updating them)
+npm run site:parser  # copy the parser into site/assets/parser/ for the homepage playground (a test checks it)
 npm run package      # zip the extension into site/downloads/
 npm run usage-server -- <address|off>   # point the usage count at your server, or turn it off
 ```
@@ -567,4 +624,6 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Anonymous user counts (installs and active users) with a small usage server ([`server/`](server/))
 - [x] Google-authenticated personal dashboards with account-scoped event metadata and server-enforced admin access
 - [x] Review/Direct capture routes, local templates, ICS export, and user-perspective feature walkthroughs
+- [x] One-click add with Undo, conflicts, reminders, colors, travel time; syllabus mode; share links and QR codes
+- [x] Semester Wrapped, year heatmap, live admin counts; quick add with a live preview; Apple-style website
 - [ ] Chrome Web Store listing

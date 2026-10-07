@@ -369,14 +369,21 @@
       if (!address || /\s(?:in|at|on|the|from|to|for|and|or|by)\s/i.test(address[0])) continue;
       const hasDates = line.split(/\s+/).some((token) => classifyToken(token) === "strong");
       if (!hasDates) return tidyPlace(line);
-      const part = line.split(/,\s+|\s+[·|•—–]\s+/).find((piece) => piece.includes(address[0].trim()));
+      // The comma- or dot-separated piece holding the address; on a line with no separators, just the address.
+      const pieces = line.split(/,\s+|\s+[·|•—–]\s+/);
+      const part = pieces.length > 1 ? pieces.find((piece) => piece.includes(address[0].trim())) : null;
       return tidyPlace(part ?? address[0]);
     }
     for (const line of lines) {
       for (const match of line.matchAll(BUILDING_AND_ROOM)) {
-        const [first] = match[1].split(/\s+/);
+        // Every word must be able to name a place: "Midterm Oct 30" is a date, not room 30 of "Midterm Oct".
+        const words = match[1].split(/\s+/);
         const year = Number(match[2]);
-        if (NOT_A_PLACE_NAME.test(first) || (match[2].length === 4 && year >= 1900 && year <= 2099)) continue;
+        if (
+          words.some((word) => NOT_A_PLACE_NAME.test(word)) ||
+          (match[2].length === 4 && year >= 1900 && year <= 2099)
+        )
+          continue;
         return tidyPlace(match[1]);
       }
     }

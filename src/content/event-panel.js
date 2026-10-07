@@ -7,12 +7,18 @@
  *
  * When the capture holds several events, the card pages through them and
  * can add them one at a time or all at once. It also summarizes the event in
- * plain English, warns about events already added, and can be dragged aside.
+ * plain English, warns about events already added and calendar conflicts,
+ * marks fields the text left unsure (with the other dates and times it
+ * mentions), lets you drag the Starts/Ends labels to change times, adds a
+ * travel block for addresses, shares the event as a link or QR code, and can
+ * be dragged aside. With one-click add, it picks the calendar and color.
  */
 (function (global) {
   "use strict";
 
-  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary } = global.SnapCal;
+  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, cardWidgets } = global.SnapCal;
+  // Optional helpers: pages that don't load them simply don't show those parts.
+  const { alternatives, travel, reminders, googleCalendar } = global.SnapCal;
 
   // This file runs again for every snap. Close a card a previous run left open, so its
   // keyboard shortcuts can't act on an event that's no longer on screen.
@@ -25,6 +31,9 @@
   const VIEWPORT_MARGIN_PX = 8;
   const MS_PER_DAY = 86_400_000;
   const DUPLICATE_CHECK_DELAY_MS = 250;
+  const CONFLICT_CHECK_DELAY_MS = 450;
+  // The opening animation is over by then (the last field starts at most 10 steps in).
+  const ENTRANCE_MS = 700;
   // Parser guesses ("6-8" → PM) stop applying once the user edits these fields.
   const FIELDS_BY_CHECK = { startTime: ["startTime", "endTime"], date: ["date", "endDate"] };
 
@@ -39,13 +48,24 @@
       position: fixed; top: 16px; right: 16px; z-index: 2147483647;
       width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
       display: flex; flex-direction: column; overflow: hidden;
-      background: var(--surface); color: var(--text);
+      /* Frosted glass over the page, mostly black and white; the four Google colors only as the top stripe. */
+      background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--text);
+      -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
       border: 1px solid var(--hairline-strong); border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-lg);
+      box-shadow: var(--shadow-lg), 0 30px 80px -40px rgba(0, 0, 0, 0.45);
       font: 400 14px/1.45 var(--font);
       -webkit-font-smoothing: antialiased;
-      animation: enter 280ms cubic-bezier(0.16, 1, 0.3, 1);
+      animation: spring-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: top right;
     }
+    .card::before {
+      content: ""; flex: none; height: 3px;
+      background: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fbbc04 50% 75%, #34a853 75%);
+    }
+    /* Fields arrive one after another as the card opens. */
+    .card.entering form > * { animation: field-in 340ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 22ms + 60ms); }
+    @keyframes spring-in { from { opacity: 0; transform: translateY(-10px) scale(0.94); filter: blur(10px); } }
+    @keyframes field-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
     .card.embedded {
       position: relative; top: auto; right: auto; z-index: auto;
       width: 100%; max-height: none; animation: none; box-shadow: none;
@@ -55,8 +75,7 @@
       outline: 2px solid var(--accent-strong); outline-offset: 2px;
     }
     .card button { transition: background 160ms, box-shadow 160ms; }
-    @media (prefers-reduced-motion: reduce) { .card { animation: none; } }
-    @keyframes enter { from { opacity: 0; transform: translateY(-6px) scale(0.99); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .card, .card.entering form > * { animation: none; } }
 
     /* Small labels: mono, uppercase, and muted. */
     .label, .checks-title, details summary, .shortcut {
@@ -66,6 +85,7 @@
 
     /* ---------- Header ---------- */
     header {
+      position: relative;
       padding: 14px 14px 12px 16px;
       border-bottom: 1px solid var(--hairline);
       cursor: grab; touch-action: none;
@@ -123,6 +143,7 @@
 
     /* ---------- Form ---------- */
     form { display: grid; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; }
+    form[hidden] { display: none; }
     form.slide-next { animation: slide-next 200ms ease-out; }
     form.slide-previous { animation: slide-previous 200ms ease-out; }
     @keyframes slide-next { from { opacity: 0.2; transform: translateX(12px); } }
@@ -221,9 +242,71 @@
     details summary { cursor: pointer; }
     details[open] summary { margin-bottom: 8px; }
 
+    /* Unsure fields: a soft amber underline, and a button with the text's other dates or times. */
+    input.unsure { border-color: color-mix(in srgb, #f29900 70%, var(--field-border)); box-shadow: inset 0 -2px 0 #f29900; }
+    .alt-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -6px; }
+    .alt-row:not(:has(.alt-button:not([hidden]))) { display: none; }
+    .alt-button {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 10px; border-radius: 999px;
+      border: 1px dashed color-mix(in srgb, #f29900 60%, transparent); background: color-mix(in srgb, #fbbc04 12%, var(--surface));
+      color: var(--warn-text); font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
+    }
+    .alt-button[hidden] { display: none; }
+    .alt-button:hover { background: color-mix(in srgb, #fbbc04 22%, var(--surface)); }
+    .alt-icon { font-size: 13px; transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+    .alt-button:active .alt-icon { transform: rotate(180deg); }
+
+    /* Drag the Starts/Ends labels sideways to change the time (like a slider). */
+    .label.scrub {
+      position: relative; cursor: ew-resize; user-select: none; touch-action: none; border-radius: var(--radius-sm);
+      text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px;
+    }
+    .label.scrub:hover, .label.scrub:focus-visible { color: var(--text); }
+    .label.scrub:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+    .label.scrub.tick { animation: tick 160ms ease-out; }
+    @keyframes tick { 50% { transform: scale(1.12); } }
+    .scrub-bubble {
+      position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translate(-50%, 4px) scale(0.9); opacity: 0;
+      padding: 3px 8px; border-radius: 999px; background: var(--primary); color: var(--on-primary);
+      font: 600 12px/1.3 var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; pointer-events: none;
+      transition: opacity 120ms, transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .label.scrub.scrubbing .scrub-bubble { opacity: 1; transform: translate(-50%, 0) scale(1); }
+
+    .calendar-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 8px; }
+    .calendar-row[hidden], .travel-row[hidden], .reminder-line[hidden] { display: none; }
+    .color-field { position: relative; }
+    .color-field select { padding-left: 28px; }
+    .color-dot { position: absolute; left: 10px; bottom: 11px; width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--hairline-strong); pointer-events: none; }
+    .reminder-line, .travel-note { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-secondary); }
+    .reminder-line svg { width: 15px; height: 15px; color: var(--text-muted); flex: none; }
+    .travel-row { display: grid; gap: 2px; padding: 9px 12px; border-radius: var(--radius-md); border: 1px solid var(--hairline); background: var(--surface-muted); }
+    .travel-note { margin-left: 24px; font-size: 12px; color: var(--text-muted); }
+
+    /* Share sheet: shown in place of the form. */
+    .share-sheet { display: grid; gap: 12px; padding: 18px 16px 16px; overflow-y: auto; animation: field-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+    .share-sheet[hidden] { display: none; }
+    .share-title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
+    .qr-slot { display: grid; place-items: center; padding: 14px; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--hairline-strong); }
+    .qr { width: min(220px, 60vw); height: auto; display: block; }
+    .share-hint { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+    .share-status { margin: 0; min-height: 18px; font-size: 12.5px; color: var(--good-text); }
+    .share-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    @media (prefers-reduced-motion: reduce) { .share-sheet { animation: none; } }
+
+    /* The tile the card turns into before flying to the calendar. */
+    .landing-tile {
+      position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 2px;
+      background: var(--surface); border-radius: inherit; color: var(--text);
+    }
+    .tile-month { font: 600 13px/1 var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: #ea4335; }
+    .tile-day { font: 700 72px/1 var(--font); letter-spacing: -0.04em; }
+    .tile-check { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 8px; border-radius: 50%; background: #34a853; color: #fff; font-weight: 700; }
+
     footer {
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      margin: 2px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--hairline); background: var(--surface);
+      margin: 2px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--hairline);
+      background: color-mix(in srgb, var(--surface) 72%, transparent);
     }
     .shortcut { letter-spacing: 0.04em; text-transform: none; }
     .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
@@ -268,6 +351,8 @@
   const GLOBE_ICON = `<svg ${ICON_ATTRIBUTES}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`;
   const REPEAT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>`;
   const ALERT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>`;
+  const BELL_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+  const BOLT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`;
   const SPARKLE_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></svg>`;
 
   const SOURCE_LABELS = {
@@ -428,7 +513,11 @@
    * @param {(event: { title: string, date: string }) => Promise<{ addedOn: string } | null>} [options.findEarlierCopy]
    *   looks up whether the same event was added before
    * @param {HTMLElement|null} [options.container] show the card inside this element instead of floating over the page
-   * @param {(events: object[]) => Promise<void>} options.onSubmit Throw to keep the card open and show the message.
+   * @param {{ preferences: any, connected: boolean, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> } | null} [options.calendar]
+   *   how events are added (from calendarActions.calendarStatus); one-click add shows the calendar, color, and reminders
+   * @param {(event: object, calendarId: string) => Promise<string>} [options.findConflicts] "You have … then", or ""
+   * @param {(events: object[], options: { calendarId?: string, colorId?: string }) => Promise<unknown>} options.onSubmit
+   *   Throw to keep the card open and show the message.
    * @param {(() => Promise<void>)|null} [options.onRetry]
    * @returns {Promise<void>} resolves when the card closes
    */
@@ -443,6 +532,8 @@
       theme = "system",
       findEarlierCopy = async () => null,
       container = null,
+      calendar = null,
+      findConflicts = async () => "",
       onSubmit,
       onRetry = null,
     }
@@ -480,6 +571,53 @@
         learnedHint.hidden = true;
       });
 
+      const oneClick = Boolean(calendar?.connected);
+      const travelMinutes = calendar?.preferences?.travel?.minutes ?? 15;
+      const travelAutoOn = Boolean(calendar?.preferences?.travel?.autoOn);
+
+      // One-click add: which calendar, which color, and the category's reminders.
+      const calendarSelect = el("select", { "aria-label": "Calendar" });
+      for (const entry of calendar?.calendars ?? []) {
+        calendarSelect.append(el("option", { value: entry.primary ? "primary" : entry.id }, [entry.name]));
+      }
+      if (!calendarSelect.options.length) calendarSelect.append(el("option", { value: "primary" }, ["Your calendar"]));
+      calendarSelect.value = calendar?.preferences?.calendarId ?? "primary";
+      if (!calendarSelect.value) calendarSelect.value = "primary";
+      const colorSelect = el("select", { "aria-label": "Event color" }, [
+        el("option", { value: "" }, ["Calendar color"]),
+        ...(googleCalendar?.EVENT_COLORS ?? []).map((color) => el("option", { value: color.id }, [color.name])),
+      ]);
+      colorSelect.value = calendar?.preferences?.colorId ?? "";
+      const colorDot = el("span", { className: "color-dot" });
+      const syncColorDot = () => {
+        const chosen = googleCalendar?.EVENT_COLORS.find((color) => color.id === colorSelect.value);
+        const calendarColor = calendar?.calendars?.find(
+          (entry) => (entry.primary ? "primary" : entry.id) === calendarSelect.value
+        )?.color;
+        colorDot.style.background = chosen?.hex ?? calendarColor ?? "#039be5";
+      };
+      const calendarRow = el("div", { className: "calendar-row", hidden: !oneClick }, [
+        el("label", { className: "field" }, [el("span", { className: "label" }, ["Calendar"]), calendarSelect]),
+        el("label", { className: "field color-field" }, [
+          el("span", { className: "label" }, ["Color"]),
+          colorSelect,
+          colorDot,
+        ]),
+      ]);
+      const reminderText = el("span", {});
+      const reminderLine = el("p", { className: "reminder-line", hidden: !oneClick || !reminders }, [
+        svgIcon(BELL_ICON),
+        reminderText,
+      ]);
+
+      // Travel time before events at an address.
+      const travelToggle = el("input", { type: "checkbox" });
+      const travelRow = el("div", { className: "travel-row", hidden: true }, [
+        el("label", { className: "toggle" }, [travelToggle, `Leave ${travelMinutes} min early`]),
+        el("span", { className: "travel-note" }, ["Adds a travel block before the event"]),
+      ]);
+
+      const conflictNotice = el("p", { className: "notice warn", role: "status", hidden: true });
       const errorNotice = el("p", { className: "notice error", role: "alert", hidden: true });
       const statusNotice = el("p", { className: "notice good", role: "status", hidden: true });
       const duplicateNotice = el("p", { className: "notice warn", role: "status", hidden: true });
@@ -509,6 +647,7 @@
       const addAllButton = el("button", { className: "button tonal", type: "button" });
       const cancelButton = el("button", { className: "button secondary", type: "button" }, ["Cancel"]);
       const exportButton = el("button", { className: "button secondary", type: "button" }, ["Export .ics"]);
+      const shareButton = el("button", { className: "button secondary", type: "button" }, ["Share"]);
       const retryButton = el("button", { className: "text-button", type: "button", hidden: !onRetry }, [
         "Retry capture",
       ]);
@@ -518,7 +657,13 @@
       });
       exportButton.addEventListener("click", () => {
         try {
-          global.SnapCal.calendarExport.download({ ...events[index], ...readEvent() });
+          const event = { ...events[index], ...readEvent() };
+          const block = event.travelMinutes > 0 ? travel?.travelEvent(event, event.travelMinutes) : null;
+          const withReminders = (item) => ({ ...item, reminders: currentReminders(item.category) });
+          global.SnapCal.calendarExport.download([
+            withReminders(event),
+            ...(block ? [{ ...block, reminders: [0] }] : []),
+          ]);
         } catch (error) {
           showError(error.message);
         }
@@ -552,6 +697,25 @@
       const zoneField = el("div", { className: "field zone-field" }, [timeZone.element]);
       const notesDetails = el("details", { open: !foundText }, [el("summary", {}, ["Notes"]), fields.details]);
 
+      const startsLabel = el("span", { className: "label" }, ["Starts"]);
+      const endsLabel = el("span", { className: "label" }, ["Ends"]);
+      cardWidgets.makeTimeScrubber(startsLabel, fields.startTime, "start time");
+      cardWidgets.makeTimeScrubber(endsLabel, fields.endTime, "end time");
+      const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" });
+      const dateChoice = cardWidgets.createAlternativeButton(
+        (value) => dayFormat.format(dateParser.parseIsoDate(value)),
+        (value) => {
+          fields.date.value = value;
+          fields.date.dispatchEvent(new Event("change", { bubbles: true }));
+          fields.date.classList.remove("unsure");
+        }
+      );
+      const timeChoice = cardWidgets.createAlternativeButton(cardWidgets.clockLabel, (value) => {
+        fields.startTime.value = value;
+        fields.startTime.dispatchEvent(new Event("change", { bubbles: true }));
+        fields.startTime.classList.remove("unsure");
+      });
+
       const form = el("form", { noValidate: true }, [
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
         readFromImage
@@ -561,29 +725,52 @@
         errorNotice,
         checksList,
         duplicateNotice,
+        conflictNotice,
         fields.title,
         glancePanel,
         el("div", { className: "when" }, [
-          el("span", { className: "label" }, ["Starts"]),
+          startsLabel,
           fields.date,
           fields.startTime,
-          el("span", { className: "label" }, ["Ends"]),
+          endsLabel,
           fields.endDate,
           fields.endTime,
         ]),
+        el("div", { className: "alt-row" }, [dateChoice.element, timeChoice.element]),
         el("div", { className: "row" }, [el("label", { className: "toggle" }, [fields.allDay, "All day"]), zoneField]),
         el("div", { className: "row split" }, [field("Repeats", repeat.select), untilField]),
         field("Location", fields.location),
+        travelRow,
         el("div", { className: "field" }, [
           el("div", { className: "label-row" }, [el("span", { className: "label" }, ["Category"]), learnedHint]),
           categoryPicker.element,
         ]),
+        calendarRow,
+        reminderLine,
         notesDetails,
         el("footer", {}, [
           el("span", { className: "shortcut" }, [isMac ? "⌘ Enter to add" : "Ctrl+Enter to add"]),
-          el("div", { className: "actions" }, [retryButton, cancelButton, exportButton, addAllButton, submitButton]),
+          el("div", { className: "actions" }, [
+            retryButton,
+            cancelButton,
+            shareButton,
+            exportButton,
+            addAllButton,
+            submitButton,
+          ]),
         ]),
       ]);
+      // Each part of the form gets its place in the opening animation.
+      [...form.children].forEach((child, position) =>
+        /** @type {HTMLElement} */ (child).style.setProperty("--i", String(position))
+      );
+      const sharePanel = cardWidgets.createSharePanel({
+        onClose: () => {
+          sharePanel.close();
+          form.hidden = false;
+          shareButton.focus({ preventScroll: true });
+        },
+      });
 
       const header = el("header", {}, [
         el("div", { className: "header-row" }, [
@@ -603,13 +790,18 @@
       const card = el(
         "section",
         {
-          className: container ? "card embedded" : "card",
+          className: container ? "card embedded entering" : "card entering",
           role: "dialog",
           "aria-labelledby": "snapcal-heading",
           "data-theme": theme === "system" ? undefined : theme,
         },
-        [header, form]
+        [header, form, sharePanel.element]
       );
+      setTimeout(() => card.classList.remove("entering"), ENTRANCE_MS);
+      shareButton.addEventListener("click", () => {
+        form.hidden = true;
+        sharePanel.open({ ...forCalendar(events[index]), ...readEvent() });
+      });
 
       root.append(el("style", { textContent: STYLES }), card);
       (container ?? document.documentElement).append(host);
@@ -702,7 +894,56 @@
         const list = [badge(source === "highlight" ? HIGHLIGHT_ICON : PREVIEW_ICON, SOURCE_LABELS[source] ?? "")];
         if (event.fromPage) list.push(badge(SPARKLE_ICON, "Event page details"));
         if (readFromImage) list.push(badge(TEXT_ICON, "Read with OCR"));
+        if (oneClick) list.push(badge(BOLT_ICON, "One-click add"));
         badges.replaceChildren(...list);
+      }
+
+      // ---------- Reminders, travel time, and conflicts ----------
+
+      /** @param {string} category */
+      function currentReminders(category) {
+        return reminders
+          ? reminders.remindersFor(category, calendar?.preferences?.reminders ?? reminders.sanitizePresets(null))
+          : null;
+      }
+
+      function updateReminderLine() {
+        if (!reminders || !oneClick) return;
+        const category = categoryPicker.getValue();
+        reminderText.textContent = `Reminders: ${reminders.describe(currentReminders(category))} · ${categories.categoryLabel(category)} preset`;
+      }
+
+      /** The travel toggle shows for timed events at an address. */
+      function updateTravel() {
+        const offCampus = Boolean(travel?.looksOffCampus(fields.location.value));
+        const timed = !fields.allDay.checked && Boolean(fields.startTime.value);
+        travelRow.hidden = !(offCampus && timed);
+      }
+
+      // Like duplicates, conflict checks ask the background, debounced, and only the latest answer counts.
+      let conflictTimer = 0;
+      let conflictRequest = 0;
+      function updateConflicts() {
+        if (!oneClick || !calendar?.preferences?.checkConflicts) return;
+        clearTimeout(conflictTimer);
+        conflictTimer = window.setTimeout(async () => {
+          const requestId = ++conflictRequest;
+          const event = readEvent();
+          const message = event.date && !event.allDay ? await findConflicts(event, calendarSelect.value) : "";
+          if (requestId !== conflictRequest) return;
+          conflictNotice.textContent = message;
+          conflictNotice.hidden = !message;
+        }, CONFLICT_CHECK_DELAY_MS);
+      }
+
+      /** Marks the date and start time amber when the text left them unsure, with the other choices it mentions. */
+      function updateUnsure(event) {
+        const found = alternatives ? alternatives.alternativesFor(event) : { date: [], startTime: [] };
+        const guessed = new Set((event.checks ?? []).map((check) => check.field));
+        dateChoice.set(found.date, fields.date.value);
+        timeChoice.set(fields.allDay.checked ? [] : found.startTime, fields.startTime.value);
+        fields.date.classList.toggle("unsure", found.date.length > 1 || guessed.has("date"));
+        fields.startTime.classList.toggle("unsure", found.startTime.length > 1 || guessed.has("startTime"));
       }
 
       /** @param {EventDraft} event */
@@ -729,6 +970,13 @@
         updateGlance();
         updateDuplicate();
         updateWarnings();
+        updateUnsure(event);
+        updateTravel();
+        const stored = /** @type {any} */ (event).travelMinutes;
+        travelToggle.checked = stored === undefined ? travelAutoOn : stored > 0;
+        updateReminderLine();
+        conflictNotice.hidden = true;
+        updateConflicts();
       }
 
       function readEvent() {
@@ -745,6 +993,7 @@
           details: fields.details.value.trim(),
           repeat: repeat.getValue(),
           category: categoryPicker.getValue(),
+          travelMinutes: travelRow.hidden || !travelToggle.checked ? 0 : travelMinutes,
         };
       }
 
@@ -856,16 +1105,28 @@
        */
       const forCalendar = ({ added: _added, ...event }) => event;
 
+      /** The card's calendar and color picks, for one-click add. */
+      const submitOptions = () => (oneClick ? { calendarId: calendarSelect.value, colorId: colorSelect.value } : {});
+
+      /** Turns into a calendar tile, flies to the toolbar, then closes. */
+      async function landAndClose(isoDate) {
+        try {
+          await cardWidgets.flyToCalendar(card, isoDate);
+        } finally {
+          close();
+        }
+      }
+
       async function addCurrent() {
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
         setBusy(true);
         showError("");
         try {
-          await onSubmit([event]);
+          await onSubmit([event], submitOptions());
           events[index] = { ...event, added: true };
           const next = events.findIndex((candidate) => !candidate.added);
-          if (next === -1) return close();
+          if (next === -1) return await landAndClose(event.date);
           show(next);
           statusNotice.textContent = `Added “${event.title}”. ${pendingEvents().length} to go.`;
           statusNotice.hidden = false;
@@ -898,8 +1159,11 @@
         setBusy(true);
         showError("");
         try {
-          await onSubmit(pending.map(({ event }) => forCalendar(event)));
-          close();
+          await onSubmit(
+            pending.map(({ event }) => forCalendar(event)),
+            submitOptions()
+          );
+          await landAndClose(pending[0]?.event.date);
         } catch (error) {
           showError(error instanceof Error ? error.message : String(error));
         } finally {
@@ -912,6 +1176,11 @@
         if (event.key === "Escape") {
           event.preventDefault();
           event.stopPropagation();
+          if (!sharePanel.element.hidden) {
+            sharePanel.close();
+            form.hidden = false;
+            return;
+          }
           close();
         } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
@@ -976,6 +1245,35 @@
       }
       fields.title.addEventListener("input", updateDuplicate);
       fields.date.addEventListener("change", updateDuplicate);
+      // Typing in an unsure field means the user decided.
+      for (const [control, choice] of [
+        [fields.date, dateChoice],
+        [fields.startTime, timeChoice],
+      ]) {
+        control.addEventListener("input", () => {
+          control.classList.remove("unsure");
+          choice.follow(control.value);
+        });
+      }
+      for (const control of [fields.location, fields.startTime, fields.allDay]) {
+        control.addEventListener("input", updateTravel);
+        control.addEventListener("change", updateTravel);
+      }
+      for (const control of [
+        fields.date,
+        fields.startTime,
+        fields.endDate,
+        fields.endTime,
+        fields.allDay,
+        calendarSelect,
+      ]) {
+        control.addEventListener("change", updateConflicts);
+      }
+      categoryPicker.element.addEventListener("click", updateReminderLine);
+      categoryPicker.element.addEventListener("keydown", () => queueMicrotask(updateReminderLine));
+      calendarSelect.addEventListener("change", syncColorDot);
+      colorSelect.addEventListener("change", syncColorDot);
+      syncColorDot();
       for (const [name, control] of Object.entries(fields)) {
         control.addEventListener("input", () => editedFields.add(name));
         control.addEventListener("change", () => editedFields.add(name));

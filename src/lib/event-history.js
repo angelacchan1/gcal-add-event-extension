@@ -70,6 +70,15 @@
         const match = (await entries()).find((entry) => entry.key === key);
         return match ? { addedOn: match.addedOn } : null;
       },
+      /**
+       * Forgets an event (after Undo), so the card won't say it was already added.
+       * @param {{ title?: unknown, date?: unknown }} event
+       */
+      async forget(event) {
+        const key = await keyFor(event);
+        if (!key) return;
+        await storageArea.set({ [STORAGE_KEY]: (await entries()).filter((entry) => entry.key !== key) });
+      },
       async clear() {
         await storageArea.set({ [STORAGE_KEY]: [] });
       },

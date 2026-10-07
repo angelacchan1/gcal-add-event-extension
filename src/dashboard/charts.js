@@ -324,7 +324,59 @@
     );
   }
 
+  /**
+   * A year of activity as a grid of squares (one column per week, Sunday at the top), like
+   * GitHub's contribution graph. Squares fade in column by column. Hovering one shows its day.
+   *
+   * @param {HTMLElement} container
+   * @param {{ weeks: Array<Array<{ day: string, count: number, level: number, future: boolean }>>,
+   *   months: Array<{ label: string, week: number }>, total: number, activeDays: number }} grid from heatmap.yearGrid
+   * @param {{ tooltip: ReturnType<typeof createTooltip>, unit: [string, string], formatDay: (day: string) => string }} options
+   */
+  function renderHeatmap(container, grid, { tooltip, unit, formatDay }) {
+    const months = el(
+      "div",
+      { className: "heatmap-months", "aria-hidden": "true" },
+      grid.months.map((month) => el("span", { style: { gridColumn: String(month.week + 1) } }, [month.label]))
+    );
+    const days = el(
+      "div",
+      { className: "heatmap-days", "aria-hidden": "true" },
+      ["", "Mon", "", "Wed", "", "Fri", ""].map((label) => el("span", {}, [label]))
+    );
+    const cells = el(
+      "div",
+      {
+        className: "heatmap-grid",
+        role: "img",
+        "aria-label": `${describeCount(grid.total, unit)} on ${describeCount(grid.activeDays, ["day", "days"])} in the last year`,
+      },
+      grid.weeks.flatMap((week, column) =>
+        week.map((cell) => {
+          const square = el("span", {
+            className: `heatmap-cell level-${cell.level}${cell.future ? " future" : ""}`,
+            style: { "--w": String(column) },
+          });
+          if (!cell.future) {
+            square.addEventListener("mouseenter", () =>
+              tooltip.show(square, formatDay(cell.day), describeCount(cell.count, unit))
+            );
+            square.addEventListener("mouseleave", tooltip.hide);
+          }
+          return square;
+        })
+      )
+    );
+    const legend = el("div", { className: "heatmap-legend", "aria-hidden": "true" }, [
+      "Less",
+      ...[0, 1, 2, 3, 4].map((level) => el("span", { className: `heatmap-cell level-${level}` })),
+      "More",
+    ]);
+    container.replaceChildren(el("div", { className: "heatmap" }, [el("span"), months, days, cells]), legend);
+  }
+
   (global.SnapCal ??= {}).charts = {
+    renderHeatmap,
     createTooltip,
     renderColumnChart,
     renderCalendar,

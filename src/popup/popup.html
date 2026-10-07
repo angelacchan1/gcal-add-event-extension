@@ -13,49 +13,71 @@
   </head>
   <body>
     <header class="brand">
-      <img src="../../icons/icon-48.png" alt="" width="28" height="28" />
-      <div>
-        <h1>GCal Add Event</h1>
-        <p class="muted">Google Calendar</p>
-      </div>
+      <img src="../../icons/icon-48.png" alt="" width="24" height="24" />
+      <h1>GCal Add Event</h1>
+      <span class="google-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span id="mode-chip" class="mode-chip" hidden>One-click</span>
     </header>
 
     <main class="actions">
+      <form id="quick-form" class="quick" novalidate>
+        <label for="quick-input" class="quick-label">What's happening?</label>
+        <div class="quick-row">
+          <input
+            id="quick-input"
+            type="text"
+            placeholder="Coffee with Sam, Friday at 3pm"
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="quick-hint"
+          />
+          <button id="quick-submit" class="button primary" type="submit" aria-label="Add" title="Add event">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+        <div id="quick-preview" class="quick-preview" aria-live="polite"></div>
+        <p id="quick-hint" class="quick-hint">Type an event. Press Enter to review it.</p>
+      </form>
+
+      <div id="quick-done" class="quick-done" role="status" hidden>
+        <span class="done-check" aria-hidden="true">✓</span>
+        <span id="quick-done-text">Added to Google Calendar</span>
+        <button id="quick-undo" class="link-button" type="button">Undo</button>
+        <a id="quick-open" class="link-button" href="#" target="_blank" rel="noopener">Open</a>
+      </div>
+
       <p id="page-note" class="page-note" role="status" hidden>
         Chrome doesn't let extensions work on its own pages (like this one). Switch to a regular web page, or add from
         an image or text below.
       </p>
-      <button id="pick-button" class="action primary-action" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
-          <path d="M12 9v6M9 12h6" />
-        </svg>
-        <span>
-          <strong>Pick an event on this page</strong>
-        </span>
-        <kbd id="shortcut-hint"></kbd>
-      </button>
+      <div class="tiles">
+        <button id="pick-button" class="action primary-action" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" />
+            <path d="M12 9v6M9 12h6" />
+          </svg>
+          <span>
+            <strong>Pick on this page</strong>
+          </span>
+          <kbd id="shortcut-hint"></kbd>
+        </button>
 
-      <button id="import-button" class="action" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="3" />
-          <circle cx="9" cy="10" r="2" />
-          <path d="m21 16-5-5-9 9" />
-        </svg>
-        <span>
-          <strong>Add from an image or text</strong>
-        </span>
-      </button>
+        <button id="import-button" class="action" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <circle cx="9" cy="10" r="2" />
+            <path d="m21 16-5-5-9 9" />
+          </svg>
+          <span>
+            <strong>Image, text, or syllabus</strong>
+          </span>
+        </button>
+      </div>
 
-      <form id="quick-form" class="quick" novalidate>
-        <label for="quick-input" class="quick-label">Quick add</label>
-        <div class="quick-row">
-          <input id="quick-input" type="text" placeholder="Coffee with Sam, Friday at 3pm" autocomplete="off" />
-          <button class="button primary" type="submit" aria-label="Add" title="Add event">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          </button>
-        </div>
-      </form>
+      <section id="recent" class="recent" aria-labelledby="recent-title" hidden>
+        <h2 id="recent-title">Recent</h2>
+        <ul id="recent-list" class="recent-list"></ul>
+      </section>
 
       <p id="popup-message" class="message error" role="alert" hidden></p>
       <span id="paste-key" hidden></span>
@@ -71,10 +93,21 @@
     </div>
 
     <footer class="footer">
+      <button id="settings-button" class="link-button" type="button">Settings</button>
       <button id="privacy-button" class="link-button" type="button">Privacy</button>
       <button id="dashboard-button" class="link-button" type="button">My dashboard</button>
     </footer>
 
+    <script src="../lib/date-parser.js"></script>
+    <script src="../lib/time-zones.js"></script>
+    <script src="../lib/recurrence.js"></script>
+    <script src="../lib/event-text.js"></script>
+    <script src="../lib/event-parser.js"></script>
+    <script src="../lib/categories.js"></script>
+    <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/travel.js"></script>
+    <script src="../lib/calendar-actions.js"></script>
+    <script src="../lib/recent-captures.js"></script>
     <script src="../lib/image-input.js"></script>
     <script src="popup.js"></script>
   </body>

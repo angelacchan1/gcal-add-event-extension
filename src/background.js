@@ -4,7 +4,9 @@
  *  - read highlighted text inside embedded frames
  *  - capture the visible tab for the screenshot preview
  *  - run OCR on screenshots and pasted images through an offscreen document
- *  - open Google Calendar links and log a privacy-safe analytics record
+ *  - open Google Calendar links, or add events with one click through the Google Calendar API
+ *    (when the user connected Calendar on the settings page), with Undo and a conflict check
+ *  - log a privacy-safe analytics record, and keep the popup's Recent list (in memory only)
  *  - remember added events and category corrections as one-way fingerprints
  *  - open the admin dashboard
  *  - hand the bundled fonts to the page UI (see lib/font-files.js)
@@ -21,6 +23,12 @@ importScripts(
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js",
+  "lib/reminders.js",
+  "lib/calendar-preferences.js",
+  "lib/google-calendar.js",
+  "lib/calendar-auth.js",
+  "lib/travel.js",
+  "lib/recent-captures.js",
   "lib/capture-safety.js",
   "ui/theme.js",
   "lib/font-files.js",
@@ -34,12 +42,19 @@ importScripts(
 const {
   analytics,
   analyticsStore,
+  calendarAuth,
+  calendarPreferences,
   calendarUrl,
   categoryMemory,
   eventHistory,
   fingerprints,
   fontFiles,
+  googleCalendar,
+  recentCaptures,
+  reminders,
   theme,
+  timeZones,
+  travel,
   settings,
   usageConfig,
   usageReporter,
@@ -49,6 +64,11 @@ const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
 const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
 const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
 const usage = createUsage();
+const calendarPrefs = calendarPreferences.createPreferencesStore(chrome.storage.local);
+const calendarAccess = calendarAuth.createCalendarAuth(/** @type {any} */ (chrome.identity));
+const calendarClient = googleCalendar.createClient();
+// The popup's Recent list lives in memory (session storage) and is gone when Chrome closes.
+const recent = recentCaptures.createRecentCaptures(chrome.storage.session);
 
 /** The anonymous usage count, or null if its server address is unusable (then nothing is sent). */
 function createUsage() {
@@ -82,6 +102,16 @@ const INPUT_TYPE_BY_SOURCE = Object.freeze({
 });
 const MAX_TITLE_LENGTH = 500;
 const MAX_TITLES_PER_REQUEST = 20;
+const MAX_EVENTS_PER_ADD = 150; // a whole syllabus
+// Undo can delete only events this extension created, and only for a while after.
+const UNDO_KEY = "undoableEvents";
+const UNDO_WINDOW_MS = 30 * 60 * 1000;
+const CALENDAR_LIST_CACHE_MS = 5 * 60 * 1000;
+// Set when the user connects Calendar on the settings page, cleared when they disconnect. Chrome can
+// hand out a token silently once access was ever granted, so a token alone doesn't mean "connected".
+const CALENDAR_CONNECTED_KEY = "calendarConnected";
+// Travel blocks are gray ("Graphite") and remind you when it's time to leave.
+const TRAVEL_COLOR_ID = "8";
 
 // Order matters: each library loads after the ones it uses, and the entry point (main.js) loads last.
 const CONTENT_SCRIPTS = [
@@ -90,8 +120,14 @@ const CONTENT_SCRIPTS = [
   "src/lib/recurrence.js",
   "src/lib/event-text.js",
   "src/lib/event-parser.js",
+  "src/lib/alternatives.js",
   "src/lib/categories.js",
   "src/lib/calendar-url.js",
+  "src/lib/reminders.js",
+  "src/lib/google-calendar.js",
+  "src/lib/travel.js",
+  "vendor/qr/qrcode.js",
+  "src/lib/share.js",
   "vendor/calendar/ical.js",
   "src/lib/calendar-export.js",
   "src/lib/settings.js",
@@ -107,6 +143,7 @@ const CONTENT_SCRIPTS = [
   "src/content/page-events.js",
   "src/content/selection-overlay.js",
   "src/content/progress.js",
+  "src/content/card-widgets.js",
   "src/content/event-panel.js",
   "src/content/main.js",
 ];
@@ -345,9 +382,48 @@ async function closeOffscreenDocument() {
 
 // ---------- Messages from the content script ----------
 
+/** Google Calendar's day view for a date, for the Recent list. */
+function dayLink(isoDate) {
+  const [year, month, day] = String(isoDate).split("-").map(Number);
+  return year ? `https://calendar.google.com/calendar/r/day/${year}/${month}/${day}` : "";
+}
+
 /**
- * @param {{ url: string, event?: object, source?: string, position?: number, suggestedCategory?: unknown }} message
+ * Logs an added event: the privacy-safe analytics record, the "already added" fingerprint, the
+ * popup's Recent list, the signed-in dashboard, and a category correction. Logging must never stop
+ * the event itself, so failures are only reported.
+ * @param {any} event
+ * @param {string} source
+ * @param {unknown} suggestedCategory
+ * @param {string} link where the event can be seen in Google Calendar
+ * @returns {Promise<EventRecord | null>}
+ */
+async function logAdded(event, source, suggestedCategory, link) {
+  if (!event || typeof event !== "object") return null;
+  // Only the date, event date, category, and capture type are kept (see analytics.js).
+  const record = analytics.createRecord(event, { inputType: INPUT_TYPE_BY_SOURCE[source] });
+  try {
+    await store.addRecord(record);
+    await addedEvents.remember(event, record.addedOn);
+    if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session())) {
+      await globalThis.SnapCal.googleAuth.api("/v1/me/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(record),
+      });
+    }
+  } catch (error) {
+    console.warn("Couldn't save analytics record:", error);
+  }
+  await recent.add(event, { link }).catch((error) => console.warn("Couldn't update Recent:", error));
+  await learnCategoryChoice(event, suggestedCategory);
+  return record;
+}
+
+/**
+ * @param {{ url: string, event?: any, source?: string, position?: number, suggestedCategory?: unknown, kind?: string }} message
  *   `position` orders several events added at once; only the first one's tab takes focus.
+ *   `kind: "travel"` marks a travel block, which isn't a captured event (so it isn't logged).
  * @param {chrome.runtime.MessageSender} sender
  */
 async function handleOpenCalendar(message, sender) {
@@ -362,26 +438,190 @@ async function handleOpenCalendar(message, sender) {
     active: position === 0,
   });
   reportUsage(true);
-
-  // Logging must never stop the user's event from opening, so failures are only reported.
-  // Only the date, event date, category, and capture type are kept (see analytics.js).
-  if (message.event && typeof message.event === "object") {
-    const record = analytics.createRecord(message.event, { inputType: INPUT_TYPE_BY_SOURCE[message.source] });
-    try {
-      await store.addRecord(record);
-      await addedEvents.remember(message.event, record.addedOn);
-      if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session())) {
-        await globalThis.SnapCal.googleAuth.api("/v1/me/events", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(record),
-        });
-      }
-    } catch (error) {
-      console.warn("Couldn't save analytics record:", error);
-    }
-    await learnCategoryChoice(message.event, message.suggestedCategory);
+  if (message.kind !== "travel") {
+    await logAdded(message.event, message.source, message.suggestedCategory, dayLink(message.event?.date));
   }
+}
+
+// ---------- One-click add (Google Calendar API) ----------
+
+/** Pages of the extension itself (settings, popup), as opposed to content scripts on web pages. */
+const isExtensionPage = (sender) =>
+  sender.id === chrome.runtime.id && typeof sender.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
+
+let calendarListCache = { at: 0, calendars: /** @type {any[]} */ ([]) };
+
+/** @param {boolean} [fresh] */
+async function listCalendars(fresh = false) {
+  if (!fresh && calendarListCache.calendars.length && Date.now() - calendarListCache.at < CALENDAR_LIST_CACHE_MS) {
+    return calendarListCache.calendars;
+  }
+  const calendars = await calendarAccess.withToken((token) => calendarClient.listCalendars(token));
+  calendarListCache = { at: Date.now(), calendars };
+  return calendars;
+}
+
+/** Whether the user connected Calendar here (and hasn't disconnected), and access still works. */
+async function isCalendarConnected() {
+  const flag = (await chrome.storage.local.get(CALENDAR_CONNECTED_KEY))[CALENDAR_CONNECTED_KEY] === true;
+  return flag && calendarAccess.isConnected();
+}
+
+/** How events will be added, for the card and popup. Never shows a Google window. */
+async function handleCalendarStatus() {
+  const preferences = await calendarPrefs.get();
+  const connected = preferences.addMode === "direct" && (await isCalendarConnected());
+  return { preferences, connected, calendars: connected ? await listCalendars().catch(() => []) : [] };
+}
+
+/** The connected account and its calendars, for the settings page. */
+async function handleCalendarAccount() {
+  if (!(await isCalendarConnected())) return { connected: false, email: "", calendars: [] };
+  const [email, calendars] = await Promise.all([
+    calendarAccess.withToken((token) => calendarClient.connectedEmail(token)),
+    listCalendars(true),
+  ]);
+  return { connected: true, email, calendars };
+}
+
+/** Shows Google's consent window, then switches to one-click add. Settings page only. */
+async function handleCalendarConnect(_message, sender) {
+  if (!isExtensionPage(sender)) throw new Error("Connect Google Calendar from the settings page.");
+  const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token), { interactive: true });
+  const calendars = await listCalendars(true);
+  await chrome.storage.local.set({ [CALENDAR_CONNECTED_KEY]: true });
+  const preferences = await calendarPrefs.update({ addMode: "direct" });
+  return { connected: true, email, calendars, preferences };
+}
+
+async function handleCalendarDisconnect(_message, sender) {
+  if (!isExtensionPage(sender)) throw new Error("Disconnect Google Calendar from the settings page.");
+  await chrome.storage.local.set({ [CALENDAR_CONNECTED_KEY]: false });
+  await calendarAccess.disconnect();
+  calendarListCache = { at: 0, calendars: [] };
+  return { connected: false, preferences: await calendarPrefs.update({ addMode: "tab" }) };
+}
+
+/**
+ * "You have Chem lab then" for the card, when one-click add and the check are on.
+ * @param {{ event?: unknown, calendarId?: unknown }} message
+ */
+async function handleCalendarConflicts(message) {
+  const preferences = await calendarPrefs.get();
+  if (preferences.addMode !== "direct" || !preferences.checkConflicts || !message.event) return { message: "" };
+  const timeZone = timeZones.browserTimeZone();
+  const window = googleCalendar.eventWindow(/** @type {any} */ (message.event), timeZone);
+  if (!window) return { message: "" };
+  const calendarId =
+    typeof message.calendarId === "string" && message.calendarId ? message.calendarId : preferences.calendarId;
+  const conflicts = await calendarAccess.withToken((token) =>
+    calendarClient.findConflicts(token, [calendarId, "primary"], window)
+  );
+  return { message: googleCalendar.conflictMessage(conflicts, { timeZone }), count: conflicts.length };
+}
+
+/** @param {Array<{ id: string, calendarId: string }>} created */
+async function rememberUndoable(created) {
+  const now = Date.now();
+  const stored = (await chrome.storage.session.get(UNDO_KEY))[UNDO_KEY];
+  const kept = (Array.isArray(stored) ? stored : []).filter((entry) => now - entry.at < UNDO_WINDOW_MS);
+  await chrome.storage.session.set({
+    [UNDO_KEY]: [...kept, ...created.map(({ id, calendarId }) => ({ id, calendarId, at: now }))].slice(-500),
+  });
+}
+
+/**
+ * Adds events with one click: each into the chosen calendar, with its category's reminders, its color,
+ * and its travel block. Everything is checked before anything is added.
+ * @param {{ events?: unknown, source?: string, calendarId?: unknown, colorId?: unknown }} message
+ */
+async function handleAddEvents(message) {
+  const events = Array.isArray(message.events) ? message.events.slice(0, MAX_EVENTS_PER_ADD) : [];
+  if (events.length === 0) throw new Error("Nothing to add.");
+  const preferences = await calendarPrefs.get();
+  const timeZone = timeZones.browserTimeZone();
+  const calendarId =
+    typeof message.calendarId === "string" && message.calendarId ? message.calendarId : preferences.calendarId;
+  const colorId = calendarPreferences.COLOR_IDS.includes(/** @type {any} */ (message.colorId))
+    ? /** @type {string} */ (message.colorId)
+    : preferences.colorId;
+
+  const plans = events.map((event) => {
+    const minutes = Number(event?.travelMinutes);
+    const block = minutes > 0 ? travel.travelEvent(event, Math.min(minutes, 240)) : null;
+    return {
+      event,
+      resource: googleCalendar.eventResource(event, {
+        timeZone,
+        colorId,
+        reminders: reminders.remindersFor(event?.category, preferences.reminders),
+      }),
+      travel: block && googleCalendar.eventResource(block, { timeZone, colorId: TRAVEL_COLOR_ID, reminders: [0] }),
+      created: null,
+      travelCreated: null,
+    };
+  });
+
+  // A retry after an expired token skips whatever was already added.
+  await calendarAccess.withToken(async (token) => {
+    for (const plan of plans) {
+      plan.created ??= await calendarClient.insertEvent(token, calendarId, plan.resource);
+      if (plan.travel) plan.travelCreated ??= await calendarClient.insertEvent(token, calendarId, plan.travel);
+    }
+  });
+  const created = plans.flatMap((plan) => [plan.created, plan.travelCreated].filter(Boolean));
+  await rememberUndoable(created);
+  reportUsage(true);
+
+  const records = [];
+  for (const plan of plans) {
+    const record = await logAdded(plan.event, message.source, plan.event?.suggestedCategory, plan.created.htmlLink);
+    if (record) records.push(record.id);
+  }
+  return {
+    created: created.map(({ id, calendarId: calendar, htmlLink }) => ({ id, calendarId: calendar, htmlLink })),
+    recordIds: records,
+  };
+}
+
+/**
+ * Undo: deletes events this extension just added, and forgets them everywhere it logged them.
+ * @param {{ created?: unknown, recordIds?: unknown, events?: unknown }} message
+ */
+async function handleUndoAdd(message) {
+  const stored = (await chrome.storage.session.get(UNDO_KEY))[UNDO_KEY];
+  const undoable = (Array.isArray(stored) ? stored : []).filter((entry) => Date.now() - entry.at < UNDO_WINDOW_MS);
+  const requested = Array.isArray(message.created) ? message.created : [];
+  const toDelete = requested.filter((item) =>
+    undoable.some((entry) => entry.id === item?.id && entry.calendarId === item?.calendarId)
+  );
+  if (toDelete.length !== requested.length)
+    throw new Error("This can no longer be undone. Delete it in Google Calendar.");
+  await calendarAccess.withToken(async (token) => {
+    for (const item of toDelete) await calendarClient.deleteEvent(token, item.calendarId, item.id);
+  });
+  await chrome.storage.session.set({
+    [UNDO_KEY]: undoable.filter((entry) => !toDelete.some((item) => item.id === entry.id)),
+  });
+
+  const recordIds = new Set(
+    (Array.isArray(message.recordIds) ? message.recordIds : []).filter((id) => typeof id === "string")
+  );
+  try {
+    await store.removeWhere((record) => recordIds.has(record.id));
+    for (const event of Array.isArray(message.events) ? message.events.slice(0, MAX_EVENTS_PER_ADD) : []) {
+      await addedEvents.forget(event);
+      await recent.forget(event);
+    }
+    if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session())) {
+      for (const id of recordIds) {
+        await globalThis.SnapCal.googleAuth.api(`/v1/me/events?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      }
+    }
+  } catch (error) {
+    console.warn("Couldn't forget the undone event everywhere:", error);
+  }
+  return {};
 }
 
 /** @param {unknown} value */
@@ -467,6 +707,13 @@ const MESSAGE_HANDLERS = {
     await handleOpenCalendar(message, sender);
     return {};
   },
+  CALENDAR_STATUS: () => handleCalendarStatus(),
+  CALENDAR_ACCOUNT: () => handleCalendarAccount(),
+  CALENDAR_CONNECT: (message, sender) => handleCalendarConnect(message, sender),
+  CALENDAR_DISCONNECT: (message, sender) => handleCalendarDisconnect(message, sender),
+  CALENDAR_CONFLICTS: (message) => handleCalendarConflicts(message),
+  ADD_EVENTS: (message) => handleAddEvents(message),
+  UNDO_ADD: (message) => handleUndoAdd(message),
   CAPTURE_VISIBLE_TAB: async (_message, sender) => ({ dataUrl: await handleCapture(sender) }),
   OCR_IMAGE: (message) => handleOcr(message),
   SUGGEST_CATEGORIES: (message) => handleSuggestCategories(message),
@@ -489,7 +736,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   handler(message, sender)
     .then((result) => sendResponse({ ok: true, ...result }))
-    .catch((error) => sendResponse({ ok: false, error: error.message }));
+    // `code` lets callers tell "Calendar isn't connected" (fall back to a tab) from other failures.
+    .catch((error) => sendResponse({ ok: false, error: error.message, code: error.code }));
   return true; // keep the channel open for the async response
 });
 

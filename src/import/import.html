@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Add from an image or text · GCal Add Event</title>
+    <title>Add from an image, text, or syllabus · GCal Add Event</title>
     <link rel="icon" href="../../icons/icon-32.png" />
     <script src="../lib/settings.js"></script>
     <script src="../ui/theme.js"></script>
     <script src="../ui/apply-theme.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
     <link rel="stylesheet" href="import.css" />
+    <link rel="stylesheet" href="syllabus.css" />
     <link rel="stylesheet" href="../ui/workspace-polish.css" />
   </head>
   <body>
@@ -22,11 +23,11 @@
 
     <main class="page">
       <section class="intro">
-        <p class="eyebrow">Image or text → Google Calendar</p>
-        <h1>Add from an image or text</h1>
+        <p class="eyebrow">Image, text, or syllabus → Google Calendar</p>
+        <h1>Add from an image, text, or syllabus</h1>
         <p class="muted">
-          A flyer from your camera roll, a screenshot from another app, or an email: drop it here and get a Google
-          Calendar event. Images are read on this computer and never uploaded.
+          A flyer from your camera roll, a screenshot from another app, an email, or a whole course syllabus: drop it
+          here and get Google Calendar events. Images and PDFs are read on this computer and never uploaded.
         </p>
       </section>
 
@@ -37,6 +38,9 @@
               Image
             </button>
             <button id="tab-text" role="tab" type="button" aria-selected="false" aria-controls="text-pane">Text</button>
+            <button id="tab-syllabus" role="tab" type="button" aria-selected="false" aria-controls="syllabus-pane">
+              Syllabus
+            </button>
           </div>
 
           <div id="image-pane" role="tabpanel" aria-labelledby="tab-image">
@@ -77,11 +81,56 @@
             </form>
           </div>
 
+          <div id="syllabus-pane" role="tabpanel" aria-labelledby="tab-syllabus" hidden>
+            <label id="syllabus-drop" class="drop-zone syllabus-drop" tabindex="0">
+              <input id="syllabus-file" type="file" accept="application/pdf,image/*" hidden />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5M9 13h6M9 17h4" />
+              </svg>
+              <strong>Drop a syllabus</strong>
+              <span class="muted">A PDF or a screenshot, read on this computer. Or <u>choose a file</u>.</span>
+            </label>
+            <form id="syllabus-text-form" class="text-form" novalidate>
+              <label for="syllabus-text">Or paste the schedule</label>
+              <textarea
+                id="syllabus-text"
+                rows="7"
+                placeholder="Week 5 | Oct 14 | Midterm 1, 7:30pm&#10;HW 3 due Oct 20 11:59pm&#10;Fall break Oct 10-13 (no class)"
+              ></textarea>
+              <button class="button primary" type="submit">Find every date</button>
+            </form>
+            <p id="syllabus-status" class="status" role="status"></p>
+          </div>
+
           <p id="input-error" class="message error" role="alert" hidden></p>
           <button id="retry-image" class="button ghost" type="button" hidden>Retry image reading</button>
         </section>
 
         <section class="result-panel" aria-label="Event">
+          <section id="syllabus-review" class="syllabus-review" aria-labelledby="syllabus-title" hidden>
+            <header class="review-head">
+              <div>
+                <p class="eyebrow">Syllabus</p>
+                <h2 id="syllabus-title">Every date, on one timeline.</h2>
+                <p id="syllabus-count" class="muted"></p>
+              </div>
+              <label class="course-field"
+                >Course<input id="course-input" type="text" maxlength="40" placeholder="e.g. CS 2110"
+              /></label>
+            </header>
+            <div id="kind-filter" class="kind-filter" role="group" aria-label="Show"></div>
+            <ol id="timeline" class="timeline"></ol>
+            <footer class="review-foot">
+              <p id="review-note" class="muted small"></p>
+              <div class="review-actions">
+                <button id="pick-upcoming" class="button ghost" type="button">Pick all upcoming</button>
+                <button id="syllabus-ics" class="button ghost" type="button">Download .ics</button>
+                <button id="syllabus-tabs" class="button ghost" type="button" hidden>Open in tabs</button>
+                <button id="syllabus-add" class="button primary" type="button">Add to Google Calendar</button>
+              </div>
+            </footer>
+          </section>
           <div id="card-slot" class="card-slot"></div>
           <div id="placeholder" class="placeholder">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -95,9 +144,15 @@
               <circle cx="12" cy="12" r="10" />
               <path d="m8 12 3 3 5-6" />
             </svg>
-            <h2>Opened in Google Calendar</h2>
-            <p class="muted">Check the details there and press Save.</p>
-            <button id="again-button" class="button ghost" type="button">Add another</button>
+            <h2 id="done-title">Opened in Google Calendar</h2>
+            <p id="done-note" class="muted">Check the details there and press Save.</p>
+            <div class="done-actions">
+              <button id="undo-button" class="button ghost" type="button" hidden>Undo</button>
+              <a id="open-added" class="button ghost" href="#" target="_blank" rel="noopener" hidden
+                >Open in Calendar</a
+              >
+              <button id="again-button" class="button ghost" type="button">Add another</button>
+            </div>
           </div>
         </section>
       </div>
@@ -108,15 +163,25 @@
     <script src="../lib/recurrence.js"></script>
     <script src="../lib/event-text.js"></script>
     <script src="../lib/event-parser.js"></script>
+    <script src="../lib/alternatives.js"></script>
     <script src="../lib/categories.js"></script>
     <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/reminders.js"></script>
+    <script src="../lib/google-calendar.js"></script>
+    <script src="../lib/travel.js"></script>
+    <script src="../../vendor/qr/qrcode.js"></script>
+    <script src="../lib/share.js"></script>
     <script src="../../vendor/calendar/ical.js"></script>
     <script src="../lib/calendar-export.js"></script>
     <script src="../lib/calendar-actions.js"></script>
     <script src="../lib/event-summary.js"></script>
     <script src="../lib/image-input.js"></script>
+    <script src="../lib/syllabus.js"></script>
+    <script src="../lib/pdf-text.js"></script>
     <script src="../lib/dom.js"></script>
+    <script src="../content/card-widgets.js"></script>
     <script src="../content/event-panel.js"></script>
+    <script src="syllabus-mode.js"></script>
     <script src="import.js"></script>
   </body>
 </html>

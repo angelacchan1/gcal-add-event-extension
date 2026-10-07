@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="dashboard.css" />
     <link rel="stylesheet" href="../ui/login-gate.css" />
     <link rel="stylesheet" href="../ui/workspace-polish.css" />
+    <link rel="stylesheet" href="../ui/insights.css" />
   </head>
   <body>
     <!-- Admin gate: shown until the passcode is entered (or created on first visit). -->
@@ -207,6 +208,13 @@
               </table>
             </section>
           </div>
+          <section class="card admin-year" aria-labelledby="overview-year-title">
+            <div class="card-head">
+              <h3 id="overview-year-title">The year at a glance</h3>
+              <p class="muted small" id="year-caption"></p>
+            </div>
+            <div id="admin-heatmap"></div>
+          </section>
         </section>
 
         <!-- Users: counted anonymously by the usage server (server/, src/lib/usage-reporter.js). -->
@@ -241,6 +249,7 @@
               </article>
               <article class="card">
                 <p class="eyebrow">Versions in use</p>
+                <div id="versions-stack" class="version-stack" role="img"></div>
                 <div id="versions-list" class="versions"></div>
               </article>
             </div>
@@ -433,6 +442,7 @@
     <script src="../lib/admin-auth.js"></script>
     <script src="../lib/usage-config.js"></script>
     <script src="../lib/usage-reporter.js"></script>
+    <script src="../lib/heatmap.js"></script>
     <script src="charts.js"></script>
     <script src="dashboard.js"></script>
   </body>

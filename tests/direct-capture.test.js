@@ -23,12 +23,14 @@ async function capture(draft, { direct = true, fail = false, duplicate = false }
     calendarActions: {
       loadTheme: async () => "system",
       loadDirectPreferences: async () => ({}),
+      calendarStatus: async () => ({ preferences: { addMode: "tab" }, connected: false, calendars: [] }),
       withCategories: async (drafts) => drafts,
       findEarlierCopy: async () => (duplicate ? { addedOn: "2026-10-22" } : null),
-      sendToCalendar: async () => {
+      sendToCalendar: async (events) => {
         if (fail) throw new Error("Calendar unavailable");
         calls.sent++;
         done();
+        return { mode: "tab", events };
       },
     },
     fontFiles: { hasFamily: () => true },

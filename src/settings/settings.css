@@ -1,0 +1,392 @@
+/*
+ * Settings: one large headline, then grouped cards of rows (like a phone's settings), on a
+ * black-and-white base with the four Google colors as small accents.
+ */
+body {
+  --glass: color-mix(in srgb, var(--surface) 76%, transparent);
+  background:
+    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, #4285f4 12%, transparent), transparent 60%),
+    radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, #34a853 8%, transparent), transparent 60%), var(--bg);
+  min-height: 100vh;
+}
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px max(16px, calc((100vw - 760px) / 2));
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline);
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  font-weight: 650;
+  text-decoration: none;
+}
+.brand img {
+  border-radius: 7px;
+}
+.google-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.google-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4285f4;
+}
+.google-dots i:nth-child(2) {
+  background: #ea4335;
+}
+.google-dots i:nth-child(3) {
+  background: #fbbc04;
+}
+.google-dots i:nth-child(4) {
+  background: #34a853;
+}
+
+.page {
+  width: min(760px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 56px 0 80px;
+}
+.hero {
+  margin-bottom: 40px;
+}
+.kicker {
+  font: 600 13px/1.3 var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.hero h1 {
+  margin: 10px 0 14px;
+  font-size: clamp(48px, 11vw, 96px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+.gradient {
+  background: linear-gradient(90deg, #4285f4, #ea4335 40%, #fbbc04 70%, #34a853);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lead {
+  max-width: 34em;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.group {
+  margin-top: 36px;
+}
+.group h2 {
+  margin: 0 4px 10px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.group-note {
+  margin: -4px 4px 12px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.card {
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    0 1px 2px var(--hairline),
+    0 24px 60px -40px var(--shadow);
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+}
+.row + .row {
+  border-top: 1px solid var(--hairline);
+}
+.row strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.row p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.row select {
+  min-height: 38px;
+  max-width: 260px;
+  padding: 6px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.row-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.connection-status {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.status-dot.on {
+  background: #34a853;
+  box-shadow: 0 0 0 0 #34a85366;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 8px #34a85300;
+  }
+}
+.button {
+  border-radius: 999px;
+  min-height: 38px;
+  padding: 7px 16px;
+  font-weight: 600;
+}
+
+/* Segmented control with a sliding pill. */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline);
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms;
+}
+.segmented button[aria-checked="true"] {
+  color: var(--on-primary);
+}
+.segmented-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: var(--primary);
+  transition:
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Switch */
+.switch {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+.switch input {
+  appearance: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline-strong);
+  cursor: pointer;
+  transition: background 200ms;
+}
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.switch input:checked {
+  background: #34a853;
+  border-color: #34a853;
+}
+.switch input:checked + span {
+  transform: translateX(20px);
+}
+
+/* Color swatches */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 26px);
+  gap: 8px;
+  flex: none;
+}
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--hairline-strong);
+  background: var(--tone);
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.swatch:hover {
+  transform: scale(1.15);
+}
+.swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--text);
+  transform: scale(1.1);
+}
+.swatch.default {
+  background: conic-gradient(#4285f4 0 25%, #ea4335 0 50%, #fbbc04 0 75%, #34a853 0);
+}
+
+/* Reminder and travel chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.chip {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms,
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.chip:hover {
+  transform: translateY(-1px);
+}
+.chip[aria-pressed="true"],
+.chip[aria-checked="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.reminder-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.8fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 20px;
+}
+.reminder-row + .reminder-row {
+  border-top: 1px solid var(--hairline);
+}
+.reminder-name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.reminder-name .dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.reminder-name p {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.footnote {
+  margin-top: 36px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.footnote a {
+  color: var(--accent-strong);
+}
+.saved {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 200ms,
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.saved.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (max-width: 640px) {
+  .row,
+  .reminder-row {
+    flex-direction: column;
+    align-items: stretch;
+    grid-template-columns: 1fr;
+  }
+  .chips {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmented-pill,
+  .switch span,
+  .swatch,
+  .chip,
+  .saved {
+    transition: none;
+  }
+  .status-dot.on {
+    animation: none;
+  }
+}

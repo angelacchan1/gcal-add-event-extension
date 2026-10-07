@@ -100,6 +100,17 @@ describe("findLocation", () => {
     assert.equal(placeOf("Midterm — Oct 13, 7:30 PM, Statler Auditorium"), "Statler Auditorium");
   });
 
+  test("doesn't read a date as a building and room", () => {
+    assert.equal(findLocation(["Midterm Oct 30 7:30pm PT"]), "");
+    assert.equal(findLocation(["Final Oct 30 7pm"]), "");
+    assert.equal(findLocation(["Office hours in Barnes Hall 110"]), "Barnes Hall 110");
+  });
+
+  test("takes just the address from a one-line event", () => {
+    assert.equal(findLocation(["Dinner with Sam Oct 22 6:30pm at 130 College Ave"]), "130 College Ave");
+    assert.equal(titleOf("Dinner with Sam Oct 22 6:30pm at 130 College Ave"), "Dinner with Sam");
+  });
+
   test("ignores things that only look like places", () => {
     assert.equal(placeOf("Over 100 employers will be there"), "");
     assert.equal(placeOf("Women in Tech Panel"), "");

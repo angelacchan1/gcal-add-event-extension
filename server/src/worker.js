@@ -8,6 +8,7 @@
  *   GET  /v1/stats  Google access token + verified admin role → usage totals
  *   GET  /v1/auth/me  Google access token → verified account and role
  *   GET/POST/DELETE /v1/me/events  Google access token → account-scoped metadata
+ *        (DELETE with ?id= removes one record, after Undo; without it, the whole history)
  *
  * Every night (cron), daily rows older than RETENTION_DAYS are deleted.
  */
@@ -193,6 +194,12 @@ async function handleStats(request, env) {
 async function handleAccount(request, env, pathname) {
   const user = await authenticate(request, env);
   if (pathname === "/v1/me/events" && request.method === "DELETE") {
+    const id = new URL(request.url).searchParams.get("id");
+    if (id !== null) {
+      if (!/^[a-zA-Z0-9-]{1,64}$/.test(id)) return json({ error: "Invalid event record." }, 400);
+      await env.DB.prepare("DELETE FROM account_events WHERE account_id = ? AND id = ?").bind(user.id, id).run();
+      return empty(204);
+    }
     await env.DB.prepare("DELETE FROM account_events WHERE account_id = ?").bind(user.id).run();
     return empty(204);
   }

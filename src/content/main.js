@@ -84,12 +84,13 @@
       capturedText: text,
       inBox: page.inBox,
     });
-    const [drafts, combined, theme] = await Promise.all([
+    const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
       found.length > 1 && !usedPageData
         ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft)
         : Promise.resolve(null),
       themeChoice,
+      calendarActions.calendarStatus(),
     ]);
 
     if (!isLatestRun()) return;
@@ -118,9 +119,11 @@
             });
             return;
           }
-          await calendarActions.sendToCalendar(directDrafts, source);
+          const result = await calendarActions.sendToCalendar(directDrafts, source);
           const guesses = drafts.flatMap((draft) => draft.checks ?? []).map((check) => check.message);
-          if (guesses.length) message = `Opened Calendar. ${guesses.join(" ")}`;
+          if (result.mode === "direct") return showAdded(result, theme);
+          if (result.fallbackReason) message = result.fallbackReason;
+          if (guesses.length) message = `${message || "Opened Calendar."} ${guesses.join(" ")}`;
         } catch (error) {
           message = error.message || "Couldn't open Google Calendar. Please try again.";
         }
@@ -139,9 +142,41 @@
       combinedDraft: combined,
       theme,
       findEarlierCopy: calendarActions.findEarlierCopy,
-      onSubmit: (events) => calendarActions.sendToCalendar(events, source),
+      calendar,
+      findConflicts: calendarActions.findConflicts,
+      onSubmit: async (events, options) => {
+        const result = await calendarActions.sendToCalendar(events, source, options);
+        if (result.mode === "direct") showAdded(result, theme);
+        else if (result.fallbackReason) progress.showProgress(result.fallbackReason, { theme, loading: false });
+      },
       onRetry: source === "screenshot" ? runScreenshotFlow : null,
     });
+  }
+
+  /**
+   * After a one-click add: "Added to Google Calendar · Undo · Open".
+   * @param {{ created?: Array<{ htmlLink: string }>, events: object[] }} result
+   * @param {string} theme
+   */
+  function showAdded(result, theme) {
+    const count = result.events.length;
+    const link = result.created?.[0]?.htmlLink ?? "";
+    const toast = SnapCal.cardWidgets.showAddedToast(
+      count === 1 ? "Added to Google Calendar" : `Added ${count} events to Google Calendar`,
+      {
+        theme,
+        actions: [
+          {
+            label: "Undo",
+            run: async () => {
+              await calendarActions.undoAdd(result);
+              toast.setMessage(count === 1 ? "Removed from Google Calendar" : `Removed ${count} events`);
+            },
+          },
+          ...(link ? [{ label: "Open", run: () => void window.open(link, "_blank", "noopener") }] : []),
+        ],
+      }
+    );
   }
 
   const liveSelectionText = () => window.getSelection()?.toString().trim() ?? "";

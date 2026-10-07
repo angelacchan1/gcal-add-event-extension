@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings · GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <script src="../lib/settings.js"></script>
+    <script src="../ui/theme.js"></script>
+    <script src="../ui/apply-theme.js"></script>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="settings.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../personal/personal.html"
+        ><img src="../../icons/icon-48.png" alt="" width="26" height="26" /><span>GCal Add Event</span></a
+      >
+      <span class="google-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </header>
+
+    <main class="page">
+      <section class="hero">
+        <p class="kicker">Settings</p>
+        <h1>Make it<br /><span class="gradient">yours.</span></h1>
+        <p class="lead">How events reach your calendar, when it reminds you, and how early to leave.</p>
+      </section>
+
+      <section class="group" aria-labelledby="adding-title">
+        <h2 id="adding-title">Adding events</h2>
+        <div class="card">
+          <div class="row">
+            <div>
+              <strong>When you press Add</strong>
+              <p class="muted">A filled-in Calendar tab to check and save, or straight into your calendar.</p>
+            </div>
+            <div class="segmented" role="radiogroup" aria-label="When you press Add">
+              <span class="segmented-pill" aria-hidden="true"></span>
+              <button type="button" role="radio" data-mode="tab" aria-checked="true">Open a tab</button>
+              <button type="button" role="radio" data-mode="direct" aria-checked="false">One-click add</button>
+            </div>
+          </div>
+          <div class="row connection">
+            <div class="connection-status">
+              <span id="connection-dot" class="status-dot" aria-hidden="true"></span>
+              <div>
+                <strong id="connection-title">Google Calendar isn't connected</strong>
+                <p id="connection-note" class="muted">
+                  One-click add needs permission to add events and list your calendars. Requests go straight from Chrome
+                  to Google; nothing passes through our server.
+                </p>
+              </div>
+            </div>
+            <div class="row-actions">
+              <a
+                id="permissions-link"
+                class="button ghost"
+                href="https://myaccount.google.com/connections"
+                target="_blank"
+                rel="noopener"
+                hidden
+                >Remove access at Google</a
+              >
+              <button id="connect-button" class="button primary" type="button">Connect Google Calendar</button>
+              <button id="disconnect-button" class="button ghost" type="button" hidden>Disconnect</button>
+            </div>
+          </div>
+          <label class="row" id="calendar-row" hidden>
+            <div>
+              <strong>Calendar</strong>
+              <p class="muted">Where new events go. You can also pick one on each card.</p>
+            </div>
+            <select id="calendar-select"></select>
+          </label>
+          <div class="row" id="color-row" hidden>
+            <div>
+              <strong>Event color</strong>
+              <p id="color-name" class="muted">Calendar color</p>
+            </div>
+            <div id="color-swatches" class="swatches" role="radiogroup" aria-label="Event color"></div>
+          </div>
+          <div class="row" id="conflict-row" hidden>
+            <div>
+              <strong>Warn about conflicts</strong>
+              <p class="muted">The card says “You have Chem lab then” before you add.</p>
+            </div>
+            <label class="switch"><input id="conflict-toggle" type="checkbox" role="switch" /><span></span></label>
+          </div>
+        </div>
+        <p id="adding-message" class="message error" role="alert" hidden></p>
+      </section>
+
+      <section class="group" aria-labelledby="reminders-title">
+        <h2 id="reminders-title">Reminders</h2>
+        <p class="group-note">
+          Pick when Google Calendar should notify you, per category. They apply to one-click adds and .ics files; a
+          filled-in tab uses your calendar's own reminders.
+        </p>
+        <div id="reminder-rows" class="card"></div>
+      </section>
+
+      <section class="group" aria-labelledby="travel-title">
+        <h2 id="travel-title">Travel time</h2>
+        <div class="card">
+          <div class="row">
+            <div>
+              <strong>Leave early for addresses</strong>
+              <p class="muted">Adds a “Travel to …” block before events at a street address (off campus).</p>
+            </div>
+            <label class="switch"><input id="travel-toggle" type="checkbox" role="switch" /><span></span></label>
+          </div>
+          <div class="row">
+            <div>
+              <strong>How early</strong>
+              <p class="muted">You can still turn it on or off on each card.</p>
+            </div>
+            <div id="travel-minutes" class="chips" role="radiogroup" aria-label="Minutes of travel time"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="group" aria-labelledby="look-title">
+        <h2 id="look-title">Appearance</h2>
+        <div class="card">
+          <div class="row">
+            <div>
+              <strong>Theme</strong>
+              <p class="muted">For the card, the popup, and these pages.</p>
+            </div>
+            <div class="segmented" role="radiogroup" aria-label="Theme" id="theme-choice">
+              <span class="segmented-pill" aria-hidden="true"></span>
+              <button type="button" role="radio" data-theme-choice="system" aria-checked="true">Auto</button>
+              <button type="button" role="radio" data-theme-choice="light" aria-checked="false">Light</button>
+              <button type="button" role="radio" data-theme-choice="dark" aria-checked="false">Dark</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="footnote">
+        Saved in this Chrome profile.
+        <a href="../../site/privacy.html">What's stored and sent</a>
+      </p>
+      <p id="saved" class="saved" role="status" aria-live="polite"></p>
+    </main>
+
+    <script src="../lib/dom.js"></script>
+    <script src="../lib/date-parser.js"></script>
+    <script src="../lib/time-zones.js"></script>
+    <script src="../lib/recurrence.js"></script>
+    <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/categories.js"></script>
+    <script src="../lib/reminders.js"></script>
+    <script src="../lib/calendar-preferences.js"></script>
+    <script src="../lib/google-calendar.js"></script>
+    <script src="settings.js"></script>
+  </body>
+</html>

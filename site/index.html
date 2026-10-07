@@ -3,381 +3,318 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>GCal Add Event: add any event to Google Calendar</title>
+    <title>GCal Add Event: highlight it, it's on your calendar</title>
     <meta
       name="description"
-      content="A free Chrome extension: highlight, click, or screenshot an event (or paste a flyer) and Google Calendar opens with the date, time, place, and repeats filled in. No sign-in."
+      content="A free Chrome extension. Highlight, click, or screenshot any event (or drop a whole syllabus) and it lands in Google Calendar, already filled in."
     />
-    <meta name="theme-color" content="#0a0c0e" />
+    <meta name="theme-color" content="#fbfbfd" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="assets/icon-32.png" />
-    <link rel="stylesheet" href="site.css" />
+    <link rel="stylesheet" href="home.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
 
-    <header class="nav">
+    <header class="nav" id="nav">
       <div class="nav-inner">
-        <a class="wordmark" href="#top">GCal Add Event<span class="period">.</span></a>
-        <nav class="nav-links" aria-label="Main">
-          <a href="#ways">Ways in</a>
-          <a href="#reads">What it reads</a>
-          <a href="privacy.html">Privacy</a>
-          <a class="pill" href="#get">Install</a>
+        <a class="brand" href="#top"
+          ><img src="assets/icon-32.png" width="22" height="22" alt="" /><span>GCal Add Event</span></a
+        >
+        <nav aria-label="Main">
+          <a href="#features">Features</a>
+          <a href="#playground">Try it</a>
+          <a href="#privacy">Privacy</a>
+          <a class="nav-cta" href="#get">Download</a>
         </nav>
       </div>
     </header>
 
     <main id="main">
-      <!-- Portal: two panels part as you scroll, uncovering the extension at work. Bound to scroll position. -->
-      <section class="portal" id="top" aria-labelledby="portal-title">
+      <!-- Pinned story: as you scroll, a flyer is highlighted, the card slides out, and the event lands in a calendar. -->
+      <section class="story" id="top" aria-labelledby="hero-title">
         <div class="stage">
-          <img
-            class="portal-image"
-            src="assets/portal.webp"
-            width="2880"
-            height="1800"
-            alt="The extension's card open over a dark campus events page: Jazz on the Quad, Friday, October 16, 8 to 10 PM, at Willard Straight Terrace, filed under Social and ready to add to Google Calendar."
-          />
-          <div class="duotone" aria-hidden="true"></div>
-          <div class="veil" aria-hidden="true"></div>
-          <div class="door door-left" aria-hidden="true"></div>
-          <div class="door door-right" aria-hidden="true"></div>
-          <span class="spark spark-amber" aria-hidden="true"></span>
-          <span class="spark spark-sky" aria-hidden="true"></span>
-
-          <h1 class="portal-title" id="portal-title">
-            <span class="half half-left">GCal</span> <span class="half half-right">Add Event</span>
-          </h1>
-          <p class="portal-tagline">See an event. It's on your calendar.</p>
-          <div class="portal-cta">
-            <a class="pill solid" href="#get">Download for Chrome</a>
-            <a class="pill" href="#ways">See how it works</a>
-          </div>
-
-          <p class="corner corner-tl">Chrome extension</p>
-          <p class="corner corner-tr">Free · No sign-in</p>
-          <p class="corner corner-bl"><span class="scroll-cue">Scroll to open</span></p>
-          <p class="corner corner-br">Highlight · Click · Screenshot · Paste</p>
-        </div>
-      </section>
-
-      <!-- Statement -->
-      <section class="statement" id="what" aria-labelledby="what-label">
-        <img class="disc" src="assets/flyer.webp" width="720" height="720" alt="" />
-        <div class="wrap statement-inner">
-          <p class="label" id="what-label">01 · What it does</p>
-          <p class="statement-text reveal">
-            Point at any event, on a page, in a flyer, in an email, and it lands in Google Calendar
-            <em>already filled in.</em> You press Save.
-          </p>
-          <span class="numeral" aria-hidden="true">01</span>
-        </div>
-      </section>
-
-      <!-- Ways in: a deck of real screenshots you can throw aside -->
-      <section class="ways" id="ways" aria-labelledby="ways-title">
-        <div class="wrap ways-grid">
-          <div class="ways-copy reveal">
-            <p class="label">02 · Ways in</p>
-            <h2 id="ways-title">Four ways in.<br />One filled-in event.</h2>
-            <p class="lede">
-              Click it, highlight it, screenshot it, or paste the flyer. Every card in the deck is a real screenshot of
-              the extension. Throw one aside to see the next.
+          <div class="hero-copy">
+            <p class="eyebrow">Chrome extension · Free</p>
+            <h1 id="hero-title">Highlight it.<br /><span class="gradient-text">It's on your calendar.</span></h1>
+            <p class="hero-sub">
+              Click, highlight, or screenshot any event, or drop a whole syllabus. It lands in Google Calendar, already
+              filled in.
             </p>
-            <div class="buttons">
-              <a class="pill solid" href="#get">Download for Chrome</a>
-              <a class="pill" href="#reads">What it reads</a>
+            <div class="hero-ctas">
+              <a class="btn primary" href="#get">Download for Chrome</a>
+              <a class="btn link" href="#playground">Try it right here <span aria-hidden="true">›</span></a>
             </div>
           </div>
 
-          <div class="deck-area reveal">
-            <div
-              class="deck"
-              id="deck"
-              tabindex="0"
-              role="group"
-              aria-roledescription="card deck"
-              aria-label="Screenshots of the four ways to add an event. Use the left and right arrow keys to flip through them."
-            >
-              <figure class="sleeve" data-title="Click the event">
-                <img
-                  src="assets/demo-click.webp"
-                  width="2560"
-                  height="1600"
-                  draggable="false"
-                  style="object-position: 15% 40%"
-                  alt="Hovering over the Career Fair on an events page outlines it in sky blue with a label: Career Fair, Tue, Oct 20, 1:00 PM, Click."
-                />
-                <figcaption>
-                  <span class="sleeve-no">01</span>
-                  <strong>Click the event</strong>
-                  <span>Hover and it lights up with a preview. One click opens the card.</span>
-                </figcaption>
-              </figure>
-              <figure class="sleeve" data-title="Highlight the text">
-                <img
-                  src="assets/demo-highlight.webp"
-                  width="2560"
-                  height="1600"
-                  draggable="false"
-                  style="object-position: 100% 0%"
-                  alt="The card for a highlighted yoga club notice: weekly on Tuesday and Thursday until December 10, at Helen Newman Hall."
-                />
-                <figcaption>
-                  <span class="sleeve-no">02</span>
-                  <strong>Highlight the text</strong>
-                  <span>Right-click, Add to Google Calendar. A list becomes several events.</span>
-                </figcaption>
-              </figure>
-              <figure class="sleeve" data-title="Paste a flyer">
-                <img
-                  src="assets/demo-image.webp"
-                  width="2560"
-                  height="1600"
-                  draggable="false"
-                  style="object-position: 30% 60%"
-                  alt="The Add from an image page with a pasted Spring Gala flyer and the card read from it: Saturday, November 14, 8 to 11 PM, Statler Ballroom."
-                />
-                <figcaption>
-                  <span class="sleeve-no">03</span>
-                  <strong>Paste a flyer</strong>
-                  <span>A photo or screenshot from anywhere. The text is read on your computer.</span>
-                </figcaption>
-              </figure>
-              <figure class="sleeve" data-title="Check and add">
-                <img
-                  src="assets/hero.webp"
-                  width="2560"
-                  height="1600"
-                  draggable="false"
-                  style="object-position: 100% 0%"
-                  alt="The card for the Fall Mixer: Friday, October 16, 7 to 9 PM, at Willard Straight Hall, with the Add to Calendar button."
-                />
-                <figcaption>
-                  <span class="sleeve-no">04</span>
-                  <strong>Check and add</strong>
-                  <span>Everything is filled in and editable. Add to Calendar, then Save.</span>
-                </figcaption>
-              </figure>
+          <div class="scene" aria-hidden="true">
+            <div class="browser">
+              <div class="browser-bar"><i></i><i></i><i></i><span>events.campus.edu/this-week</span></div>
+              <div class="flyer">
+                <p class="flyer-kicker">This week on campus</p>
+                <h3>Jazz on the Quad</h3>
+                <p class="flyer-line"><mark class="sweep">Fri, Oct 16 · 8–10 PM · Willard Straight Terrace</mark></p>
+                <p class="flyer-more">Bring a blanket. Free cider and live music under the lights.</p>
+                <span class="cursor"></span>
+              </div>
             </div>
-            <p class="deck-hint" aria-hidden="true">Drag a card aside, or use ← →</p>
-            <div class="deck-dots" id="deck-dots"></div>
-            <p class="visually-hidden" id="deck-status" aria-live="polite"></p>
+
+            <div class="mini-card">
+              <div class="mini-stripe"></div>
+              <p class="mini-label">Add to Google Calendar</p>
+              <p class="mini-title field" style="--f: 0">Jazz on the Quad</p>
+              <p class="mini-row field" style="--f: 1">
+                <span class="mini-key">When</span>Fri, Oct 16 · 8:00 – 10:00 PM
+              </p>
+              <p class="mini-row field" style="--f: 2"><span class="mini-key">Where</span>Willard Straight Terrace</p>
+              <p class="mini-row field" style="--f: 3">
+                <span class="mini-key">Category</span><span class="mini-chip">Social</span>
+              </p>
+              <span class="mini-button field" style="--f: 4">Add to Calendar</span>
+            </div>
+
+            <div class="calendar">
+              <div class="cal-head"><strong>October 2026</strong><span>Week of Oct 12</span></div>
+              <div class="cal-grid">
+                <span class="cal-day">Mon <b>12</b></span
+                ><span class="cal-day">Tue <b>13</b></span
+                ><span class="cal-day">Wed <b>14</b></span
+                ><span class="cal-day">Thu <b>15</b></span
+                ><span class="cal-day today">Fri <b>16</b></span
+                ><span class="cal-day">Sat <b>17</b></span
+                ><span class="cal-day">Sun <b>18</b></span>
+                <span class="cal-block block-a">Lab</span>
+                <span class="cal-block block-b">Gym</span>
+                <span class="cal-block block-c">Study group</span>
+                <span class="cal-block block-d">Brunch</span>
+                <span class="cal-event">Jazz on the Quad<small>8 – 10 PM</small></span>
+              </div>
+            </div>
           </div>
+
+          <ol class="steps-caption" aria-hidden="true">
+            <li class="cap cap-1">Highlight the event</li>
+            <li class="cap cap-2">Check the card</li>
+            <li class="cap cap-3">It's on your calendar</li>
+          </ol>
+          <p class="scroll-hint" aria-hidden="true">Scroll</p>
         </div>
       </section>
 
-      <!-- What's inside -->
-      <section class="roster" id="inside" aria-labelledby="inside-title">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <p class="label">03 · What's inside</p>
-            <h2 id="inside-title">Small tool.<br />Careful parts.</h2>
-          </div>
-          <ul class="roster-list">
-            <li class="reveal">
-              <span class="roster-label">Capture</span>
-              <span class="roster-name">Click to pick</span>
-              <span class="roster-note">Hover any event on a page and it lights up with a preview.</span>
-              <span class="roster-count">Ctrl+Shift+4</span>
-            </li>
-            <li class="reveal">
-              <span class="roster-label">Capture</span>
-              <span class="roster-name">Highlight</span>
-              <span class="roster-note">Right-click highlighted text, even inside embedded frames.</span>
-              <span class="roster-count">Right-click</span>
-            </li>
-            <li class="reveal">
-              <span class="roster-label sky">Read</span>
-              <span class="roster-name">Flyers &amp; photos</span>
-              <span class="roster-note">Text inside images is read with OCR that runs on your computer.</span>
-              <span class="roster-count">Offline</span>
-            </li>
-            <li class="reveal">
-              <span class="roster-label sky">Read</span>
-              <span class="roster-name">Event pages</span>
-              <span class="roster-note"
-                >When a ticket or event site publishes exact times and venues, the card uses them.</span
-              >
-              <span class="roster-count">schema.org</span>
-            </li>
-            <li class="reveal">
-              <span class="roster-label">Check</span>
-              <span class="roster-name">Never a dead end</span>
-              <span class="roster-note">No date, or a guessed AM/PM? The card says so, and you can still add it.</span>
-              <span class="roster-count">Add anyway</span>
-            </li>
-            <li class="reveal">
-              <span class="roster-label sky">Keep</span>
-              <span class="roster-name">Almost nothing</span>
-              <span class="roster-note"
-                >Stats keep the day added, the event's date, a category, and how it was captured.</span
-              >
-              <span class="roster-count">4 fields</span>
-            </li>
-          </ul>
-        </div>
+      <!-- One idea per screen -->
+      <section class="statement" aria-labelledby="statement-title">
+        <h2 id="statement-title" class="reveal">
+          Plans are everywhere.<br /><span class="muted-text">Your calendar should keep up.</span>
+        </h2>
       </section>
 
-      <!-- What it reads: real parser results -->
-      <section class="reads" id="reads" aria-labelledby="reads-title">
-        <div class="wrap">
-          <div class="section-head reveal">
-            <p class="label">04 · What it reads</p>
-            <h2 id="reads-title">Written your way.<br />Read correctly.</h2>
-            <p class="lede">Real examples, and what the card fills in for each.</p>
-          </div>
-          <table class="dates reveal">
-            <thead>
-              <tr>
-                <th scope="col">You write</th>
-                <th scope="col">The card fills in</th>
-                <th scope="col">Kind</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Fri 10/16 @ 7PM</th>
-                <td>Fri, Oct 16 · 7:00 – 8:00 PM</td>
-                <td>One time</td>
-              </tr>
-              <tr>
-                <th scope="row">Tuesdays &amp; Thursdays 7am</th>
-                <td>Weekly on Tue, Thu · 7:00 AM</td>
-                <td>Repeats</td>
-              </tr>
-              <tr>
-                <th scope="row">Oct 17 10pm–2am</th>
-                <td>Sat, Oct 17, 10:00 PM – Sun, 2:00 AM</td>
-                <td>Overnight</td>
-              </tr>
-              <tr>
-                <th scope="row">Oct 22 2pm PT</th>
-                <td>Thu, Oct 22 · 2:00 PM Pacific time</td>
-                <td>Time zone</td>
-              </tr>
-              <tr>
-                <th scope="row">next Thursday 6-8</th>
-                <td>Thursday of next week · 6:00 – 8:00 PM, flagged to check</td>
-                <td>Best guess</td>
-              </tr>
-              <tr>
-                <th scope="row">first Friday of every month</th>
-                <td>Monthly on the first Friday</td>
-                <td>Repeats</td>
-              </tr>
-              <tr>
-                <th scope="row">Oct 19–20, 9am–4pm</th>
-                <td>Daily, Oct 19–20 · 9:00 AM – 4:00 PM</td>
-                <td>Multi-day</td>
-              </tr>
-            </tbody>
-          </table>
+      <!-- Bento grid of features, each animating on hover -->
+      <section class="features" id="features" aria-labelledby="features-title">
+        <div class="section-head reveal">
+          <p class="eyebrow">Features</p>
+          <h2 id="features-title">Every way in.<br />One filled-in event.</h2>
         </div>
-      </section>
+        <div class="bento">
+          <article class="tile tile-highlight reveal" tabindex="0">
+            <p class="tile-kicker">Highlight</p>
+            <h3>Select the words. Right-click. Done.</h3>
+            <p class="tile-sample">
+              Career Fair is <mark class="tile-mark">Tuesday, Oct 20, 1–4 PM in Barton Hall</mark>. Bring résumés.
+            </p>
+          </article>
 
-      <!-- Questions -->
-      <section class="questions" id="questions" aria-labelledby="questions-title">
-        <div class="wrap questions-grid">
-          <div class="section-head reveal">
-            <p class="label">05 · Questions</p>
-            <h2 id="questions-title">Good to know.</h2>
-          </div>
-          <div class="faq reveal">
-            <details>
-              <summary>Can I open Google Calendar directly from right-click?</summary>
-              <p>
-                Yes. Highlighted text and screenshots each offer Review and edit or Direct to Google Calendar. Direct
-                skips the extension's editing card and opens a filled-in Google Calendar tab. It needs an event name and
-                valid date. You still press Save in Google Calendar.
-              </p>
-              <p>
-                No time means an all-day event; a start time without an end uses a one-hour duration. Missing required
-                details show a brief message, not an editing popup.
-              </p>
-            </details>
-            <details>
-              <summary>Do I need to sign in or connect my Google account?</summary>
-              <p>
-                No. The extension opens Google Calendar's own "new event" page with the details filled in, in whatever
-                Google account you're already signed in to. It never sees your calendar.
-              </p>
-            </details>
-            <details>
-              <summary>What if it gets something wrong?</summary>
-              <p>
-                With Review and edit, everything is editable in the card before Calendar opens. With Direct, edit the
-                filled-in event in Google Calendar before you save. When it has to guess (like AM or PM), the card
-                points that out.
-              </p>
-            </details>
-            <details>
-              <summary>Does it work on images and PDFs?</summary>
-              <p>
-                Images, yes: screenshot an area, right-click a picture, or paste or drop an image in the toolbar menu.
-                Chrome doesn't let extensions run inside its built-in PDF viewer, so take a screenshot of the PDF and
-                paste it.
-              </p>
-            </details>
-            <details>
-              <summary>Can it add a whole schedule at once?</summary>
-              <p>
-                Yes. Highlight or screenshot a list and the card finds each event, so you can add them one by one or all
-                at once.
-              </p>
-            </details>
-            <details>
-              <summary>What does the extension store?</summary>
-              <p>
-                Very little, all in your browser: for each event, the day it was added, its date, its category, and how
-                it was captured. To count users, it sends a random ID and its version at most once a day, which you can
-                turn off in its toolbar menu. The <a href="privacy.html">privacy page</a> lists everything.
-              </p>
-            </details>
-          </div>
-        </div>
-      </section>
+          <article class="tile tile-shot reveal" tabindex="0">
+            <p class="tile-kicker">Screenshot</p>
+            <h3>Drag a box around it.</h3>
+            <svg class="shot-art" viewBox="0 0 200 120" aria-hidden="true">
+              <rect class="shot-bg" x="18" y="22" width="164" height="76" rx="8" />
+              <rect class="shot-line" x="34" y="40" width="96" height="8" rx="4" />
+              <rect class="shot-line" x="34" y="56" width="128" height="8" rx="4" />
+              <rect class="shot-line" x="34" y="72" width="70" height="8" rx="4" />
+              <rect class="shot-box" x="26" y="32" width="148" height="58" rx="6" />
+            </svg>
+          </article>
 
-      <!-- Close -->
-      <section class="close" id="get" aria-labelledby="get-title">
-        <div class="wrap close-grid">
-          <div class="reveal">
-            <p class="label">06 · Get it</p>
-            <h2 id="get-title">Your next event,<br />one click away.</h2>
-            <p class="fine">Free · Chrome and other Chromium browsers, version 123 or newer · No account</p>
-            <ol class="steps">
-              <li><span>Download the extension and unzip it.</span></li>
-              <li>
-                <span
-                  >In Chrome, open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</span
-                >
-              </li>
-              <li>
-                <span>Click <strong>Load unpacked</strong> and choose the unzipped folder.</span>
-              </li>
-              <li>
-                <span>Pin <strong>GCal Add Event</strong> from the puzzle-piece menu.</span>
-              </li>
+          <article class="tile tile-ocr reveal" tabindex="0">
+            <p class="tile-kicker">Images</p>
+            <h3>Reads flyers, on your computer.</h3>
+            <p class="ocr-text" aria-label="Spring Gala, November 14, 8 PM">
+              <span>S</span><span>P</span><span>R</span><span>I</span><span>N</span><span>G</span>&nbsp;<span>G</span
+              ><span>A</span><span>L</span><span>A</span><br /><span>N</span><span>O</span><span>V</span>&nbsp;<span
+                >1</span
+              ><span>4</span>&nbsp;<span>·</span>&nbsp;<span>8</span>&nbsp;<span>P</span><span>M</span>
+            </p>
+          </article>
+
+          <article class="tile tile-syllabus reveal" tabindex="0">
+            <p class="tile-kicker">Syllabus</p>
+            <h3>A whole semester in one drop.</h3>
+            <ol class="tile-timeline">
+              <li class="t-exam"><b>Oct 13</b>Prelim 1</li>
+              <li class="t-due"><b>Oct 20</b>HW 3 due</li>
+              <li class="t-quiz"><b>Oct 27</b>Quiz 4</li>
+              <li class="t-off"><b>Nov 25</b>Thanksgiving break</li>
+              <li class="t-exam"><b>Dec 15</b>Final exam</li>
             </ol>
+            <p class="tile-foot">PDF, screenshot, or text. Pick the dates, add them all.</p>
+          </article>
+
+          <article class="tile tile-oneclick reveal" tabindex="0">
+            <p class="tile-kicker">One click</p>
+            <h3>Straight into your calendar. Undo if you change your mind.</h3>
+            <div class="oneclick-art" aria-hidden="true">
+              <span class="oc-button">Add to Calendar</span>
+              <span class="oc-tile"><small>OCT</small><b>16</b></span>
+              <span class="oc-toast"><i>✓</i> Added · <u>Undo</u></span>
+            </div>
+          </article>
+
+          <article class="tile tile-share reveal" tabindex="0">
+            <p class="tile-kicker">Share</p>
+            <h3>A link or a QR code for friends.</h3>
+            <div class="qr-art" aria-hidden="true"></div>
+          </article>
+
+          <article class="tile tile-conflict reveal" tabindex="0">
+            <p class="tile-kicker">Conflicts</p>
+            <h3>Know before you double-book.</h3>
+            <p class="conflict-pill" aria-hidden="true">You have <b>Chem lab</b> then</p>
+          </article>
+
+          <article class="tile tile-travel reveal" tabindex="0">
+            <p class="tile-kicker">Travel time</p>
+            <h3>Leave 15 minutes early.</h3>
+            <div class="travel-art" aria-hidden="true">
+              <span class="t-home"></span><span class="t-dot"></span><span class="t-pin"></span>
+            </div>
+          </article>
+
+          <article class="tile tile-wrapped reveal" tabindex="0">
+            <p class="tile-kicker">Semester Wrapped</p>
+            <p class="wrapped-number" data-count="64">0</p>
+            <h3>events this term. Your recap, as an image.</h3>
+          </article>
+        </div>
+      </section>
+
+      <!-- Live playground: the extension's real parser, running in this page -->
+      <section class="playground" id="playground" aria-labelledby="playground-title">
+        <div class="section-head reveal">
+          <p class="eyebrow">Try it</p>
+          <h2 id="playground-title">Type anything.<br />Watch it understand.</h2>
+          <p class="lede">This is the extension's real parser, running in your browser. Nothing is sent anywhere.</p>
+        </div>
+        <div class="play reveal">
+          <div class="play-input">
+            <label for="play-text">An event, the way you'd write it</label>
+            <textarea id="play-text" rows="4" spellcheck="false">
+Jazz on the Quad Fri 8-10pm at Willard Straight Terrace</textarea>
+            <div class="play-examples" role="group" aria-label="Examples">
+              <button type="button">Yoga every Tue &amp; Thu 7am until Dec 10</button>
+              <button type="button">Career fair Oct 20, 1–4pm, Barton Hall</button>
+              <button type="button">Midterm 2 Oct 30 7:30pm PT</button>
+              <button type="button">Brunch with Sam tomorrow at 11</button>
+            </div>
           </div>
-          <div class="close-buttons reveal">
-            <a class="pill solid large" href="downloads/gcal-add-event-extension.zip" download>Download (.zip)</a>
-            <a class="pill large" href="privacy.html">Read the privacy page</a>
+          <div class="play-card" aria-live="polite">
+            <div class="play-stripe"></div>
+            <p class="play-label">The card fills in</p>
+            <div id="play-fields" class="play-fields"></div>
+            <a id="play-open" class="btn primary small" href="#" target="_blank" rel="noopener"
+              >Open in Google Calendar</a
+            >
           </div>
         </div>
-        <footer class="strip">
-          <div class="wrap strip-inner">
-            <span>© 2026 GCal Add Event</span>
-            <span>Not affiliated with Google</span>
-            <a href="privacy.html">Privacy</a>
+      </section>
+
+      <!-- Spec sheet: giant numbers on black -->
+      <section class="spec" aria-labelledby="spec-title">
+        <h2 id="spec-title" class="visually-hidden">By the numbers</h2>
+        <div class="spec-grid">
+          <div class="spec-item reveal">
+            <p class="spec-number"><span data-count="5">5</span></p>
+            <p class="spec-label">ways to capture: click, highlight, screenshot, image, and syllabus</p>
           </div>
-        </footer>
-        <p class="giant" aria-hidden="true">
-          <span class="giant-text">GCal Add Event<span class="period">.</span></span>
-        </p>
+          <div class="spec-item reveal">
+            <p class="spec-number"><span data-count="0">0</span></p>
+            <p class="spec-label">event titles sent to our server. Ever.</p>
+          </div>
+          <div class="spec-item reveal">
+            <p class="spec-number"><span data-count="100">100</span><small>%</small></p>
+            <p class="spec-label">on our accuracy tests, including a held-out set it was never tuned on</p>
+          </div>
+        </div>
+        <ul class="spec-row reveal">
+          <li><b>On-device</b>OCR and PDF reading</li>
+          <li><b>No sign-in</b>to capture an event</li>
+          <li><b>Undo</b>right after adding</li>
+          <li><b>Free</b>no subscription</li>
+        </ul>
+      </section>
+
+      <!-- Privacy, plainly -->
+      <section class="privacy" id="privacy" aria-labelledby="privacy-title">
+        <svg class="lock" viewBox="0 0 64 64" aria-hidden="true">
+          <defs>
+            <linearGradient id="lock-gradient" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#4285f4" />
+              <stop offset="0.5" stop-color="#34a853" />
+              <stop offset="1" stop-color="#fbbc04" />
+            </linearGradient>
+          </defs>
+          <rect x="12" y="28" width="40" height="30" rx="8" fill="url(#lock-gradient)" />
+          <path d="M20 28v-7a12 12 0 0 1 24 0v7" fill="none" stroke="url(#lock-gradient)" stroke-width="6" />
+          <circle cx="32" cy="42" r="4" fill="#fff" />
+        </svg>
+        <h2 id="privacy-title" class="reveal">Private by design.</h2>
+        <div class="privacy-points">
+          <p class="reveal"><b>Images and PDFs are read on your computer.</b> They're never uploaded.</p>
+          <p class="reveal">
+            <b>Your events go to your Google Calendar, not to us.</b> One-click add talks to Google directly.
+          </p>
+          <p class="reveal">
+            <b>Stats keep four things.</b> Two dates, a category, and how you captured it. Never a title or a place.
+          </p>
+        </div>
+        <a class="btn link reveal" href="privacy.html">Read the privacy policy <span aria-hidden="true">›</span></a>
+      </section>
+
+      <!-- Get it -->
+      <section class="get" id="get" aria-labelledby="get-title">
+        <h2 id="get-title" class="reveal">Your next event,<br />one click away.</h2>
+        <p class="fine reveal">Free · Chrome 123 or newer · No account needed to capture</p>
+        <a class="btn primary large reveal" href="downloads/gcal-add-event-extension.zip" download
+          >Download for Chrome</a
+        >
+        <ol class="install reveal">
+          <li><b>1</b>Unzip the download.</li>
+          <li><b>2</b>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
+          <li><b>3</b>Click Load unpacked and choose the folder.</li>
+          <li><b>4</b>Pin GCal Add Event from the puzzle-piece menu.</li>
+        </ol>
       </section>
     </main>
 
-    <script src="site.js"></script>
+    <!-- Sticky glass download bar, after the story and until the download section -->
+    <div class="dock" id="dock" aria-hidden="true">
+      <img src="assets/icon-32.png" width="26" height="26" alt="" />
+      <span><b>GCal Add Event</b><small>Free for Chrome</small></span>
+      <a class="btn primary small" href="downloads/gcal-add-event-extension.zip" download tabindex="-1">Download</a>
+    </div>
+
+    <footer class="footer">
+      <span>© 2026 GCal Add Event</span>
+      <span>Not affiliated with Google</span>
+      <a href="privacy.html">Privacy</a>
+    </footer>
+
+    <script src="assets/parser/date-parser.js"></script>
+    <script src="assets/parser/time-zones.js"></script>
+    <script src="assets/parser/recurrence.js"></script>
+    <script src="assets/parser/event-text.js"></script>
+    <script src="assets/parser/event-parser.js"></script>
+    <script src="assets/parser/categories.js"></script>
+    <script src="assets/parser/calendar-url.js"></script>
+    <script src="home.js"></script>
   </body>
 </html>

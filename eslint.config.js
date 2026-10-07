@@ -2,7 +2,8 @@ const js = require("@eslint/js");
 const globals = require("globals");
 
 module.exports = [
-  { ignores: ["node_modules/", "vendor/", "site/downloads/", "*.zip"] },
+  // site/assets/parser is a generated copy of src/lib (scripts/sync-site-parser.js), checked as src/lib.
+  { ignores: ["node_modules/", "vendor/", "site/downloads/", "site/assets/parser/", "*.zip"] },
   js.configs.recommended,
   {
     // Extension code: runs in the browser with Chrome extension APIs.
