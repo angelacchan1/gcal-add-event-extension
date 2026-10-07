@@ -3,4 +3,5 @@ node_modules/
 .DS_Store
 .vscode/*
 !.vscode/extensions.json
-site/downloads/
+site/downloads/*
+!site/downloads/gcal-add-event-extension.zip

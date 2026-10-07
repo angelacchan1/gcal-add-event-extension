@@ -44,9 +44,10 @@
   const reduced = () =>
     matchMedia("(prefers-reduced-motion: reduce)").matches ||
     document.documentElement.classList.contains("motion-reduced");
-  function pause() {
+  function pause(freezeAnimations = true) {
     clearInterval(timer);
     timer = null;
+    if (freezeAnimations) stage.getAnimations({ subtree: true }).forEach((animation) => animation.pause());
     play.textContent = step === lastStep() ? "Replay" : "Play";
   }
   function render() {
@@ -148,14 +149,17 @@
   }
   function start() {
     pause();
-    if (step === lastStep()) step = 0;
-    render();
+    if (step === lastStep()) {
+      step = 0;
+      render();
+    } else if (!stage.childElementCount) render();
     if (reduced()) return;
+    stage.getAnimations({ subtree: true }).forEach((animation) => animation.play());
     play.textContent = "Pause";
     timer = setInterval(() => {
       step++;
       render();
-      if (step === lastStep()) pause();
+      if (step === lastStep()) pause(false);
     }, 3000);
   }
   play.addEventListener("click", () => (timer ? pause() : start()));
@@ -170,14 +174,15 @@
     render();
   });
   close.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", pause);
+  dialog.addEventListener("close", () => pause());
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
-  document.addEventListener("motionpreference", pause);
-  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", pause);
+  document.addEventListener("motionpreference", () => pause());
+  matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => pause());
   direct.addEventListener("change", () => {
     step = 0;
+    render();
     start();
   });
   globalThis.SnapCal.featureDemo = {
@@ -186,6 +191,7 @@
       route.hidden = mode === "image";
       direct.checked = false;
       step = 0;
+      render();
       dialog.showModal();
       start();
     },

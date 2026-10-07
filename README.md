@@ -1,12 +1,14 @@
 # GCal Add Event Extension
 
 A Chrome extension that turns any event you see into a Google Calendar event: on a web page, in a flyer, or in
-a screenshot from another app. No sign-up, no login, no API keys.
+a screenshot from another app. Capturing events is free and does not require login. Personal and admin dashboards
+require Google sign-in; admin access is authorized by the server. No Calendar API key is needed.
 
 - **Click an event:** open the toolbar menu → **Pick an event on this page** (or press **Control+Shift+4**). The
   event under the pointer lights up with a preview like "Fall Mixer · Fri, Oct 16, 7:00 PM"; click it. Or drag a box
   and fine-tune it with its handles.
-- **Highlight text** → right-click → **Add "…" to Google Calendar** (works inside embedded frames too).
+- **Highlight text** → right-click → **Highlighted text → Review and edit** or **Highlighted text → Direct to Google Calendar** (works inside embedded frames too).
+- **Screenshot** → right-click → **Screenshot → Review and edit** or **Screenshot → Direct to Google Calendar**, then drag a box around the event.
 - **Right-click a picture** → **Add event from this image → Google Calendar**.
 - **Paste or drop an image, or paste text** (a flyer from your camera roll, a screenshot from another app, an email):
   toolbar menu → **Add from an image or text**, press **⌘V** in the menu, or type a **Quick add** like
@@ -27,6 +29,17 @@ Calendar opens pre-filled → **Save**. The card:
 - remembers your **category corrections** for similar events.
 
 Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
+
+### Review and Direct
+
+**Review and edit** opens an editable draft before Google Calendar. **Direct to Google Calendar** skips that draft
+when an event name and a valid date are found. Neither route saves automatically: press **Save** in Google Calendar.
+Direct is available for highlighted text and screenshot regions, not uploaded images. Missing required details show
+a message rather than opening the draft. In **Preferences**, choose the default duration and whether a start time is required.
+
+The image/text import page includes local saved templates and **Export .ics**. Setup checklist progress and
+reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions with Review/Direct paths;
+its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
 
 A one-page **website** with a demo, install steps, and a **privacy page** lives in [`site/`](site/).
 
@@ -485,7 +498,8 @@ src/content/                    Runs inside the web page
 src/popup/                      Toolbar menu
 src/import/                     "Add from an image or text" page
 src/offscreen/                  Hidden page that runs OCR
-src/dashboard/                  Admin analytics page (options page)
+src/personal/                   Public product page, personal dashboard, and simulated feature walkthroughs (options page)
+src/dashboard/                  Admin analytics page (verified admin access)
 src/ui/theme.js                 Colors (light and dark), fonts, corners, and shadows, shared by every surface
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
@@ -500,15 +514,17 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 
 ### Design decisions
 
-- **No login for users.** Everything works from the toolbar menu and right-click menu.
-- **Minimal permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR). No host
-  permissions: the extension can only touch a page after the user asks.
-- **No credentials.** Uses Google Calendar's public create-event link, not the Calendar API.
-- **Never a dead end.** Incomplete events still produce a working link; the card explains what will happen instead.
+- **Capture without login.** Toolbar and right-click capture do not require sign-in. Dashboards use Google authentication.
+- **Scoped permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR), and `identity`
+  (for Google login). A host permission allows requests to the configured dashboard server.
+- **No Calendar API credentials.** Calendar events use Google's public create-event link. Dashboard authentication
+  uses a configured OAuth client and temporary Google tokens.
+- **Incomplete events.** Review cards explain missing or inconsistent details and allow opening Calendar anyway.
+  Direct requires an event name and valid date, and optionally a start time.
 - **Privacy by design.** Analytics keep only dates, categories, and capture types. Duplicate checks and learned
-  categories use salted fingerprints. Pages never read stored data; they ask the background. The only thing sent to
-  a server is the anonymous usage count (a random ID and the version, at most once a day), which users can turn off
-  and which needs no extra permission.
+  categories use salted fingerprints. Signed-in dashboard records store dates, categories, and capture methods
+  under the verified Google account ID. Event titles, locations, source text, and images are not sent to the dashboard
+  server. Google receives event details when Calendar opens. Anonymous usage counting is optional and separate.
 - **OCR stays on the device.** Tesseract.js and its English model ship inside the extension (about 7 MB).
 - **Safe rendering.** Page text is only set via `textContent` / `value`, never `innerHTML`. UI lives in a closed shadow
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.
@@ -549,6 +565,6 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Event data from event pages, click-to-select, duplicate warnings, learned categories
 - [x] Paste/upload images and text, right-click images, never-a-dead-end warnings, privacy-first analytics, website
 - [x] Anonymous user counts (installs and active users) with a small usage server ([`server/`](server/))
-- [ ] Cross-user event analytics (replace `analytics-store.js` with a remote store). Needs more on the server and a
-      privacy update, since event details would leave the user's browser.
+- [x] Google-authenticated personal dashboards with account-scoped event metadata and server-enforced admin access
+- [x] Review/Direct capture routes, local templates, ICS export, and user-perspective feature walkthroughs
 - [ ] Chrome Web Store listing
