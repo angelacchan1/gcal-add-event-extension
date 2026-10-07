@@ -82,7 +82,12 @@
   }
   const commandButton = el(
     "button",
-    { type: "button", className: "button ghost", "aria-label": "Open quick actions", title: "Quick actions" },
+    {
+      type: "button",
+      className: "button ghost quick-actions-button",
+      "aria-label": "Open quick actions",
+      title: "Quick actions",
+    },
     ["⌕"]
   );
   document.querySelector(".account-actions").prepend(commandButton);

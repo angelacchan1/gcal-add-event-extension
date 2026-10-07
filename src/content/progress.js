@@ -18,7 +18,7 @@
       padding: 8px 14px 8px 11px; border-radius: var(--radius-lg);
       background: var(--primary); color: var(--on-primary);
       box-shadow: var(--shadow-lg);
-      font: 500 12.5px/1.4 var(--font);
+      font: 600 14px/1.5 var(--font);
       -webkit-font-smoothing: antialiased;
       animation: enter 180ms ease-out;
     }
@@ -27,12 +27,13 @@
       border: 2px solid color-mix(in srgb, var(--on-primary) 22%, transparent); border-top-color: var(--accent);
       animation: spin 0.8s linear infinite;
     }
-    button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 5px; padding: 7px 10px; cursor: pointer; flex-shrink: 0; }
+    button { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 5px; padding: 7px 10px; min-height: 44px; cursor: pointer; flex-shrink: 0; }
+    button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @keyframes enter { from { opacity: 0; transform: translate(-50%, -6px); } }
     @media (prefers-reduced-motion: reduce) {
       .pill { animation: none; }
-      .spinner { animation-duration: 2.4s; }
+      .spinner { animation: none; }
     }
   `;
 
@@ -54,6 +55,7 @@
     pill.className = "pill";
     if (theme === "light" || theme === "dark") pill.dataset.theme = theme;
     pill.setAttribute("role", "status");
+    pill.setAttribute("aria-busy", String(loading));
     const spinner = document.createElement("span");
     spinner.className = "spinner";
     spinner.setAttribute("aria-hidden", "true");

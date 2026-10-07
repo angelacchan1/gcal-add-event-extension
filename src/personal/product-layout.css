@@ -1,4 +1,108 @@
 /* Public product hierarchy; private workspace typography is unchanged. */
+.capture-modes {
+  position: relative;
+  isolation: isolate;
+}
+.capture-modes .capture-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 999px;
+  background: #1a73e8;
+  box-shadow: 0 4px 12px rgba(26, 115, 232, 0.25);
+  pointer-events: none;
+  z-index: -1;
+  transition:
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1),
+    width 300ms ease,
+    height 300ms ease;
+}
+.capture-modes:has(.capture-indicator) button[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.topbar.is-scrolled {
+  backdrop-filter: blur(18px);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 1px 0 #dadce0;
+}
+.topbar.is-scrolled .brand img {
+  width: 28px;
+  height: 28px;
+}
+.topbar .brand img {
+  transition:
+    width 200ms ease,
+    height 200ms ease;
+}
+.planner-layout-toggle,
+.history-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planner-layout-toggle [aria-pressed="true"] {
+  background: #1a73e8;
+  color: #fff;
+}
+.history-filter-chips[hidden] {
+  display: none;
+}
+.filter-chip {
+  border: 1px solid #a8c7fa;
+  background: #e8f0fe;
+  color: #174ea6;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.saved-view-controls select {
+  min-height: 44px;
+  padding: 8px 12px;
+  font: inherit;
+  max-width: 100%;
+}
+#week-grid[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .capture-indicator,
+  .topbar .brand img {
+    transition: none !important;
+  }
+}
+.motion-reduced .capture-indicator,
+.motion-reduced .topbar .brand img {
+  transition: none !important;
+}
+.product-heading h1,
+.product-heading .product-wordmark,
+.product-heading .editorial-word,
+.brand strong,
+#about-view .page-intro h1,
+#support-view .page-intro h1 {
+  font-family: "Product Jakarta", sans-serif;
+  font-weight: 800;
+  font-style: normal;
+}
+
+#tab-about,
+#tab-support,
+.account-overview-links strong {
+  font-weight: 700;
+}
+
+.account-actions .quick-actions-button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  flex: 0 0 48px;
+  font-size: 32px;
+  line-height: 1;
+}
 .demo-calendar-heading {
   font-size: 32px;
   margin: 24px 0;

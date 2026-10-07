@@ -1083,8 +1083,13 @@
   // ---------- Actions ----------
 
   async function reloadRecords() {
-    state.records = await store.getRecords();
-    render();
+    $("app").setAttribute("aria-busy", "true");
+    try {
+      state.records = await store.getRecords();
+      render();
+    } finally {
+      $("app").setAttribute("aria-busy", "false");
+    }
   }
 
   function downloadCsv() {

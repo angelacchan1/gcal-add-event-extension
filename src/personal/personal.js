@@ -217,12 +217,26 @@
   });
   function openPreview() {
     stopPlayback();
+    const source = $("capture-demo-image").getBoundingClientRect();
     $("full-preview").src = $("capture-demo-image").src;
     $("full-preview").alt = demos[demoMode].alt;
     $("full-preview-caption").textContent = demos[demoMode].caption;
     $("preview-dialog").showModal();
     $("viewer-position").textContent = `${Object.keys(demos).indexOf(demoMode) + 1} / 3`;
-    enter($("full-preview"));
+    const target = $("full-preview").getBoundingClientRect();
+    if (!motionOff() && source.width && target.width && target.height) {
+      $("full-preview").animate(
+        [
+          {
+            opacity: 0.4,
+            transformOrigin: "top left",
+            transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scale(${source.width / target.width}, ${source.height / target.height})`,
+          },
+          { opacity: 1, transformOrigin: "top left", transform: "translate(0, 0) scale(1)" },
+        ],
+        { duration: 400, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+      );
+    }
   }
   $("expand-preview").addEventListener("click", openPreview);
   function stepPreview(direction) {
