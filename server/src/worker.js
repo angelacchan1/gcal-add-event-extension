@@ -21,6 +21,8 @@ const MAX_BODY_BYTES = 512;
 export const HISTORY_DAYS = 30;
 export const RETENTION_DAYS = 90;
 const MAX_VERSIONS = 10;
+// The most event records kept for one account: the newest ones, which is all the dashboard reads.
+export const MAX_ACCOUNT_EVENTS = 5000;
 
 const CORS_HEADERS = {
   // Extensions have their own origins (chrome-extension://<id>), so any origin may call.
@@ -65,21 +67,6 @@ export function validatePing(body) {
   if (typeof version !== "string" || !VERSION.test(version)) return null;
   if (used !== undefined && typeof used !== "boolean") return null;
   return { id, version, used: used === true };
-}
-
-/**
- * Compares two secrets without leaking how much of them matched.
- * @param {string} given
- * @param {string} expected
- */
-export function sameSecret(given, expected) {
-  const a = new TextEncoder().encode(given);
-  const b = new TextEncoder().encode(expected);
-  let difference = a.length ^ b.length;
-  for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
-    difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
-  }
-  return difference === 0;
 }
 
 /**
@@ -159,6 +146,21 @@ export async function pruneOldRows(db, now) {
 }
 
 /**
+ * Deletes an account's records beyond its newest `limit`, so one account can't fill the database.
+ * @param {any} db D1 database
+ * @param {string} accountId
+ * @param {number} [limit]
+ */
+export function pruneAccountEvents(db, accountId, limit = MAX_ACCOUNT_EVENTS) {
+  return db
+    .prepare(
+      `DELETE FROM account_events WHERE account_id = ? AND id IN (
+         SELECT id FROM account_events WHERE account_id = ? ORDER BY added_on DESC, id DESC LIMIT -1 OFFSET ?)`
+    )
+    .bind(accountId, accountId, limit);
+}
+
+/**
  * @param {Request} request
  * @param {any} env
  */
@@ -197,9 +199,9 @@ async function handleAccount(request, env, pathname) {
   if (pathname === "/v1/auth/me" && request.method === "GET") return json(user);
   if (pathname === "/v1/me/events" && request.method === "GET") {
     const rows = await env.DB.prepare(
-      "SELECT record FROM account_events WHERE account_id = ? ORDER BY added_on DESC, id DESC LIMIT 5000"
+      "SELECT record FROM account_events WHERE account_id = ? ORDER BY added_on DESC, id DESC LIMIT ?"
     )
-      .bind(user.id)
+      .bind(user.id, MAX_ACCOUNT_EVENTS)
       .all();
     return json(rows.results.map((row) => JSON.parse(row.record)));
   }
@@ -233,11 +235,12 @@ async function handleAccount(request, env, pathname) {
       category: input.category,
       inputType: input.inputType,
     };
-    await env.DB.prepare(
-      "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, id) DO NOTHING"
-    )
-      .bind(user.id, record.id, record.addedOn, JSON.stringify(record))
-      .run();
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, ?) ON CONFLICT(account_id, id) DO NOTHING"
+      ).bind(user.id, record.id, record.addedOn, JSON.stringify(record)),
+      pruneAccountEvents(env.DB, user.id),
+    ]);
     return empty(204);
   }
   return json({ error: "Not found." }, 404);

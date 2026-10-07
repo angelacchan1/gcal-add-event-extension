@@ -7,7 +7,7 @@
  * Five tabs (arrow keys and number keys 1–5 switch; the address remembers the tab):
  *  - Overview: event metrics, daily activity, capture methods, and global user totals
  *  - Users: installs and active users from the usage server (anonymous counts; see
- *    src/lib/usage-reporter.js), read with the admin token saved in Settings
+ *    src/lib/usage-reporter.js), read with the admin's Google sign-in
  *  - Calendar: when events happen; choosing a day shows its events
  *  - Breakdown: categories (donut and cards, which filter every tab), weekdays, capture types
  *  - Activity: every event in the filters, by capture type and in either order
@@ -42,7 +42,8 @@
   const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
 
   const SESSION_UNLOCK_KEY = "adminUnlocked"; // chrome.storage.session clears when the browser closes
-  // The usage server's admin token (its STATS_TOKEN), kept only in this browser.
+  // Where older versions kept the usage server's admin token. Google sign-in replaced it;
+  // resetting still removes one left behind.
   const USAGE_TOKEN_KEY = "usageStatsToken";
   const TABS = ["overview", "users", "calendar", "breakdown", "activity"];
   const RANGE_OPTIONS = [7, 14, 30];
@@ -209,13 +210,12 @@
       const confirmed = await confirmAction({
         title: "Reset the dashboard?",
         message:
-          "This erases the passcode, all analytics recorded in this browser, and the saved usage server token. You can then create a new passcode. This can't be undone.",
+          "This erases the passcode and all analytics recorded in this browser. You can then create a new passcode. This can't be undone.",
         confirmLabel: "Erase and reset",
       });
       if (!confirmed) return;
       await store.clear();
       await addedEvents.clear();
-      // The token would show the usage counts to whoever reset the passcode, so it goes too.
       await chrome.storage.local.remove(USAGE_TOKEN_KEY);
       await auth.clearPasscode();
       location.reload();
@@ -856,6 +856,20 @@
     $("users-status").hidden = !message;
   }
 
+  /** A button that signs in with Google, then loads the user counts again. */
+  function signInButton() {
+    const button = el("button", { className: "link-button", type: "button" }, ["Sign in with Google"]);
+    button.addEventListener("click", async () => {
+      try {
+        await globalThis.SnapCal.googleAuth.signIn();
+        await loadUsers();
+      } catch (error) {
+        showUsersStatus(error.message);
+      }
+    });
+    return button;
+  }
+
   async function readUsageToken() {
     return (await globalThis.SnapCal.googleAuth.session())?.token ?? "";
   }
@@ -872,13 +886,6 @@
       return;
     }
     const token = await readUsageToken();
-    if (!token) {
-      $("users-body").hidden = true;
-      const openSettings = el("button", { className: "link-button", type: "button" }, ["Open Settings"]);
-      openSettings.addEventListener("click", () => $("settings-button").click());
-      showUsersStatus("Add the usage server's admin token in Settings to see the numbers. ", [openSettings]);
-      return;
-    }
     showUsersStatus("Loading…");
     try {
       state.usersStats = await usageReporter.fetchStats(server, token);
@@ -887,7 +894,7 @@
       showUsersStatus("");
     } catch (error) {
       $("users-body").hidden = true;
-      showUsersStatus(error.message);
+      showUsersStatus(`${error.message} `, error.needsSignIn ? [signInButton()] : []);
     }
   }
 

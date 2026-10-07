@@ -8,7 +8,7 @@
 (function (global) {
   "use strict";
 
-  const USAGE_SERVER = "";
+  const USAGE_SERVER = "https://gcal-add-event-usage.gcal-add-event-extension.workers.dev";
 
   const api = { USAGE_SERVER };
   if (typeof module === "object" && module.exports) module.exports = api;

@@ -143,7 +143,7 @@ describe("normalizeServerUrl", () => {
 describe("fetchStats", () => {
   const stats = { installs: 3, activeToday: 1, active7: 2, active30: 3, byDay: [], versions: [] };
 
-  test("sends the admin token and returns the totals", async () => {
+  test("sends the Google token and returns the totals", async () => {
     let request;
     const result = await fetchStats("https://usage.example/", "secret", async (url, init) => {
       request = { url, init };
@@ -155,11 +155,18 @@ describe("fetchStats", () => {
   });
 
   test("explains each failure", async () => {
-    await assert.rejects(fetchStats("https://usage.example", ""), /admin token in Settings/);
+    await assert.rejects(fetchStats("https://usage.example", ""), {
+      message: /Sign in with Google/,
+      needsSignIn: true,
+    });
     const answer =
       (status, body = {}) =>
       async () => ({ ok: status === 200, status, json: async () => body });
-    await assert.rejects(fetchStats("https://usage.example", "x", answer(401)), /didn't accept the admin token/);
+    await assert.rejects(fetchStats("https://usage.example", "x", answer(401)), {
+      message: /sign-in has expired/,
+      needsSignIn: true,
+    });
+    await assert.rejects(fetchStats("https://usage.example", "x", answer(403)), /doesn't have admin access/);
     await assert.rejects(fetchStats("https://usage.example", "x", answer(503)), /answered 503/);
     await assert.rejects(fetchStats("https://usage.example", "x", answer(200, { nope: true })), /unexpected/);
     await assert.rejects(

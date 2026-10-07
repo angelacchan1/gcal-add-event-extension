@@ -85,15 +85,6 @@ describe("validatePing", () => {
   });
 });
 
-describe("sameSecret", () => {
-  test("matches only identical secrets", () => {
-    assert.ok(worker.sameSecret(TOKEN, TOKEN));
-    assert.ok(!worker.sameSecret(TOKEN, `${TOKEN}x`));
-    assert.ok(!worker.sameSecret("", TOKEN));
-    assert.ok(!worker.sameSecret("A-long-admin-token-for-tests", TOKEN));
-  });
-});
-
 describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () => {
   let env;
   beforeEach((context) => {
@@ -196,6 +187,22 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     });
     assert.equal((await worker.default.fetch(deletion, env)).status, 204);
     assert.equal((await (await read(TOKEN)).json()).length, 1);
+  });
+
+  test("keeps only each account's newest records", async () => {
+    const insert = env.DB.database.prepare(
+      "INSERT INTO account_events (account_id, id, added_on, record) VALUES (?, ?, ?, '{}')"
+    );
+    insert.run("100", "old", "2026-10-01");
+    insert.run("100", "middle", "2026-10-02");
+    insert.run("100", "new", "2026-10-03");
+    insert.run("200", "other", "2026-09-01");
+    await worker.pruneAccountEvents(env.DB, "100", 2).run();
+    const ids = env.DB.database.prepare("SELECT account_id, id FROM account_events ORDER BY account_id, id").all();
+    assert.deepEqual(
+      ids.map((row) => `${row.account_id}:${row.id}`),
+      ["100:middle", "100:new", "200:other"]
+    );
   });
 
   test("stats count installs and active users", async () => {

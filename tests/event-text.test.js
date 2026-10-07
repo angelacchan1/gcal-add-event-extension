@@ -62,6 +62,23 @@ describe("titleFromLine", () => {
     assert.equal(titleFromLine("Coffee chat w/ recruiters 10/20 9:30-10:30am"), "Coffee chat w/ recruiters");
     assert.equal(titleFromLine("Taco Tuesday"), "Taco Tuesday");
   });
+
+  test("cuts at a weekday with a time or 'on' before it", () => {
+    assert.equal(titleFromLine("Study group Friday at 7"), "Study group");
+    assert.equal(titleFromLine("Study group on Friday"), "Study group");
+  });
+
+  test("cuts at course day codes", () => {
+    assert.equal(titleFromLine("Club meets MWF 4pm"), "Club");
+    assert.equal(titleFromLine("CS 2110 lecture MWF 10:10am"), "CS 2110 lecture");
+    assert.equal(titleFromLine("Yoga TTh 7am"), "Yoga");
+  });
+
+  test("keeps names that contain a weekday", () => {
+    for (const name of ["Black Friday 5K", "Super Saturday 2026", "Freaky Friday screening", "Friday Night Lights"]) {
+      assert.equal(titleFromLine(name), name);
+    }
+  });
 });
 
 describe("findLocation", () => {

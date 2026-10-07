@@ -19,6 +19,8 @@
     "i"
   );
   const NUMBER_TOKEN = /^\d{1,4}$/;
+  // Course-schedule day codes ("Lecture MWF 10:10am", "Lab TTh"), as in recurrence.js.
+  const DAY_CODE_TOKEN = /^(?:MWF|TTh|TuTh)$/;
   // A real date or time on its own.
   const STRONG_DATE_TOKEN = new RegExp(
     [
@@ -45,7 +47,7 @@
     let bare = token.replace(/^[([{"'“‘]+|[)\]}"'”’,;:!?]+$/g, "");
     if (!/^[ap]\.m\.$/i.test(bare)) bare = bare.replace(/\.$/, "");
     if (!bare) return "connector";
-    if (STRONG_DATE_TOKEN.test(bare)) return "strong";
+    if (STRONG_DATE_TOKEN.test(bare) || DAY_CODE_TOKEN.test(bare)) return "strong";
     if (MONTH_TOKEN.test(bare)) return "month";
     if (NUMBER_TOKEN.test(bare)) return "number";
     if (WEEKDAY_TOKEN.test(bare)) return "weekday";
@@ -66,15 +68,19 @@
       if (kind === "word") break;
       kinds.push(kind);
     }
-    const words = tokens.slice(0, kinds.length).map((token) => token.toLowerCase().replace(/[^a-z]/g, ""));
+    const words = tokens.slice(0, kinds.length).map((token) => token.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    // A clock hour without am/pm ("Friday at 7"), not a year or a count ("Super Saturday 2026").
+    const isHour = (word) => /^\d{1,2}$/.test(word) && Number(word) >= 1 && Number(word) <= 12;
     const isDate =
       kinds.includes("strong") ||
       (kinds.includes("month") && kinds.includes("number")) ||
-      // "this Friday", "next Tue", "last Thursday (of every month)"
       kinds.some(
         (kind, index) =>
           kind === "weekday" &&
-          ["this", "next", "first", "second", "third", "fourth", "last"].includes(words[index - 1])
+          // "this Friday", "next Tue", "last Thursday (of every month)", "on Friday"
+          (["this", "next", "first", "second", "third", "fourth", "last", "on"].includes(words[index - 1]) ||
+            // "Friday at 7", "Fri 7"
+            words.slice(index + 1).some((word, offset) => kinds[index + 1 + offset] === "number" && isHour(word)))
       );
     // Trailing connectors ("Oct 16 at") belong to whatever follows, not to the date.
     let length = isDate ? kinds.length : 0;
@@ -85,7 +91,8 @@
   // ---------- Cleaning up a title ----------
 
   const EMOJI = /\p{Extended_Pictographic}|\u{FE0F}|\u{200D}|\u{20E3}/gu;
-  const TRAILING_FILLER = /(?:\s+(?:is|are|will|be|on|at|from|by|this|next|starting|beginning|in|to|@|the))+\s*$/i;
+  const TRAILING_FILLER =
+    /(?:\s+(?:is|are|will|be|on|at|from|by|this|next|starting|beginning|in|to|@|the|meets))+\s*$/i;
   // A month left over from a date column beside the title ("OCT" above "16" reads as "Oct Jazz on the Quad").
   // Only abbreviations: full names start real titles ("May Day Parade", "March Madness").
   const LEADING_MONTH_ABBREVIATION = /^(?:jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\.?\s+(?=\p{Lu})/iu;

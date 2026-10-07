@@ -108,13 +108,21 @@
   }
 
   /**
+   * An error the dashboard answers with a "Sign in with Google" button.
+   * @param {string} message
+   */
+  function signInError(message) {
+    return Object.assign(new Error(message), { needsSignIn: true });
+  }
+
+  /**
    * Admin dashboard: reads the totals from the usage server.
    * @param {string} server usage server origin
-   * @param {string} token the admin token set on the server (STATS_TOKEN)
+   * @param {string} token the signed-in admin's Google access token
    * @param {typeof fetch} [fetchImpl]
    */
   async function fetchStats(server, token, fetchImpl = (input, init) => fetch(input, init)) {
-    if (!token) throw new Error("Add the admin token in Settings to see users.");
+    if (!token) throw signInError("Sign in with Google to see users.");
     let response;
     try {
       response = await fetchImpl(`${normalizeServerUrl(server)}${STATS_PATH}`, {
@@ -125,7 +133,8 @@
     } catch {
       throw new Error("Couldn't reach the usage server. Check the address and your connection.");
     }
-    if (response.status === 401) throw new Error("The usage server didn't accept the admin token.");
+    if (response.status === 401) throw signInError("Your Google sign-in has expired. Sign in again to see users.");
+    if (response.status === 403) throw new Error("This Google account doesn't have admin access.");
     if (!response.ok) throw new Error(`The usage server answered ${response.status}.`);
     const stats = await response.json();
     if (!stats || !Array.isArray(stats.byDay) || typeof stats.installs !== "number") {

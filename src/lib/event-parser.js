@@ -107,8 +107,11 @@
       startTime = dateTimeSpan.startTime;
       endTime = dateTimeSpan.endTime;
     } else {
+      // If the event's own lines have no date, look at the whole text, still without the repeat's
+      // end ("Club meets MWF 4pm until Dec 10" starts on a Mon/Wed/Fri, not on Dec 10).
+      const wholeWhenText = repeat ? recurrence.withoutRepeatEnd(text) : text;
       let range = dateParser.findDateRange(whenText, now);
-      if (!range.start && whenText !== text) range = dateParser.findDateRange(text, now);
+      if (!range.start && whenText !== wholeWhenText) range = dateParser.findDateRange(wholeWhenText, now);
       date = range.start ? dateParser.formatIsoDate(range.start) : "";
       endDate = range.end ? dateParser.formatIsoDate(range.end) : "";
 
