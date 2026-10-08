@@ -380,7 +380,7 @@ be used to get around the passcode.
 | "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                          |
 | Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                 |
 | Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                    |
-| Usage count (`usageReporter`)             | a random install ID and the last day the count was sent; deleted when the user turns the count off                            |
+| Usage count (`usageReporter`)             | a random install ID, the last day the count was sent, and that day's feature flags; deleted when the count is turned off      |
 | Google session (`chrome.storage.session`) | admin's browser only, until the browser closes or they sign out: the Google sign-in used for the Users section                |
 | Calendar settings (`calendarPreferences`) | tab or one-click, calendar, color, reminder presets per category, travel time; `calendarConnected` once Calendar is connected |
 | Recent (`chrome.storage.session`)         | the popup's last five added events (title, day, time, place, link); in memory, gone when Chrome closes                        |
@@ -410,6 +410,27 @@ npm run usage-server -- https://gcal-add-event-usage.YOUR-SUBDOMAIN.workers.dev
 Reload the extension. To disable counting, run `npm run usage-server -- off`. The server keeps no request logs and
 deletes anonymous day-by-day rows after 90 days. Personal account history is separate and can be cleared from
 **My dashboard > Personalize**.
+
+### The Users tab (product analytics)
+
+The admin dashboard's **Users** tab reads like a product analytics tool, built for the five-second rule: a
+one-sentence headline ("38 people used it in the last 30 days, up 52%"), alerts when something needs attention
+(falling users, high churn, weak week-1 retention, a big funnel drop-off, an unused feature), then six key numbers
+(daily and monthly active users, stickiness = DAU ÷ MAU, week-1 retention, 30-day churn, installs) and the charts:
+active users per day, feature adoption, weekly retention cohorts, the onboarding funnel (installed → tried a capture
+→ added an event → came back → one-click add), devices, and versions. Filter by period (7, 30, 90 days), new or
+returning users, device, and version. It refreshes itself every 30 seconds while open. (There are no plans or tiers
+to filter by: the extension is free.)
+
+Feature adoption, devices, and the funnel need two columns added to the database once (from version 0.8). In
+`server/`, run:
+
+```bash
+npx --yes wrangler d1 execute gcal-add-event-usage --remote --file=migrations/0002_features_and_os.sql
+npx --yes wrangler deploy
+```
+
+Until then everything else keeps working, and the tab says the update is needed.
 
 ## Website
 
@@ -535,7 +556,8 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   admin-auth.js                 Admin passcode (salted PBKDF2-SHA256)
   settings.js                   Theme and usage-count settings
   usage-config.js               The usage server's address ("" = the count is off)
-  usage-reporter.js             Anonymous usage count: daily ping, opt-out, and the dashboard's stats call
+  usage-reporter.js             Anonymous usage count: daily ping (with feature flags and device kind), opt-out, stats call
+  product-insights.js           The Users tab in words: headline, alerts, six key numbers, adoption, funnel
   image-input.js                Pasted/dropped images → right-sized data URLs
   dom.js                        Tiny safe DOM helpers
 src/content/                    Runs inside the web page
@@ -557,6 +579,8 @@ src/ui/theme.js                 Colors (light and dark), fonts, corners, and sha
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
 src/ui/insights.css             Heatmap, stat-card trend lines, smooth tab changes (both dashboards)
+src/ui/navigation.css           Account button and panels, one-row headers, the phone tab bar (both dashboards)
+src/ui/popover.js               Small dropdown panels (Esc, click outside, focus)
 site/                           Homepage (index.html, home.css, home.js), privacy page, screenshots,
                                 assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
@@ -564,7 +588,7 @@ vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), 
 vendor/fonts/                   Geist and Geist Mono (all pages; also in site/assets/fonts), Nunito and DM Sans (dashboard)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
                                 evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
-server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, wrangler.toml
+server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, migrations/, wrangler.toml
 tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 ```
 
@@ -626,4 +650,6 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Review/Direct capture routes, local templates, ICS export, and user-perspective feature walkthroughs
 - [x] One-click add with Undo, conflicts, reminders, colors, travel time; syllabus mode; share links and QR codes
 - [x] Semester Wrapped, year heatmap, live admin counts; quick add with a live preview; Apple-style website
+- [x] Product analytics (DAU/MAU, stickiness, retention cohorts, churn, feature adoption, funnel, filters, alerts);
+      decluttered navigation (account panel, phone tab bar)
 - [ ] Chrome Web Store listing

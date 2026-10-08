@@ -8,6 +8,7 @@
   let loadRevision = 0;
   const profileKey = () => `${personal.STORAGE_KEY}:${account.id}`;
   const tooltip = charts.createTooltip($("tooltip"));
+  globalThis.SnapCal.popover.attach($("account-button"), $("account-panel"));
   const state = { profile: personal.sanitize(null), records: [], offset: 0, day: null, category: "all", range: 30 };
   let activeView = "overview";
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -408,6 +409,15 @@
     $("sign-up").hidden = Boolean(account);
     $("sign-out").hidden = !account;
     $("profile-button").hidden = !account;
+    // Signed in, the account's choices live behind one button (a round avatar) instead of a row of links.
+    $("account-button").hidden = !account;
+    if (account) {
+      const name = account.name || account.email || "You";
+      $("account-avatar").textContent = name.trim().charAt(0).toUpperCase();
+      $("account-name").textContent = name;
+      $("account-email").textContent = account.email && account.email !== name ? account.email : "";
+      /** @type {HTMLElement} */ (document.querySelector(".admin-link")).hidden = account.role !== "admin";
+    }
     $("tab-planner").hidden = !account;
     $("tab-activity").hidden = !account;
     $("get-started").textContent = account ? "Open your dashboard" : "Get started with Google";

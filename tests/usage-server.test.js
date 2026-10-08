@@ -21,6 +21,11 @@ const TOKEN = "a-long-admin-token-for-tests";
 function createD1() {
   const database = new sqlite.DatabaseSync(":memory:");
   database.exec(SCHEMA);
+  return wrapD1(database);
+}
+
+/** @param {any} database a node:sqlite database */
+function wrapD1(database) {
   const statement = (sql, params = []) => ({
     bind: (...values) => statement(sql, values),
     run: async () => (database.prepare(sql).run(...params), { success: true }),
@@ -66,8 +71,26 @@ describe("validatePing", () => {
       id: ID_A,
       version: "0.6.0",
       used: true,
+      features: 0,
+      os: "",
     });
-    assert.deepEqual(worker.validatePing({ id: ID_A, version: "1.2" }), { id: ID_A, version: "1.2", used: false });
+    assert.deepEqual(worker.validatePing({ id: ID_A, version: "1.2" }), {
+      id: ID_A,
+      version: "1.2",
+      used: false,
+      features: 0,
+      os: "",
+    });
+  });
+
+  test("accepts feature bits and the computer's kind", () => {
+    assert.deepEqual(worker.validatePing({ id: ID_A, version: "0.8.0", used: true, features: 160, os: "mac" }), {
+      id: ID_A,
+      version: "0.8.0",
+      used: true,
+      features: 160,
+      os: "mac",
+    });
   });
 
   test("rejects anything else", () => {
@@ -79,6 +102,10 @@ describe("validatePing", () => {
       { id: ID_A, version: "<script>" },
       { id: ID_A, version: "0.6.0", used: "yes" },
       { version: "0.6.0" },
+      { id: ID_A, version: "0.6.0", features: 256 },
+      { id: ID_A, version: "0.6.0", features: 1.5 },
+      { id: ID_A, version: "0.6.0", features: "highlight" },
+      { id: ID_A, version: "0.6.0", os: "Macintosh; Intel Mac OS X 10_15_7" },
     ]) {
       assert.equal(worker.validatePing(body), null, JSON.stringify(body));
     }
@@ -115,23 +142,49 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     assert.match(response.headers.get("Access-Control-Allow-Headers"), /Authorization/);
   });
 
-  test("records a ping without storing anything but the ID, version, and day", async () => {
-    const response = await worker.default.fetch(ping({ id: ID_A, version: "0.6.0", used: true }), env);
+  test("records a ping without storing anything but the ID, version, day, feature bits, and device kind", async () => {
+    const response = await worker.default.fetch(
+      ping({ id: ID_A, version: "0.6.0", used: true, features: 9, os: "win" }),
+      env
+    );
     assert.equal(response.status, 204);
     const rows = env.DB.database.prepare("SELECT * FROM daily").all();
     assert.equal(rows.length, 1);
-    assert.deepEqual(Object.keys(rows[0]).sort(), ["day", "install_id", "used", "version"]);
+    assert.deepEqual(Object.keys(rows[0]).sort(), ["day", "features", "install_id", "os", "used", "version"]);
     assert.equal(rows[0].used, 1);
+    assert.equal(rows[0].features, 9);
+    assert.equal(rows[0].os, "win");
     assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM installs").get().n, 1);
   });
 
-  test("counts each install once a day, and keeps 'used' once it's set", async () => {
-    await worker.default.fetch(ping({ id: ID_A, version: "0.6.0", used: true }), env);
-    await worker.default.fetch(ping({ id: ID_A, version: "0.6.1", used: false }), env);
+  test("counts each install once a day, keeps 'used' once it's set, and adds up the day's features", async () => {
+    await worker.default.fetch(ping({ id: ID_A, version: "0.6.0", used: true, features: 1, os: "mac" }), env);
+    await worker.default.fetch(ping({ id: ID_A, version: "0.6.1", used: false, features: 32 }), env);
     const rows = env.DB.database.prepare("SELECT * FROM daily").all();
     assert.equal(rows.length, 1);
     assert.equal(rows[0].used, 1);
     assert.equal(rows[0].version, "0.6.1");
+    assert.equal(rows[0].features, 33);
+    assert.equal(rows[0].os, "mac", "an empty os doesn't erase the known one");
+  });
+
+  test("before the database update, pings and stats still work the old way", async () => {
+    const legacy = new sqlite.DatabaseSync(":memory:");
+    legacy.exec(
+      "CREATE TABLE installs (install_id TEXT PRIMARY KEY, first_day TEXT NOT NULL);" +
+        "CREATE TABLE daily (install_id TEXT NOT NULL, day TEXT NOT NULL, version TEXT NOT NULL, used INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (install_id, day));"
+    );
+    env.DB = wrapD1(legacy);
+    assert.equal(
+      (await worker.default.fetch(ping({ id: ID_A, version: "0.8.0", used: true, features: 129, os: "mac" }), env))
+        .status,
+      204
+    );
+    assert.equal(legacy.prepare("SELECT COUNT(*) AS n FROM daily WHERE used = 1").get().n, 1);
+    const stats = await worker.readStats(env.DB, new Date(), { os: "mac" });
+    assert.equal(stats.needsUpdate, true);
+    assert.equal(stats.activeToday, 1, "the device filter is ignored until the update");
+    assert.deepEqual(stats.features, []);
   });
 
   test("rejects bad pings", async () => {
@@ -265,11 +318,123 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
   test("nightly clean-up removes old daily rows but keeps installs", async () => {
     const now = new Date("2026-10-05T12:00:00Z");
     env.DB.database.prepare("INSERT INTO installs VALUES (?, ?)").run(ID_A, "2026-01-01");
-    env.DB.database.prepare("INSERT INTO daily VALUES (?, ?, ?, ?)").run(ID_A, "2026-01-01", "0.5.0", 1);
-    env.DB.database.prepare("INSERT INTO daily VALUES (?, ?, ?, ?)").run(ID_A, "2026-10-01", "0.6.0", 1);
+    const insert = env.DB.database.prepare("INSERT INTO daily (install_id, day, version, used) VALUES (?, ?, ?, ?)");
+    insert.run(ID_A, "2026-01-01", "0.5.0", 1);
+    insert.run(ID_A, "2026-10-01", "0.6.0", 1);
     await worker.pruneOldRows(env.DB, now);
     assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM daily").get().n, 1);
     assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM installs").get().n, 1);
+  });
+
+  describe("product analytics", () => {
+    const NOW = new Date("2026-10-07T12:00:00Z"); // a Wednesday
+    const day = (offset) => worker.utcDay(new Date(NOW.getTime() - offset * 86_400_000));
+    const ID_C = "5c1e0b2a-3d4f-4a5b-9c6d-7e8f9a0b1c2d";
+    const ID_D = "6d2f1c3b-4e5a-4b6c-8d7e-8f9a0b1c2d3e";
+    function seed() {
+      const install = env.DB.database.prepare("INSERT INTO installs (install_id, first_day) VALUES (?, ?)");
+      const daily = env.DB.database.prepare(
+        "INSERT INTO daily (install_id, day, version, used, features, os) VALUES (?, ?, ?, ?, ?, ?)"
+      );
+      // A: installed 3 weeks ago on a Mac, active every week since, added events with one click.
+      install.run(ID_A, day(21));
+      for (const offset of [21, 14, 7, 0]) daily.run(ID_A, day(offset), "0.8.0", 1, 1 | 32 | 128, "mac");
+      // B: installed 10 days ago on Windows, used once (a screenshot), never came back.
+      install.run(ID_B, day(10));
+      daily.run(ID_B, day(10), "0.7.0", 1, 2 | 128, "win");
+      // C: installed today on a Chromebook, hasn't used it yet.
+      install.run(ID_C, day(0));
+      daily.run(ID_C, day(0), "0.8.0", 0, 0, "cros");
+      // D: an old install, active 40 days ago and not since (churned).
+      install.run(ID_D, day(80));
+      daily.run(ID_D, day(80), "0.6.0", 1, 8, "mac");
+      daily.run(ID_D, day(40), "0.6.0", 1, 8 | 16, "mac");
+    }
+
+    test("DAU, MAU, stickiness, and the previous period", async () => {
+      seed();
+      const stats = await worker.readStats(env.DB, NOW, { days: 30 });
+      assert.equal(stats.activeToday, 1);
+      assert.equal(stats.active30, 2);
+      assert.equal(stats.activeRange, 2);
+      assert.equal(stats.byDay.length, 30);
+      assert.equal(stats.dauAverage, 0.2); // 5 active user-days / 30 days, rounded
+      assert.equal(stats.stickiness, 10);
+      assert.equal(stats.activePrevious, 1, "D was active 31–60 days ago");
+    });
+
+    test("churn: active 31–60 days ago but not in the last 30", async () => {
+      seed();
+      const stats = await worker.readStats(env.DB, NOW, { days: 30 });
+      assert.deepEqual(stats.churn, { base: 1, churned: 1, rate: 100 });
+    });
+
+    test("weekly retention cohorts", async () => {
+      seed();
+      const { retention } = await worker.readStats(env.DB, NOW, { days: 30 });
+      const byStart = Object.fromEntries(retention.cohorts.map((cohort) => [cohort.start, cohort]));
+      assert.deepEqual(byStart["2026-09-14"].weeks.slice(0, 4), [100, 100, 100, 100], "A came back every week");
+      assert.equal(byStart["2026-09-14"].weeks[4], null, "a week that hasn't started");
+      assert.deepEqual(byStart["2026-09-21"].weeks.slice(0, 3), [100, 0, 0], "B never came back");
+      assert.deepEqual(byStart["2026-10-05"].weeks.slice(0, 2), [0, null], "C installed but hasn't used it");
+      assert.equal(retention.week1, 50);
+    });
+
+    test("feature adoption and the onboarding funnel", async () => {
+      seed();
+      const stats = await worker.readStats(env.DB, NOW, { days: 30 });
+      const adoption = Object.fromEntries(stats.features.map((feature) => [feature.id, feature.users]));
+      assert.deepEqual(adoption, {
+        highlight: 1,
+        screenshot: 1,
+        image: 0,
+        text: 0,
+        syllabus: 0,
+        oneClick: 1,
+        share: 0,
+      });
+      assert.deepEqual(
+        stats.funnel.map((step) => `${step.id}:${step.users}`),
+        ["installed:3", "tried:2", "added:2", "returned:1", "oneClick:1"]
+      );
+    });
+
+    test("filters by device, version, and new or returning users", async () => {
+      seed();
+      const mac = await worker.readStats(env.DB, NOW, { days: 90, os: "mac" });
+      assert.equal(mac.activeRange, 2, "A and D");
+      assert.deepEqual(mac.platforms, [{ os: "mac", users: 2 }]);
+      const version = await worker.readStats(env.DB, NOW, { days: 90, version: "0.7.0" });
+      assert.equal(version.activeRange, 1);
+      const newUsers = await worker.readStats(env.DB, NOW, { days: 7, users: "new" });
+      assert.equal(newUsers.activeRange, 0, "C, the only new install this week, hasn't used it");
+      const returning = await worker.readStats(env.DB, NOW, { days: 7, users: "returning" });
+      assert.equal(returning.activeRange, 1);
+      assert.deepEqual(mac.options.platforms, ["cros", "mac", "win"], "filter choices ignore the filter");
+    });
+
+    test("the stats address takes the filters, and ignores bad ones", async () => {
+      seed();
+      assert.deepEqual(worker.parseFilters(new URLSearchParams("days=90&users=new&os=win&version=0.7.0")), {
+        days: 90,
+        users: "new",
+        os: "win",
+        version: "0.7.0",
+      });
+      assert.deepEqual(worker.parseFilters(new URLSearchParams("days=12&users=vip&os=ios&version=1;drop")), {
+        days: 30,
+        users: "all",
+        os: "",
+        version: "",
+      });
+      const response = await worker.default.fetch(
+        new Request("https://usage.example/v1/stats?days=7&os=mac", { headers: { Authorization: `Bearer ${TOKEN}` } }),
+        env
+      );
+      const stats = await response.json();
+      assert.equal(stats.byDay.length, 7);
+      assert.equal(stats.filters.os, "mac");
+    });
   });
 
   test("unknown routes are 404", async () => {

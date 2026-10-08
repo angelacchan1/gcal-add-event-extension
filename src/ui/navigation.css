@@ -1,0 +1,345 @@
+/*
+ * Navigation that breathes (both dashboards): one account button instead of a row of controls,
+ * small panels for the rest, and on phones a bottom tab bar, the way phone apps show 3–5 sections.
+ * Spacing is on an 8px grid. Colors use each page's own tokens, with fallbacks.
+ */
+
+/* Text for screen readers only (both pages). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Account button ---------- */
+.account-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(#4285f4 0 25%, #ea4335 0 50%, #fbbc04 0 75%, #34a853 0);
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.account-button:hover {
+  transform: scale(1.06);
+}
+.account-button:active {
+  transform: scale(0.96);
+}
+.account-button[aria-expanded="true"] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, #4285f4 30%, transparent);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--card-solid, var(--surface));
+  color: var(--ink, var(--text));
+  font: 800 15px/1 var(--heading, var(--font));
+}
+
+/* ---------- Panels (account, More) ---------- */
+.topbar-actions,
+.filter-actions,
+.account-actions {
+  position: relative;
+}
+.nav-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  min-width: 272px;
+  padding: 8px;
+  border: 1px solid var(--rim, var(--hairline-strong));
+  border-radius: 16px;
+  background: var(--card-solid, var(--surface));
+  color: var(--ink, var(--text));
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.5);
+  transform-origin: top right;
+  animation: panel-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.nav-panel[hidden] {
+  display: none;
+}
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+.panel-who {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--line, var(--hairline));
+  font-size: 14px;
+}
+.panel-who span {
+  font-size: 12.5px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: 600 14px/1.3 var(--body, var(--font));
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--recess, var(--surface-muted));
+}
+.menu-item.danger {
+  color: light-dark(#b3261e, #f2b8b5);
+}
+.menu-item[hidden] {
+  display: none;
+}
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 600 14px/1.3 var(--body, var(--font));
+}
+.panel-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+
+/* ---------- Admin top bar: brand · centered tabs · account ---------- */
+.topbar:has(> .topbar-actions .account-button) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 24px;
+}
+.topbar-actions:has(.account-button) {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.topbar .tabs {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+/* On wider screens the three parts always share one row (older rules moved the tabs to a second one). */
+@media (min-width: 721px) {
+  .topbar:has(> .topbar-actions .account-button) > .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .topbar:has(> .topbar-actions .account-button) > .tabs {
+    grid-column: 2;
+    grid-row: 1;
+    width: auto;
+  }
+  .topbar:has(> .topbar-actions .account-button) > .topbar-actions {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+.tab svg {
+  display: none;
+}
+
+/* ---------- Admin filter bar: the everyday filters, then actions ---------- */
+#filterbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+}
+#filterbar .chip-row {
+  flex: 1 1 320px;
+  min-width: 0;
+  gap: 8px;
+}
+#filterbar .filter-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.more-button svg {
+  fill: currentColor;
+  stroke: none;
+}
+
+/* ---------- Personal page top bar: brand · tabs · search and account ---------- */
+.topbar:has(> .product-tabs) {
+  gap: 32px;
+}
+.topbar:has(> .product-tabs) .account-actions {
+  gap: 12px;
+}
+.topbar:has(> .product-tabs) .product-tabs {
+  gap: 28px;
+}
+.topbar .product-tabs button {
+  padding: 12px 2px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.topbar .product-tabs button:hover {
+  color: var(--text);
+}
+.topbar .product-tabs button[aria-selected="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+@media (max-width: 800px) {
+  /* One row: brand, then Menu, search, and the account button or Sign in. */
+  .topbar:has(> .product-tabs) {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+  .topbar:has(> .product-tabs) .brand {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .topbar:has(> .product-tabs) .brand strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .topbar:has(> .product-tabs) .account-actions {
+    flex: none;
+    width: auto;
+    margin-left: 0;
+    gap: 8px;
+  }
+  .topbar:has(> .product-tabs) #sign-up {
+    display: none;
+  }
+  .topbar:has(> .product-tabs) .product-tabs.menu-open {
+    position: absolute;
+    top: 100%;
+    left: 12px;
+    right: 12px;
+    z-index: 55;
+    display: grid;
+    gap: 4px;
+    padding: 8px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.5);
+    animation: panel-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .topbar:has(> .product-tabs) .product-tabs.menu-open button {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 15px;
+    text-align: left;
+  }
+}
+@media (max-width: 400px) {
+  .topbar:has(> .product-tabs) .brand strong {
+    display: none;
+  }
+}
+
+/* ---------- Phones: a bottom tab bar ---------- */
+@media (max-width: 720px) {
+  /* A blurred or transformed bar would trap the fixed tab bar inside it, so on phones it's solid. */
+  .topbar:has(> .topbar-actions .account-button),
+  .topbar.card:has(> .topbar-actions .account-button) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+    filter: none;
+    background: var(--canvas, var(--surface));
+  }
+  .topbar .tabs {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 6px;
+    border: 1px solid var(--rim, var(--hairline-strong));
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--card-solid, var(--surface)) 82%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+  }
+  .topbar .tab {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+    min-height: 52px;
+    padding: 6px 0;
+    border-radius: 18px;
+    font-size: 10.5px;
+  }
+  .topbar .tab svg {
+    display: block;
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .topbar .tab[aria-selected="true"] {
+    background: var(--violet-soft, var(--surface-muted));
+  }
+  .topbar .tab-pill {
+    display: none;
+  }
+  #app {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .nav-panel {
+    position: fixed;
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    min-width: 0;
+    transform-origin: bottom center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .account-button,
+  .nav-panel {
+    transition: none;
+    animation: none;
+  }
+}

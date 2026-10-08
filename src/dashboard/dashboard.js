@@ -89,6 +89,10 @@
     theme: "system",
     /** The last totals from the usage server, for the Overview teaser. */
     usersStats: null,
+    /** The verified admin (from Google sign-in), for the account button. */
+    user: null,
+    /** The Users tab's filters (see setUpUsersFilters). */
+    usersFilters: { days: 30, users: "all", os: "", version: "" },
   };
   /** Re-syncs the category chips after the category changes elsewhere (set up in setUpFilters). */
   let syncCategoryChips = () => {};
@@ -490,14 +494,6 @@
 
   // ---------- Overview ----------
 
-  const ICONS = {
-    week: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="4"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
-    tag: '<svg viewBox="0 0 24 24"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg>',
-    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-    users:
-      '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
-  };
-
   /**
    * @param {{ rangeSummary: any, weekSummary: any, upcomingRecords: EventRecord[],
    *   trends: { weekly: number[], daily: number[], upcoming: number[], topCategory: number[] } }} summaries
@@ -507,6 +503,12 @@
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
     countUp($("total-number"), "total", rangeSummary.total);
     $("total-foot").textContent = `Selected ${state.range}-day period`;
+    const top = rangeSummary.topCategory;
+    $("overview-headline").textContent =
+      rangeSummary.total === 0
+        ? `No events in the last ${state.range} days yet.`
+        : `${plural(rangeSummary.total, "event")} in the last ${state.range} days${top ? `, mostly ${top.label}` : ""}.` +
+          (change === null ? "" : ` This week is ${change >= 0 ? "up" : "down"} ${Math.abs(change)}% from last week.`);
 
     /** A stat card; `series` (oldest first) draws a small trend line under it. */
     const metric = (label, value, foot, tab, series = null, color = "#4285f4") => {
@@ -523,15 +525,13 @@
       node.addEventListener("click", () => selectTab(tab));
       return node;
     };
+    // Six numbers in all (with "Events added"), so the main trend reads in about five seconds.
+    const weekFoot =
+      change === null
+        ? `${lastWeek} last week · trend of ${SPARK_WEEKS} weeks`
+        : `${change > 0 ? "+" : ""}${change}% vs last week (${lastWeek})`;
     $("kpis").replaceChildren(
-      metric("This week", thisWeek, `Current calendar week · last ${SPARK_WEEKS} weeks`, "activity", trends.weekly),
-      metric("Last week", lastWeek, "Previous calendar week", "activity"),
-      metric(
-        "Weekly change",
-        change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`,
-        change === null ? "No previous-week baseline" : "Compared with last week",
-        "activity"
-      ),
+      metric("This week", thisWeek, weekFoot, "activity", trends.weekly),
       metric(
         "Daily average",
         (rangeSummary.total / state.range).toFixed(1),
@@ -595,7 +595,7 @@
     $("users-teaser").replaceChildren(
       el("div", { className: "user-metrics" }, [
         item("Total installs", stats.installs),
-        item("New installs · 30d", stats.newInstalls),
+        item(`New installs · ${stats.filters?.days ?? 30}d`, stats.newInstalls),
         item("Active today · UTC", stats.activeToday),
         item("Active users · 7d", stats.active7),
         item("Active users · 30d", stats.active30),
@@ -952,7 +952,9 @@
       if (state.tab === "users" && document.visibilityState === "visible" && state.usersStats) {
         try {
           const server = globalThis.SnapCal.authConfig.SERVER;
-          state.usersStats = await usageReporter.fetchStats(server, await readUsageToken());
+          state.usersStats = await usageReporter.fetchStats(server, await readUsageToken(), {
+            filters: state.usersFilters,
+          });
           renderUsers(state.usersStats);
           renderUsersTeaser();
         } catch {
@@ -976,62 +978,160 @@
     }
     const token = await readUsageToken();
     showUsersStatus("Loading…");
+    $("users-body").setAttribute("aria-busy", "true");
     try {
-      state.usersStats = await usageReporter.fetchStats(server, token);
+      state.usersStats = await usageReporter.fetchStats(server, token, { filters: state.usersFilters });
       renderUsers(state.usersStats);
       renderUsersTeaser();
       showUsersStatus("");
     } catch (error) {
       $("users-body").hidden = true;
       showUsersStatus(`${error.message} `, error.needsSignIn ? [signInButton()] : []);
+    } finally {
+      $("users-body").setAttribute("aria-busy", "false");
     }
   }
 
-  /**
-   * @param {{ installs: number, newInstalls: number, activeToday: number, active7: number, active30: number,
-   *   byDay: Array<{ day: string, users: number }>, versions: Array<{ version: string, users: number }> }} stats
-   */
-  function renderUsers(stats) {
-    $("users-body").hidden = false;
-    countUp($("installs-number"), "installs", stats.installs);
-    $("installs-foot").textContent =
-      stats.newInstalls > 0 ? `${plural(stats.newInstalls, "new install")} in the last 30 days` : "all time";
+  // ---------- Users: product analytics ----------
 
-    const stat = (label, count, foot, tone) =>
-      el("div", { className: "card orb-card static" }, [
-        el("span", { className: `orb orb-${tone}`, "aria-hidden": "true" }, [dom.svgIcon(ICONS.users)]),
-        el("p", { className: "kpi-label" }, [
-          label === "Active today" ? el("span", { className: "live-dot", "aria-hidden": "true" }) : null,
-          label,
-        ]),
-        (() => {
-          const value = el("p", { className: "stat-value numeric" }, [String(count)]);
-          countUp(value, `users-${label}`, count);
-          return value;
-        })(),
-        el("p", { className: "stat-foot" }, [foot]),
-      ]);
-    $("user-stats").replaceChildren(
-      stat("Active today", stats.activeToday, "live · refreshes every 30 seconds (UTC day)", "violet"),
-      stat("Last 7 days", stats.active7, "different people this week", "pink"),
-      stat("Last 30 days", stats.active30, "different people this month", "sky")
+  const RANGE_CHOICES = [
+    { value: 7, label: ["7 days"] },
+    { value: 30, label: ["30 days"] },
+    { value: 90, label: ["90 days"] },
+  ];
+  const USER_TYPES = [
+    { value: "all", label: ["All"] },
+    { value: "new", label: ["New"] },
+    { value: "returning", label: ["Returning"] },
+  ];
+
+  /** The Users filters: period, new or returning users, device, and version. Changing one reloads. */
+  function setUpUsersFilters() {
+    const reload = () => {
+      state.usersStats = null;
+      loadUsers();
+    };
+    const syncRange = renderRadioGroup(
+      $("users-range"),
+      RANGE_CHOICES,
+      () => state.usersFilters.days,
+      (days) => {
+        state.usersFilters.days = days;
+        syncRange();
+        reload();
+      }
     );
-
-    const lastIndex = stats.byDay.length - 1;
-    charts.renderColumnChart(
-      $("users-chart"),
-      stats.byDay.map(({ day, users }, index) => {
-        const date = new Date(`${day}T00:00:00Z`);
-        return {
-          label: shortDayFormatter.format(date),
-          axisLabel: (lastIndex - index) % 7 === 0 ? shortDayFormatter.format(date) : "",
-          title: fullUtcDayFormatter.format(date),
-          value: users,
-        };
-      }),
-      { tooltip, unit: ["user", "users"] }
+    const syncType = renderRadioGroup(
+      $("users-type"),
+      USER_TYPES,
+      () => state.usersFilters.users,
+      (users) => {
+        state.usersFilters.users = users;
+        syncType();
+        reload();
+      }
     );
+    $("users-os").addEventListener("change", () => {
+      state.usersFilters.os = $("users-os").value;
+      reload();
+    });
+    $("users-version").addEventListener("change", () => {
+      state.usersFilters.version = $("users-version").value;
+      reload();
+    });
+  }
 
+  /** Fills a filter menu with "All" plus the choices the server saw, keeping the current pick. */
+  function fillSelect(select, choices, labelFor, current) {
+    select.replaceChildren(
+      el("option", { value: "" }, ["All"]),
+      ...choices.map((choice) => el("option", { value: choice }, [labelFor(choice)]))
+    );
+    select.value = choices.includes(current) ? current : "";
+  }
+
+  /** Horizontal bars with a label, a share, and a count. */
+  function renderBars(container, rows, emptyText) {
+    container.replaceChildren(
+      ...(rows.length
+        ? rows.map((row, index) =>
+            el("div", { className: "bar-row" }, [
+              el("span", { className: "bar-label" }, [row.label]),
+              el("span", { className: "bar-track", "aria-hidden": "true" }, [
+                el("span", {
+                  className: "bar-fill",
+                  style: { width: `${row.share}%`, "--delay": `${index * 60}ms`, background: row.color ?? "" },
+                }),
+              ]),
+              el("span", { className: "bar-value" }, [`${row.share}%`, el("small", {}, [` · ${row.users}`])]),
+            ])
+          )
+        : [el("p", { className: "muted small" }, [emptyText])])
+    );
+  }
+
+  /** Weekly cohorts as a grid: each row is an install week, each cell the share active that week. */
+  function renderRetention(retention) {
+    const weeks = Math.max(0, ...retention.cohorts.map((cohort) => cohort.weeks.length));
+    if (!retention.cohorts.length) {
+      $("retention-grid").replaceChildren(
+        el("p", { className: "muted small" }, ["No installs in the last 8 weeks yet."])
+      );
+      return;
+    }
+    const weekFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
+    const head = el("tr", {}, [
+      el("th", { scope: "col" }, ["Installed"]),
+      el("th", { scope: "col" }, ["People"]),
+      ...Array.from({ length: weeks }, (_, week) => el("th", { scope: "col" }, [`W${week}`])),
+    ]);
+    const rows = retention.cohorts.map((cohort) =>
+      el("tr", {}, [
+        el("th", { scope: "row" }, [`Week of ${weekFormat.format(new Date(`${cohort.start}T00:00:00Z`))}`]),
+        el("td", { className: "cohort-size" }, [String(cohort.size)]),
+        ...cohort.weeks.map((value) =>
+          value === null
+            ? el("td", { className: "cell-future", "aria-label": "Not yet" }, [""])
+            : el(
+                "td",
+                {
+                  className: value > 55 ? "cell strong" : "cell",
+                  style: { background: `rgba(66, 133, 244, ${(0.06 + (value / 100) * 0.86).toFixed(2)})` },
+                },
+                [`${value}%`]
+              )
+        ),
+      ])
+    );
+    $("retention-grid").replaceChildren(
+      el("table", { className: "retention-table" }, [el("thead", {}, [head]), el("tbody", {}, rows)])
+    );
+  }
+
+  /** The onboarding funnel: each step's bar, share of installs, and drop from the step before. */
+  function renderFunnel(steps) {
+    $("funnel").replaceChildren(
+      ...(steps.length
+        ? steps.map((step, index) =>
+            el("li", { className: "funnel-step" }, [
+              el("div", { className: "funnel-text" }, [
+                el("span", {}, [step.label]),
+                el("strong", {}, [`${step.share}%`, el("small", {}, [` · ${step.users}`])]),
+              ]),
+              el("span", { className: "funnel-track", "aria-hidden": "true" }, [
+                el("span", {
+                  className: "funnel-fill",
+                  style: { width: `${step.share}%`, "--delay": `${index * 90}ms` },
+                }),
+              ]),
+              step.drop ? el("span", { className: "funnel-drop" }, [`−${step.drop}% from the step before`]) : null,
+            ])
+          )
+        : [el("p", { className: "muted small" }, ["Shows up after the database update."])])
+    );
+  }
+
+  function renderVersions(stats) {
     // One bar split by version, like a storage meter: who's on which release.
     const versionTotal = stats.versions.reduce((sum, entry) => sum + entry.users, 0);
     $("versions-stack").setAttribute(
@@ -1041,10 +1141,13 @@
     );
     $("versions-stack").replaceChildren(
       ...stats.versions.map(({ version, users }, index) => {
-        const color = VERSION_COLORS[index % VERSION_COLORS.length];
         const part = el("span", {
           className: "version-part",
-          style: { flex: String(users), background: color, "--delay": `${index * 80}ms` },
+          style: {
+            flex: String(users),
+            background: VERSION_COLORS[index % VERSION_COLORS.length],
+            "--delay": `${index * 80}ms`,
+          },
         });
         part.addEventListener("mouseenter", () =>
           tooltip.show(part, `Version ${version}`, `${plural(users, "user")} · ${percentOf(users, versionTotal)}%`)
@@ -1056,18 +1159,10 @@
     const mostUsers = Math.max(1, ...stats.versions.map((entry) => entry.users));
     $("versions-list").replaceChildren(
       ...(stats.versions.length > 0
-        ? stats.versions.map(({ version, users }) =>
+        ? stats.versions.map(({ version, users }, index) =>
             el("div", { className: "version-row" }, [
               el("span", { className: "version-name" }, [
-                el("span", {
-                  className: "dot",
-                  style: {
-                    background:
-                      VERSION_COLORS[
-                        stats.versions.findIndex((entry) => entry.version === version) % VERSION_COLORS.length
-                      ],
-                  },
-                }),
+                el("span", { className: "dot", style: { background: VERSION_COLORS[index % VERSION_COLORS.length] } }),
                 `Version ${version}`,
               ]),
               el("span", { className: "version-bar", "aria-hidden": "true" }, [
@@ -1076,8 +1171,92 @@
               el("span", { className: "version-count" }, [plural(users, "user")]),
             ])
           )
-        : [el("p", { className: "muted" }, ["No one has used it in the last 30 days."])])
+        : [el("p", { className: "muted" }, ["No one has used it in this period."])])
     );
+  }
+
+  /**
+   * The Users tab: headline, alerts, six key numbers, and the charts, for the chosen filters.
+   * @param {any} stats from usageReporter.fetchStats
+   */
+  function renderUsers(stats) {
+    const insights = globalThis.SnapCal.productInsights;
+    $("users-body").hidden = false;
+    $("users-headline").textContent = insights.headline(stats);
+    $("users-alerts").replaceChildren(
+      ...insights.alerts(stats).map((alert) => el("li", { className: `analytics-alert ${alert.level}` }, [alert.text]))
+    );
+
+    $("user-kpis").replaceChildren(
+      ...insights.kpis(stats).map((tile) => {
+        const value = el("p", { className: "kpi-value numeric" }, [tile.value]);
+        const numeric = Number(tile.value);
+        if (Number.isInteger(numeric)) countUp(value, `kpi-${tile.id}`, numeric);
+        const card = el("div", { className: "analytics-kpi", "data-kpi": tile.id }, [
+          el("p", { className: "kpi-label" }, [
+            tile.id === "dau" ? el("span", { className: "live-dot", "aria-hidden": "true" }) : null,
+            tile.label,
+          ]),
+          value,
+          el("p", { className: "kpi-foot" }, [tile.foot]),
+        ]);
+        if (tile.series && tile.series.some((count) => count > 0)) {
+          const line = charts.sparkline(tile.series, "#4285f4");
+          line.setAttribute("class", "sparkline metric-spark");
+          card.append(line);
+        }
+        return card;
+      })
+    );
+
+    const lastIndex = stats.byDay.length - 1;
+    const labelEvery = stats.byDay.length <= 7 ? 1 : stats.byDay.length <= 30 ? 7 : 14;
+    charts.renderColumnChart(
+      $("users-chart"),
+      stats.byDay.map(({ day, users }, index) => {
+        const date = new Date(`${day}T00:00:00Z`);
+        return {
+          label: shortDayFormatter.format(date),
+          axisLabel: (lastIndex - index) % labelEvery === 0 ? shortDayFormatter.format(date) : "",
+          title: fullUtcDayFormatter.format(date),
+          value: users,
+        };
+      }),
+      { tooltip, unit: ["user", "users"] }
+    );
+
+    renderBars(
+      $("feature-adoption"),
+      insights.adoption(stats),
+      stats.needsUpdate ? "Shows up after the database update." : "No feature use in this period yet."
+    );
+    renderRetention(stats.retention ?? { cohorts: [] });
+    renderFunnel(insights.funnelSteps(stats));
+    const deviceTotal = (stats.platforms ?? []).reduce((sum, entry) => sum + entry.users, 0);
+    renderBars(
+      $("platforms"),
+      (stats.platforms ?? []).map((entry) => ({
+        label: insights.PLATFORM_LABELS[entry.os] ?? entry.os,
+        users: entry.users,
+        share: percentOf(entry.users, deviceTotal),
+      })),
+      stats.needsUpdate ? "Shows up after the database update." : "No devices seen in this period yet."
+    );
+    renderVersions(stats);
+
+    fillSelect(
+      $("users-os"),
+      stats.options?.platforms ?? [],
+      (os) => insights.PLATFORM_LABELS[os] ?? os,
+      state.usersFilters.os
+    );
+    fillSelect(
+      $("users-version"),
+      stats.options?.versions ?? [],
+      (version) => `Version ${version}`,
+      state.usersFilters.version
+    );
+    $("users-os").disabled = Boolean(stats.needsUpdate);
   }
 
   // ---------- Actions ----------
@@ -1185,13 +1364,27 @@
     });
   }
 
+  /** One account button instead of a row of controls: My dashboard, theme, settings, and lock live in its panel. */
+  function setUpAccountPanel() {
+    const { popover } = globalThis.SnapCal;
+    popover.attach($("account-button"), $("account-panel"));
+    popover.attach($("more-button"), $("more-panel"));
+    const user = state.user;
+    const name = user?.name || user?.email || "Admin";
+    $("account-avatar").textContent = name.trim().charAt(0).toUpperCase() || "A";
+    $("account-name").textContent = name;
+    $("account-email").textContent = user?.email && user.email !== name ? user.email : "";
+  }
+
   async function showApp() {
     $("app").hidden = false;
     const content = /** @type {HTMLElement} */ (document.querySelector(".content"));
     content.classList.add("first-paint");
     setTimeout(() => content.classList.remove("first-paint"), 1200);
     setUpThemeSwitch();
+    setUpAccountPanel();
     setUpFilters();
+    setUpUsersFilters();
     setUpSettingsDialog();
     setUpTabs();
     $("compact-toggle").addEventListener("change", (event) => {
@@ -1253,7 +1446,7 @@
   async function init() {
     try {
       applyTheme((await settingsStore.get()).theme);
-      await globalThis.SnapCal.requireLogin("admin");
+      state.user = await globalThis.SnapCal.requireLogin("admin");
       if (await isUnlocked()) await showApp();
       else await showGate();
     } catch (error) {

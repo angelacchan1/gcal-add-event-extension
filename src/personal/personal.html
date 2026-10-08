@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="../ui/login-gate.css" />
     <link rel="stylesheet" href="../ui/insights.css" />
     <link rel="stylesheet" href="recap.css" />
+    <link rel="stylesheet" href="../ui/navigation.css" />
   </head>
   <body>
     <div id="reading-progress" aria-hidden="true"></div>
@@ -82,11 +83,23 @@
         </button>
       </nav>
       <div class="account-actions">
-        <button id="profile-button" class="button ghost" type="button" hidden>Personalize</button>
-        <a class="admin-link" href="../dashboard/dashboard.html">Admin</a>
+        <button id="account-button" class="account-button" type="button" title="Your account" hidden>
+          <span class="avatar" id="account-avatar" aria-hidden="true"></span>
+          <span class="visually-hidden">Your account</span>
+        </button>
+        <div id="account-panel" class="nav-panel" role="group" aria-label="Your account" hidden>
+          <div class="panel-who">
+            <strong id="account-name"></strong>
+            <span id="account-email" class="muted"></span>
+          </div>
+          <button id="preferences-item" class="menu-item" type="button">Preferences</button>
+          <button id="profile-button" class="menu-item" type="button" hidden>Personalize</button>
+          <a class="menu-item" href="../settings/settings.html">Settings</a>
+          <a class="menu-item admin-link" href="../dashboard/dashboard.html" hidden>Admin dashboard</a>
+          <button id="sign-out" class="menu-item danger" type="button" hidden>Sign out</button>
+        </div>
         <button id="sign-in" class="button ghost" type="button">Sign in with Google</button>
         <button id="sign-up" class="button primary" type="button">Sign up with Google</button>
-        <button id="sign-out" class="button ghost" type="button" hidden>Sign out</button>
       </div>
     </header>
     <main data-view="overview">
@@ -447,7 +460,8 @@
       </div>
       <div class="footer-group">
         <h2>Resources</h2>
-        <a href="#support">Support</a><a href="../../site/privacy.html">Privacy</a
+        <a href="#support">Support</a><a href="../settings/settings.html">Settings</a
+        ><a href="../dashboard/dashboard.html">Admin</a><a href="../../site/privacy.html">Privacy</a
         ><a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
       </div>
       <div class="footer-bottom">
@@ -497,6 +511,7 @@
     </dialog>
     <div id="tooltip" class="tooltip" role="status" hidden></div>
     <script src="../lib/dom.js"></script>
+    <script src="../ui/popover.js"></script>
     <script src="../lib/auth-config.js"></script>
     <script src="../lib/google-auth.js"></script>
     <script src="../ui/login-gate.js"></script>

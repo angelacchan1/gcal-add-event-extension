@@ -78,6 +78,8 @@ function createUsage() {
       settingsStore: settings.createSettingsStore(chrome.storage.local),
       server: usageConfig.USAGE_SERVER,
       version: chrome.runtime.getManifest().version,
+      // Only the computer's kind (mac, win, linux, cros), for the admin's device filter.
+      platform: async () => (await chrome.runtime.getPlatformInfo()).os,
     });
   } catch (error) {
     console.warn("Usage count is off:", error.message);
@@ -88,18 +90,22 @@ function createUsage() {
 /**
  * Counts this install as installed or active today. Never delays or breaks what the user is doing.
  * @param {boolean} used true when the extension was used, false when it was just installed
+ * @param {Array<string|false|null|undefined>} [features] names from usageReporter.FEATURES used just now
  */
-function reportUsage(used) {
-  usage?.report({ used }).catch((error) => console.warn("Usage count not sent:", error.message));
+function reportUsage(used, features = []) {
+  usage?.report({ used, features }).catch((error) => console.warn("Usage count not sent:", error.message));
 }
 
 // How each way of capturing an event is counted in analytics.
 const INPUT_TYPE_BY_SOURCE = Object.freeze({
   highlight: "text",
   text: "text",
+  syllabus: "text",
   screenshot: "screenshot",
   image: "image",
 });
+// Features pages can report on their own (sharing, a syllabus .ics); adding events reports itself.
+const REPORTABLE_FEATURES = Object.freeze(["share", "syllabus"]);
 const MAX_TITLE_LENGTH = 500;
 const MAX_TITLES_PER_REQUEST = 20;
 const MAX_EVENTS_PER_ADD = 150; // a whole syllabus
@@ -398,8 +404,10 @@ function dayLink(isoDate) {
  * @param {string} link where the event can be seen in Google Calendar
  * @returns {Promise<EventRecord | null>}
  */
-async function logAdded(event, source, suggestedCategory, link) {
+async function logAdded(event, source, suggestedCategory, link, { oneClick = false } = {}) {
   if (!event || typeof event !== "object") return null;
+  // The anonymous count learns only which feature was used ("syllabus", "one-click"), never the event.
+  reportUsage(true, [source in INPUT_TYPE_BY_SOURCE && source, "added", oneClick && "oneClick"]);
   // Only the date, event date, category, and capture type are kept (see analytics.js).
   const record = analytics.createRecord(event, { inputType: INPUT_TYPE_BY_SOURCE[source] });
   try {
@@ -437,10 +445,9 @@ async function handleOpenCalendar(message, sender) {
     index: openerIndex === undefined ? undefined : openerIndex + 1 + position,
     active: position === 0,
   });
-  reportUsage(true);
-  if (message.kind !== "travel") {
-    await logAdded(message.event, message.source, message.suggestedCategory, dayLink(message.event?.date));
-  }
+  // Logging an added event also counts the day's use (with which feature); a travel block only counts the use.
+  if (message.kind === "travel") reportUsage(true);
+  else await logAdded(message.event, message.source, message.suggestedCategory, dayLink(message.event?.date));
 }
 
 // ---------- One-click add (Google Calendar API) ----------
@@ -571,11 +578,12 @@ async function handleAddEvents(message) {
   });
   const created = plans.flatMap((plan) => [plan.created, plan.travelCreated].filter(Boolean));
   await rememberUndoable(created);
-  reportUsage(true);
 
   const records = [];
   for (const plan of plans) {
-    const record = await logAdded(plan.event, message.source, plan.event?.suggestedCategory, plan.created.htmlLink);
+    const record = await logAdded(plan.event, message.source, plan.event?.suggestedCategory, plan.created.htmlLink, {
+      oneClick: true,
+    });
     if (record) records.push(record.id);
   }
   return {
@@ -705,6 +713,10 @@ const MESSAGE_HANDLERS = {
   }),
   OPEN_CALENDAR: async (message, sender) => {
     await handleOpenCalendar(message, sender);
+    return {};
+  },
+  REPORT_FEATURE: async (message) => {
+    if (REPORTABLE_FEATURES.includes(/** @type {string} */ (message.feature))) reportUsage(true, [message.feature]);
     return {};
   },
   CALENDAR_STATUS: () => handleCalendarStatus(),

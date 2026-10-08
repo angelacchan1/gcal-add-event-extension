@@ -63,3 +63,35 @@ input:focus-visible {
 .motion-reduced #workspace-view[aria-busy="true"] .metrics > div::after {
   animation: none;
 }
+
+/* "Details" sits at the end of its row as a small pill, not on a line of its own. */
+.peek-button {
+  min-height: 32px;
+  margin: 0;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  justify-self: end;
+}
+.agenda-row:has(.peek-button) {
+  grid-template-columns: 120px minmax(0, 1fr) auto auto;
+}
+.history-row:has(.peek-button) {
+  grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+}
+@media (max-width: 700px) {
+  .agenda-row:has(.peek-button) {
+    grid-template-columns: 90px minmax(0, 1fr) auto;
+  }
+  .agenda-row .peek-button {
+    grid-column: 3;
+  }
+  .history-row:has(.peek-button) {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+  .history-row .peek-button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

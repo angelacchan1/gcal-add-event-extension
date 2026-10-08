@@ -12,6 +12,8 @@
     <link rel="stylesheet" href="../ui/login-gate.css" />
     <link rel="stylesheet" href="../ui/workspace-polish.css" />
     <link rel="stylesheet" href="../ui/insights.css" />
+    <link rel="stylesheet" href="product-analytics.css" />
+    <link rel="stylesheet" href="../ui/navigation.css" />
   </head>
   <body>
     <!-- Admin gate: shown until the passcode is entered (or created on first visit). -->
@@ -69,10 +71,19 @@
             aria-controls="panel-overview"
             data-tab="overview"
           >
-            Overview
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="9" rx="2" />
+              <rect x="14" y="3" width="7" height="5" rx="2" />
+              <rect x="14" y="12" width="7" height="9" rx="2" />
+              <rect x="3" y="16" width="7" height="5" rx="2" /></svg
+            ><span class="tab-label">Overview</span>
           </button>
           <button class="tab" id="tab-users" role="tab" type="button" aria-controls="panel-users" data-tab="users">
-            Users
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="9" cy="8" r="3.5" />
+              <path d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+              <path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6" /></svg
+            ><span class="tab-label">Users</span>
           </button>
           <button
             class="tab"
@@ -82,7 +93,10 @@
             aria-controls="panel-calendar"
             data-tab="calendar"
           >
-            Calendar
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="3" />
+              <path d="M16 2v4M8 2v4M3 10h18" /></svg
+            ><span class="tab-label">Calendar</span>
           </button>
           <button
             class="tab"
@@ -92,7 +106,10 @@
             aria-controls="panel-breakdown"
             data-tab="breakdown"
           >
-            Breakdown
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12A9 9 0 1 1 12 3v9z" />
+              <path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg
+            ><span class="tab-label">Breakdown</span>
           </button>
           <button
             class="tab"
@@ -102,42 +119,55 @@
             aria-controls="panel-activity"
             data-tab="activity"
           >
-            Activity
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></svg
+            ><span class="tab-label">Activity</span>
           </button>
         </nav>
 
         <div class="topbar-actions">
-          <a href="../personal/personal.html" class="link-button">My dashboard</a>
-          <div class="segmented compact" id="theme-switch" role="radiogroup" aria-label="Theme"></div>
-          <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="3" />
-              <path
-                d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
-              />
-            </svg>
+          <button id="account-button" class="account-button" type="button" title="Account and settings">
+            <span class="avatar" id="account-avatar" aria-hidden="true">A</span>
+            <span class="visually-hidden">Account and settings</span>
           </button>
-          <button id="lock-button" class="icon-button" type="button" aria-label="Lock" title="Lock">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="5" y="11" width="14" height="10" rx="3" />
-              <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-            </svg>
-          </button>
+          <div id="account-panel" class="nav-panel" role="group" aria-label="Account and settings" hidden>
+            <div class="panel-who">
+              <strong id="account-name">Admin</strong>
+              <span id="account-email" class="muted"></span>
+            </div>
+            <a href="../personal/personal.html" class="menu-item">My dashboard</a>
+            <div class="panel-row">
+              <span>Theme</span>
+              <div class="segmented compact" id="theme-switch" role="radiogroup" aria-label="Theme"></div>
+            </div>
+            <button id="settings-button" class="menu-item" type="button">Dashboard settings</button>
+            <button id="lock-button" class="menu-item danger" type="button">Lock and sign out</button>
+          </div>
         </div>
       </header>
 
       <!-- Filters for the tabs built from this browser's events (hidden on Users). -->
       <div class="filterbar" id="filterbar">
-        <div class="workspace-controls">
-          <label class="compact-toggle"><input id="compact-toggle" type="checkbox" />Compact view</label>
-          <button id="reset-filters" class="link-button" type="button">Reset filters</button>
-        </div>
         <div class="segmented" id="range-filter" role="radiogroup" aria-label="Date range"></div>
         <div class="chip-row" id="category-filter" role="radiogroup" aria-label="Category"></div>
         <div class="filter-actions">
-          <button id="sample-button" class="button ghost small" type="button">Load 10 sample events</button>
           <button id="clear-samples-button" class="button ghost small" type="button" hidden>Remove sample data</button>
           <button id="export-button" class="button secondary small" type="button">Export CSV</button>
+          <button id="more-button" class="icon-button more-button" type="button" title="More options">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.6" />
+              <circle cx="12" cy="12" r="1.6" />
+              <circle cx="19" cy="12" r="1.6" />
+            </svg>
+            <span class="visually-hidden">More options</span>
+          </button>
+          <div id="more-panel" class="nav-panel" role="group" aria-label="More options" hidden>
+            <label class="panel-row compact-toggle"
+              ><span>Compact view</span><input id="compact-toggle" type="checkbox" role="switch"
+            /></label>
+            <button id="sample-button" class="menu-item" type="button">Load 10 sample events</button>
+            <button id="reset-filters" class="menu-item" type="button">Reset filters</button>
+          </div>
         </div>
       </div>
 
@@ -174,6 +204,7 @@
               <p class="muted"><span id="range-caption">Last 14 days</span> · Event activity in this browser</p>
             </div>
           </div>
+          <p id="overview-headline" class="analytics-headline overview-headline" aria-live="polite"></p>
           <div class="admin-metrics" aria-label="Event metrics">
             <div class="metric">
               <p class="kpi-label">Events added</p>
@@ -221,34 +252,74 @@
         <section id="panel-users" class="tab-panel" role="tabpanel" aria-labelledby="tab-users" hidden>
           <div class="panel-head">
             <div>
-              <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Users</p>
+              <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Users · live</p>
               <h2 class="panel-title">Who's <span class="gradient-text">using</span> it.</h2>
               <p class="muted">
-                Every install, counted anonymously by the usage server. Active means the extension was used that day.
+                Counted anonymously by the usage server. Active means the extension was used that day.
               </p>
             </div>
             <button id="users-refresh" class="button secondary small" type="button" hidden>Refresh</button>
           </div>
           <p class="users-status card" id="users-status" role="status"></p>
           <div id="users-body" hidden>
-            <div class="stats-band">
-              <div class="band-figure">
-                <p class="eyebrow on-dark">Installs</p>
-                <p class="big-number" id="installs-number">0</p>
-                <p class="band-foot" id="installs-foot"></p>
+            <div class="analytics-filters" role="group" aria-label="Filter users">
+              <div class="filter-field">
+                <span class="filter-label" id="users-range-label">Period</span>
+                <div class="segmented" id="users-range" role="radiogroup" aria-labelledby="users-range-label"></div>
               </div>
-              <div class="band-stats" id="user-stats" aria-label="Active users"></div>
+              <div class="filter-field">
+                <span class="filter-label" id="users-type-label">Users</span>
+                <div class="segmented" id="users-type" role="radiogroup" aria-labelledby="users-type-label"></div>
+              </div>
+              <label class="filter-field"
+                ><span class="filter-label">Device</span
+                ><select id="users-os"></select
+              ></label>
+              <label class="filter-field"
+                ><span class="filter-label">Version</span
+                ><select id="users-version"></select
+              ></label>
             </div>
-            <div class="users-grid">
-              <article class="card">
+            <div class="analytics-summary">
+              <p id="users-headline" class="analytics-headline" aria-live="polite"></p>
+              <ul id="users-alerts" class="analytics-alerts" aria-label="What needs attention"></ul>
+            </div>
+            <div id="user-kpis" class="analytics-kpis" aria-label="Key numbers"></div>
+            <div class="analytics-grid">
+              <article class="card analytics-card span-2">
                 <div class="card-head">
-                  <p class="eyebrow">Active users per day</p>
-                  <p class="chip-note">Last 30 days, UTC</p>
+                  <h3 class="analytics-title">Active users per day</h3>
+                  <p class="chip-note">UTC days</p>
                 </div>
                 <div id="users-chart" class="chart"></div>
               </article>
-              <article class="card">
-                <p class="eyebrow">Versions in use</p>
+              <article class="card analytics-card">
+                <div class="card-head">
+                  <h3 class="analytics-title">Feature adoption</h3>
+                  <p class="chip-note">of active users</p>
+                </div>
+                <div id="feature-adoption" class="bar-list"></div>
+              </article>
+              <article class="card analytics-card span-2">
+                <div class="card-head">
+                  <h3 class="analytics-title">Retention by install week</h3>
+                  <p class="chip-note">% active each week after installing</p>
+                </div>
+                <div id="retention-grid" class="retention-grid"></div>
+              </article>
+              <article class="card analytics-card">
+                <div class="card-head">
+                  <h3 class="analytics-title">Onboarding funnel</h3>
+                  <p class="chip-note">installs this period</p>
+                </div>
+                <ol id="funnel" class="funnel"></ol>
+              </article>
+              <article class="card analytics-card">
+                <div class="card-head"><h3 class="analytics-title">Devices</h3></div>
+                <div id="platforms" class="bar-list"></div>
+              </article>
+              <article class="card analytics-card span-2">
+                <div class="card-head"><h3 class="analytics-title">Versions in use</h3></div>
                 <div id="versions-stack" class="version-stack" role="img"></div>
                 <div id="versions-list" class="versions"></div>
               </article>
@@ -442,7 +513,9 @@
     <script src="../lib/admin-auth.js"></script>
     <script src="../lib/usage-config.js"></script>
     <script src="../lib/usage-reporter.js"></script>
+    <script src="../lib/product-insights.js"></script>
     <script src="../lib/heatmap.js"></script>
+    <script src="../ui/popover.js"></script>
     <script src="charts.js"></script>
     <link rel="stylesheet" href="../ui/interface-polish.css" />
     <script src="dashboard.js"></script>

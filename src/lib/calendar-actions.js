@@ -143,7 +143,7 @@
    * stops working), otherwise in filled-in tabs. Each event may carry `travelMinutes`.
    *
    * @param {object[]} events
-   * @param {"highlight"|"screenshot"|"image"|"text"} source
+   * @param {"highlight"|"screenshot"|"image"|"text"|"syllabus"} source
    * @param {{ calendarId?: string, colorId?: string }} [options] the card's calendar and color picks
    * @returns {Promise<{ mode: "direct"|"tab", created?: Array<{ id: string, calendarId: string, htmlLink: string }>,
    *   recordIds?: string[], events: object[], fallbackReason?: string }>}
@@ -177,6 +177,14 @@
       })),
     });
     if (!response?.ok) throw failure(response, "Couldn't undo. Delete the event in Google Calendar.");
+  }
+
+  /**
+   * Tells the anonymous usage count a feature was used (only its name, like "share"). Never fails.
+   * @param {"share"|"syllabus"} feature
+   */
+  function reportFeature(feature) {
+    send({ type: "REPORT_FEATURE", feature }).catch(() => {});
   }
 
   /**
@@ -235,6 +243,7 @@
     sendToCalendar,
     undoAdd,
     findConflicts,
+    reportFeature,
     loadTheme,
     loadDirectPreferences,
     readTextInImage,

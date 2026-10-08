@@ -2,10 +2,12 @@
  * GCal Add Event dashboard server. Runs on Cloudflare Workers with D1.
  * Anonymous usage counts are separate from authenticated personal metadata.
  *
- *   POST /v1/ping   { id, version, used }  → 204
- *        Stores the random install ID, the extension version, and today's date
- *        (UTC, set here, not by the client). Never the IP address.
- *   GET  /v1/stats  Google access token + verified admin role → usage totals
+ *   POST /v1/ping   { id, version, used, features?, os? }  → 204
+ *        Stores the random install ID, the extension version, today's date (UTC, set here, not by the
+ *        client), which features were used that day (yes/no bits), and the computer's kind. Never the IP.
+ *   GET  /v1/stats?days=7|30|90&users=new|returning&os=…&version=…
+ *        Google access token + verified admin role → usage totals and product analytics (DAU/MAU,
+ *        stickiness, retention cohorts, churn, feature adoption, onboarding funnel, devices, versions)
  *   GET  /v1/auth/me  Google access token → verified account and role
  *   GET/POST/DELETE /v1/me/events  Google access token → account-scoped metadata
  *        (DELETE with ?id= removes one record, after Undo; without it, the whole history)
@@ -22,6 +24,23 @@ const MAX_BODY_BYTES = 512;
 export const HISTORY_DAYS = 30;
 export const RETENTION_DAYS = 90;
 const MAX_VERSIONS = 10;
+const RANGES = [7, 30, 90];
+const PLATFORMS = ["mac", "win", "linux", "cros", "other"];
+// Must match FEATURES in src/lib/usage-reporter.js.
+export const FEATURE_BITS = Object.freeze({
+  highlight: 1,
+  screenshot: 2,
+  image: 4,
+  text: 8,
+  syllabus: 16,
+  oneClick: 32,
+  share: 64,
+  added: 128,
+});
+const ALL_FEATURES = 255;
+const COHORT_WEEKS = 8;
+// Churn compares who was active 31–60 days ago with who's been active in the last 30.
+const CHURN_WINDOW_DAYS = 30;
 // The most event records kept for one account: the newest ones, which is all the dashboard reads.
 export const MAX_ACCOUNT_EVENTS = 5000;
 
@@ -59,81 +78,343 @@ const daysBefore = (date, days) => utcDay(new Date(date.getTime() - days * 86_40
 /**
  * Checks a ping. Returns the clean ping, or null if anything is off.
  * @param {unknown} body
- * @returns {{ id: string, version: string, used: boolean } | null}
+ * @returns {{ id: string, version: string, used: boolean, features: number, os: string } | null}
  */
 export function validatePing(body) {
   if (!body || typeof body !== "object") return null;
-  const { id, version, used } = /** @type {Record<string, unknown>} */ (body);
+  const { id, version, used, features, os } = /** @type {Record<string, unknown>} */ (body);
   if (typeof id !== "string" || !INSTALL_ID.test(id)) return null;
   if (typeof version !== "string" || !VERSION.test(version)) return null;
   if (used !== undefined && typeof used !== "boolean") return null;
-  return { id, version, used: used === true };
+  const bits = /** @type {number} */ (features);
+  if (features !== undefined && !(Number.isInteger(bits) && bits >= 0 && bits <= ALL_FEATURES)) return null;
+  if (os !== undefined && os !== "" && !PLATFORMS.includes(/** @type {string} */ (os))) return null;
+  return {
+    id,
+    version,
+    used: used === true,
+    features: /** @type {number} */ (features ?? 0),
+    os: /** @type {string} */ (os ?? ""),
+  };
 }
+
+/** True when the database is from before features and devices were counted (run migrations/0002). */
+const isMissingColumn = (error) => /no such column|has no column/i.test(String(error?.message ?? error));
 
 /**
  * Saves one ping: the install (once) and today's row for it.
  * @param {any} db D1 database
- * @param {{ id: string, version: string, used: boolean }} ping
+ * @param {{ id: string, version: string, used: boolean, features?: number, os?: string }} ping
  * @param {string} day YYYY-MM-DD
  */
 export async function recordPing(db, ping, day) {
-  await db.batch([
+  const install = () =>
     db
       .prepare("INSERT INTO installs (install_id, first_day) VALUES (?, ?) ON CONFLICT(install_id) DO NOTHING")
-      .bind(ping.id, day),
-    db
-      .prepare(
-        `INSERT INTO daily (install_id, day, version, used) VALUES (?, ?, ?, ?)
-         ON CONFLICT(install_id, day) DO UPDATE SET version = excluded.version, used = MAX(daily.used, excluded.used)`
-      )
-      .bind(ping.id, day, ping.version, ping.used ? 1 : 0),
-  ]);
+      .bind(ping.id, day);
+  try {
+    await db.batch([
+      install(),
+      db
+        .prepare(
+          `INSERT INTO daily (install_id, day, version, used, features, os) VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(install_id, day) DO UPDATE SET version = excluded.version, used = MAX(daily.used, excluded.used),
+             features = daily.features | excluded.features, os = CASE WHEN excluded.os = '' THEN daily.os ELSE excluded.os END`
+        )
+        .bind(ping.id, day, ping.version, ping.used ? 1 : 0, ping.features ?? 0, ping.os ?? ""),
+    ]);
+  } catch (error) {
+    if (!isMissingColumn(error)) throw error;
+    // The database update hasn't run yet: keep counting users the old way.
+    await db.batch([
+      install(),
+      db
+        .prepare(
+          `INSERT INTO daily (install_id, day, version, used) VALUES (?, ?, ?, ?)
+           ON CONFLICT(install_id, day) DO UPDATE SET version = excluded.version, used = MAX(daily.used, excluded.used)`
+        )
+        .bind(ping.id, day, ping.version, ping.used ? 1 : 0),
+    ]);
+  }
 }
 
 /**
- * Totals for the admin dashboard.
+ * Cleans the dashboard's filters (anything unknown falls back to "all").
+ * @param {URLSearchParams | Record<string, string | undefined>} raw
+ */
+export function parseFilters(raw) {
+  const get = (name) => (raw instanceof URLSearchParams ? raw.get(name) : raw?.[name]) ?? "";
+  const days = Number(get("days"));
+  const version = get("version");
+  return {
+    days: RANGES.includes(days) ? days : HISTORY_DAYS,
+    users: ["new", "returning"].includes(get("users")) ? get("users") : "all",
+    os: PLATFORMS.includes(get("os")) ? get("os") : "",
+    version: VERSION.test(version) ? version : "",
+  };
+}
+
+/**
+ * SQL that narrows `daily` rows to the chosen devices, version, and new/returning users.
+ * @param {{ users: string, os: string, version: string }} filters
+ * @param {string} since first day of the range (new users installed on or after it)
+ * @param {boolean} withPlatforms false before the database update (os can't be filtered yet)
+ */
+function activityFilter(filters, since, withPlatforms) {
+  const clauses = [];
+  const values = [];
+  if (filters.os && withPlatforms) {
+    clauses.push("daily.os = ?");
+    values.push(filters.os);
+  }
+  if (filters.version) {
+    clauses.push("daily.version = ?");
+    values.push(filters.version);
+  }
+  if (filters.users !== "all") {
+    clauses.push(
+      `daily.install_id IN (SELECT install_id FROM installs WHERE first_day ${filters.users === "new" ? ">=" : "<"} ?)`
+    );
+    values.push(since);
+  }
+  return { sql: clauses.map((clause) => ` AND ${clause}`).join(""), values };
+}
+
+/** @param {string} day YYYY-MM-DD → the Monday of its week (UTC) */
+function weekStart(day) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return utcDay(date);
+}
+
+/**
+ * Weekly retention cohorts: installs grouped by the week they arrived, and the share active
+ * in each later week. A week that hasn't started yet is null.
+ * @param {Array<{ first_day: string, users: number }>} sizes installs per first day
+ * @param {Array<{ first_day: string, week: number, users: number }>} active per first day and week since
+ * @param {Date} now
+ * @param {number} [weeks]
+ */
+export function buildRetention(sizes, active, now, weeks = COHORT_WEEKS) {
+  const today = utcDay(now);
+  const cohorts = new Map();
+  for (const row of sizes) {
+    const start = weekStart(row.first_day);
+    const cohort = cohorts.get(start) ?? { start, size: 0, counts: Array(weeks).fill(0) };
+    cohort.size += row.users;
+    cohorts.set(start, cohort);
+  }
+  for (const row of active) {
+    const cohort = cohorts.get(weekStart(row.first_day));
+    if (cohort && row.week >= 0 && row.week < weeks) cohort.counts[row.week] += row.users;
+  }
+  const list = [...cohorts.values()]
+    .sort((a, b) => b.start.localeCompare(a.start))
+    .map(({ start, size, counts }) => ({
+      start,
+      size,
+      weeks: counts.map((count, week) => {
+        const weekBegins = utcDay(new Date(Date.parse(`${start}T00:00:00Z`) + week * 7 * 86_400_000));
+        return weekBegins > today || size === 0 ? null : Math.round((count / size) * 100);
+      }),
+    }));
+  /** Size-weighted average of one week across the cohorts that have reached it. */
+  const average = (week) => {
+    const reached = list.filter((cohort) => cohort.weeks[week] !== null && cohort.size > 0);
+    const people = reached.reduce((sum, cohort) => sum + cohort.size, 0);
+    if (people === 0) return null;
+    return Math.round(reached.reduce((sum, cohort) => sum + cohort.weeks[week] * cohort.size, 0) / people);
+  };
+  return { cohorts: list, week1: average(1), week4: average(4) };
+}
+
+/**
+ * Totals and product analytics for the admin dashboard.
  * @param {any} db D1 database
  * @param {Date} now
+ * @param {Partial<ReturnType<typeof parseFilters>>} [rawFilters]
  */
-export async function readStats(db, now) {
+export async function readStats(db, now, rawFilters = {}) {
+  const filters = { ...parseFilters({}), ...rawFilters };
+  const { days } = filters;
   const today = utcDay(now);
-  const since = (days) => daysBefore(now, days - 1);
-  const activeSince = (day) =>
-    db.prepare("SELECT COUNT(DISTINCT install_id) AS users FROM daily WHERE used = 1 AND day >= ?").bind(day).first();
+  const since = daysBefore(now, days - 1);
+  const sinceDays = (count) => daysBefore(now, count - 1);
+  // Before the database update there are no feature or device columns; everything else still works.
+  const withPlatforms = await db
+    .prepare("SELECT features, os FROM daily LIMIT 1")
+    .first()
+    .then(
+      () => true,
+      (error) => {
+        if (isMissingColumn(error)) return false;
+        throw error;
+      }
+    );
+  const filter = activityFilter(filters, since, withPlatforms);
+  const first = (sql, ...values) =>
+    db
+      .prepare(sql)
+      .bind(...values)
+      .first();
+  const all = async (sql, ...values) =>
+    (
+      await db
+        .prepare(sql)
+        .bind(...values)
+        .all()
+    ).results;
+  const activeBetween = (from, to) =>
+    first(
+      `SELECT COUNT(DISTINCT install_id) AS users FROM daily WHERE used = 1 AND day >= ? AND day <= ?${filter.sql}`,
+      from,
+      to,
+      ...filter.values
+    ).then((row) => row?.users ?? 0);
 
-  const [installs, newInstalls, activeToday, active7, active30, perDay, versions] = await Promise.all([
-    db.prepare("SELECT COUNT(*) AS users FROM installs").first(),
-    db.prepare("SELECT COUNT(*) AS users FROM installs WHERE first_day >= ?").bind(since(HISTORY_DAYS)).first(),
-    activeSince(today),
-    activeSince(since(7)),
-    activeSince(since(HISTORY_DAYS)),
-    db
-      .prepare("SELECT day, COUNT(DISTINCT install_id) AS users FROM daily WHERE used = 1 AND day >= ? GROUP BY day")
-      .bind(since(HISTORY_DAYS))
-      .all(),
-    db
-      .prepare(
-        `SELECT version, COUNT(DISTINCT install_id) AS users FROM daily WHERE day >= ?
-         GROUP BY version ORDER BY users DESC, version DESC LIMIT ?`
-      )
-      .bind(since(HISTORY_DAYS), MAX_VERSIONS)
-      .all(),
+  const [installs, newInstalls, activeToday, active7, active30, activeRange, activePrevious, perDay, versions] =
+    await Promise.all([
+      first("SELECT COUNT(*) AS users FROM installs").then((row) => row?.users ?? 0),
+      first("SELECT COUNT(*) AS users FROM installs WHERE first_day >= ?", since).then((row) => row?.users ?? 0),
+      activeBetween(today, today),
+      activeBetween(sinceDays(7), today),
+      activeBetween(sinceDays(30), today),
+      activeBetween(since, today),
+      activeBetween(daysBefore(now, days * 2 - 1), daysBefore(now, days)),
+      all(
+        `SELECT day, COUNT(DISTINCT install_id) AS users FROM daily WHERE used = 1 AND day >= ?${filter.sql} GROUP BY day`,
+        since,
+        ...filter.values
+      ),
+      all(
+        `SELECT version, COUNT(DISTINCT install_id) AS users FROM daily WHERE day >= ?${filter.sql}
+         GROUP BY version ORDER BY users DESC, version DESC LIMIT ?`,
+        since,
+        ...filter.values,
+        MAX_VERSIONS
+      ),
+    ]);
+
+  // Churn: active 31–60 days ago, but not in the last 30 days.
+  const churnRow = await first(
+    `SELECT COUNT(*) AS base, SUM(CASE WHEN recent.install_id IS NULL THEN 1 ELSE 0 END) AS churned
+     FROM (SELECT DISTINCT install_id FROM daily WHERE used = 1 AND day >= ? AND day <= ?${filter.sql}) AS earlier
+     LEFT JOIN (SELECT DISTINCT install_id FROM daily WHERE used = 1 AND day >= ?${filter.sql}) AS recent
+       ON recent.install_id = earlier.install_id`,
+    daysBefore(now, CHURN_WINDOW_DAYS * 2 - 1),
+    daysBefore(now, CHURN_WINDOW_DAYS),
+    ...filter.values,
+    sinceDays(CHURN_WINDOW_DAYS),
+    ...filter.values
+  );
+
+  // Retention: installs from the last 8 weeks (their first day's row carries the device and version).
+  const cohortSince = weekStart(daysBefore(now, (COHORT_WEEKS - 1) * 7));
+  const cohortFilter = activityFilter({ ...filters, users: "all" }, since, withPlatforms);
+  const [cohortSizes, cohortActive] = await Promise.all([
+    all(
+      `SELECT installs.first_day AS first_day, COUNT(DISTINCT installs.install_id) AS users
+       FROM installs JOIN daily ON daily.install_id = installs.install_id AND daily.day = installs.first_day
+       WHERE installs.first_day >= ?${cohortFilter.sql} GROUP BY installs.first_day`,
+      cohortSince,
+      ...cohortFilter.values
+    ),
+    all(
+      `SELECT installs.first_day AS first_day,
+              CAST((julianday(daily.day) - julianday(installs.first_day)) / 7 AS INTEGER) AS week,
+              COUNT(DISTINCT installs.install_id) AS users
+       FROM installs JOIN daily ON daily.install_id = installs.install_id AND daily.used = 1
+       WHERE installs.first_day >= ?${cohortFilter.sql} GROUP BY installs.first_day, week`,
+      cohortSince,
+      ...cohortFilter.values
+    ),
   ]);
 
-  const usersByDay = new Map(perDay.results.map((row) => [row.day, row.users]));
+  let features = [];
+  let funnel = [];
+  let platforms = [];
+  if (withPlatforms) {
+    const bitColumns = Object.entries(FEATURE_BITS)
+      .map(([name, bit]) => `COUNT(DISTINCT CASE WHEN (features & ${bit}) != 0 THEN install_id END) AS ${name}`)
+      .join(", ");
+    const [featureRow, funnelRow, platformRows] = await Promise.all([
+      first(`SELECT ${bitColumns} FROM daily WHERE used = 1 AND day >= ?${filter.sql}`, since, ...filter.values),
+      first(
+        `SELECT COUNT(*) AS installed, SUM(active_days > 0) AS tried, SUM(added) AS added,
+                SUM(active_days > 1) AS returned, SUM(one_click) AS one_click
+         FROM (SELECT installs.install_id,
+                      COUNT(DISTINCT CASE WHEN daily.used = 1 THEN daily.day END) AS active_days,
+                      MAX(CASE WHEN (daily.features & ${FEATURE_BITS.added}) != 0 THEN 1 ELSE 0 END) AS added,
+                      MAX(CASE WHEN (daily.features & ${FEATURE_BITS.oneClick}) != 0 THEN 1 ELSE 0 END) AS one_click
+               FROM installs JOIN daily ON daily.install_id = installs.install_id
+               WHERE installs.first_day >= ?${cohortFilter.sql} GROUP BY installs.install_id)`,
+        since,
+        ...cohortFilter.values
+      ),
+      all(
+        `SELECT os, COUNT(DISTINCT install_id) AS users FROM daily WHERE day >= ?${filter.sql} GROUP BY os ORDER BY users DESC`,
+        since,
+        ...filter.values
+      ),
+    ]);
+    features = Object.keys(FEATURE_BITS)
+      .filter((name) => name !== "added")
+      .map((name) => ({ id: name, users: featureRow?.[name] ?? 0 }));
+    funnel = [
+      { id: "installed", users: funnelRow?.installed ?? 0 },
+      { id: "tried", users: funnelRow?.tried ?? 0 },
+      { id: "added", users: funnelRow?.added ?? 0 },
+      { id: "returned", users: funnelRow?.returned ?? 0 },
+      { id: "oneClick", users: funnelRow?.one_click ?? 0 },
+    ];
+    platforms = platformRows.map((row) => ({ os: row.os || "unknown", users: row.users }));
+  }
+
+  // The choices for the dashboard's filters come from the whole range, whatever is filtered.
+  const [versionOptions, platformOptions] = await Promise.all([
+    all("SELECT DISTINCT version FROM daily WHERE day >= ? ORDER BY version DESC LIMIT ?", since, MAX_VERSIONS),
+    withPlatforms
+      ? all("SELECT DISTINCT os FROM daily WHERE day >= ? AND os != '' ORDER BY os", since)
+      : Promise.resolve([]),
+  ]);
+
+  const usersByDay = new Map(perDay.map((row) => [row.day, row.users]));
+  const byDay = Array.from({ length: days }, (_, index) => {
+    const day = daysBefore(now, days - 1 - index);
+    return { day, users: usersByDay.get(day) ?? 0 };
+  });
+  const dauAverage = Math.round((byDay.reduce((sum, entry) => sum + entry.users, 0) / days) * 10) / 10;
+  const churnBase = churnRow?.base ?? 0;
   return {
     today,
-    installs: installs?.users ?? 0,
-    newInstalls: newInstalls?.users ?? 0,
-    activeToday: activeToday?.users ?? 0,
-    active7: active7?.users ?? 0,
-    active30: active30?.users ?? 0,
+    filters,
+    needsUpdate: !withPlatforms,
+    installs,
+    newInstalls,
+    activeToday,
+    active7,
+    active30,
+    activeRange,
+    activePrevious,
+    dauAverage,
+    // DAU/MAU: how many of the month's users come back on a typical day.
+    stickiness: active30 > 0 ? Math.round((dauAverage / active30) * 100) : null,
+    churn: {
+      base: churnBase,
+      churned: churnRow?.churned ?? 0,
+      rate: churnBase > 0 ? Math.round(((churnRow?.churned ?? 0) / churnBase) * 100) : null,
+    },
+    retention: buildRetention(cohortSizes, cohortActive, now),
+    features,
+    funnel,
+    platforms,
     // Every day of the window, oldest first, with zeros where nobody used it.
-    byDay: Array.from({ length: HISTORY_DAYS }, (_, index) => {
-      const day = daysBefore(now, HISTORY_DAYS - 1 - index);
-      return { day, users: usersByDay.get(day) ?? 0 };
-    }),
-    versions: versions.results.map((row) => ({ version: row.version, users: row.users })),
+    byDay,
+    versions: versions.map((row) => ({ version: row.version, users: row.users })),
+    options: {
+      versions: versionOptions.map((row) => row.version),
+      platforms: platformOptions.map((row) => row.os),
+    },
   };
 }
 
@@ -188,7 +469,7 @@ async function handlePing(request, env) {
  */
 async function handleStats(request, env) {
   requireAdmin(await authenticate(request, env));
-  return json(await readStats(env.DB, new Date()));
+  return json(await readStats(env.DB, new Date(), parseFilters(new URL(request.url).searchParams)));
 }
 
 async function handleAccount(request, env, pathname) {

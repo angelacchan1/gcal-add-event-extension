@@ -23,7 +23,7 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 7, 2026 · applies to version 0.7</p>
+      <p class="updated">Last updated October 7, 2026 · applies to version 0.8</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
@@ -192,10 +192,19 @@
       <ul>
         <li>
           <strong>What's sent:</strong> a random ID made when the extension is installed (it isn't linked to you, your
-          browser, or anything you do), the extension's version, and whether it was used that day. Our server adds the
-          date. That's all: never events, titles, text, websites, or your Google account.
+          browser, or anything you do), the extension's version, whether it was used that day, which features were used
+          that day as yes/no flags (highlight, screenshot, image, text, syllabus, one-click add, share, and whether an
+          event was added), and the kind of computer (Mac, Windows, ChromeOS, or Linux). Our server adds the date.
+          That's all: never events, titles, text, websites, or your Google account.
         </li>
-        <li><strong>When:</strong> once when you install the extension, and at most once on each day you use it.</li>
+        <li>
+          <strong>When:</strong> once when you install the extension, once on each day you use it, and again that day
+          only when you use a feature for the first time that day.
+        </li>
+        <li>
+          <strong>What the admin sees:</strong> totals only, such as daily and monthly active users, how many come back
+          the next weeks, which features get used, and how many installs reach each setup step. Never one person's days.
+        </li>
         <li>
           <strong>Where:</strong> a small server we run on Cloudflare. It doesn't store IP addresses or keep request
           logs, and it deletes the day-by-day rows after 90 days. Only the admin can see the totals.

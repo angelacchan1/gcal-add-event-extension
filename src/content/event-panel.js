@@ -801,6 +801,7 @@
       shareButton.addEventListener("click", () => {
         form.hidden = true;
         sharePanel.open({ ...forCalendar(events[index]), ...readEvent() });
+        global.SnapCal.calendarActions?.reportFeature?.("share");
       });
 
       root.append(el("style", { textContent: STYLES }), card);

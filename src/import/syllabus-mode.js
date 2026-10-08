@@ -216,7 +216,7 @@
     if (events.length === 0) return;
     $("syllabus-add").disabled = true;
     try {
-      const result = await calendarActions.sendToCalendar(events, "text");
+      const result = await calendarActions.sendToCalendar(events, "syllabus");
       $("syllabus-review").hidden = true;
       hooks.onDone(result);
     } catch (error) {
@@ -235,6 +235,7 @@
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
     calendarExport.download(events, `${course || "syllabus"}-dates.ics`);
+    calendarActions.reportFeature("syllabus");
     $("review-note").textContent =
       `Saved ${events.length} events. In Google Calendar: Settings → Import & export → Import.`;
   }
@@ -266,7 +267,7 @@
   $("syllabus-ics").addEventListener("click", downloadIcs);
   $("syllabus-tabs").addEventListener("click", async () => {
     try {
-      hooks.onDone(await calendarActions.sendToCalendar(drafts(), "text"));
+      hooks.onDone(await calendarActions.sendToCalendar(drafts(), "syllabus"));
       $("syllabus-review").hidden = true;
     } catch (error) {
       $("review-note").textContent = error.message;

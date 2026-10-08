@@ -61,6 +61,19 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
   (the card, dialogs). Chips and dots are round.
 - **Motion:** short (150–220 ms), and turned off when the system asks for reduced motion.
 
+## Spacing and navigation
+
+- **8px grid.** Spacing and sizes are multiples of 8 (4 for fine adjustments). Space between groups is at least the
+  space inside them, so related things read as one and sections breathe apart.
+- **Tap targets** are at least 40–44px.
+- **Navigation stays short.** A top bar holds the brand, the 3–5 sections, and one round account button; everything
+  else (My dashboard, theme, settings, lock, sign out) lives in that button's panel. Rarely used controls go under a
+  "⋯" button. Headers are one row at every width.
+- **Phones:** the admin dashboard's sections become a bottom tab bar with icons; the personal page's become a sheet
+  under "Menu".
+- **Dashboards follow the five-second rule:** a one-sentence headline first, alerts second, then no more than six key
+  numbers before any chart.
+
 ## Screen briefs
 
 Each surface, described the way a design prompt would: screen, elements, style, color, type, mood.

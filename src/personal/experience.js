@@ -362,6 +362,8 @@
   directDialog.append(profileButton);
   const directButton = el("button", { type: "button", className: "product-link setup-link" }, ["Preferences"]);
   document.querySelectorAll(".footer-group")[1].append(directButton);
+  // The account panel's "Preferences" opens the same dialog (which also holds "Personalize dashboard").
+  document.getElementById("preferences-item")?.addEventListener("click", () => directButton.click());
   directButton.addEventListener("click", async () => {
     directDialog.showModal();
     directStatus.textContent = "Loading preferences...";

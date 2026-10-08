@@ -1,6 +1,14 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { createUsageReporter, fetchStats, normalizeServerUrl, STORAGE_KEY } = require("../src/lib/usage-reporter.js");
+const {
+  createUsageReporter,
+  fetchStats,
+  normalizeServerUrl,
+  statsQuery,
+  featureBits,
+  platformBucket,
+  STORAGE_KEY,
+} = require("../src/lib/usage-reporter.js");
 
 const ID = "3b241101-e2bb-4255-8caf-4136c566a962";
 
@@ -30,7 +38,13 @@ function fakeFetch(status = 204) {
   return { calls, fetchImpl };
 }
 
-function setUp({ shareUsage = true, server = "https://usage.example", status = 204, storage = fakeStorage() } = {}) {
+function setUp({
+  shareUsage = true,
+  server = "https://usage.example",
+  status = 204,
+  storage = fakeStorage(),
+  os = "mac",
+} = {}) {
   const network = fakeFetch(status);
   let clock = new Date("2026-10-05T12:00:00Z");
   const reporter = createUsageReporter({
@@ -41,6 +55,7 @@ function setUp({ shareUsage = true, server = "https://usage.example", status = 2
     fetchImpl: network.fetchImpl,
     now: () => clock,
     newId: () => ID,
+    platform: async () => os,
   });
   return { reporter, storage, network, setTime: (iso) => (clock = new Date(iso)) };
 }
@@ -60,13 +75,37 @@ describe("usage reporter", () => {
     assert.deepEqual(storage.data, {});
   });
 
-  test("sends only a random ID, the version, and whether it was used", async () => {
+  test("sends only a random ID, the version, whether it was used, feature flags, and the device kind", async () => {
     const { reporter, network } = setUp();
-    assert.equal(await reporter.report({ used: true }), "sent");
+    assert.equal(await reporter.report({ used: true, features: ["highlight", "added"] }), "sent");
     assert.equal(network.calls.length, 1);
     assert.equal(network.calls[0].url, "https://usage.example/v1/ping");
-    assert.deepEqual(network.calls[0].body, { id: ID, version: "0.6.0", used: true });
+    assert.deepEqual(network.calls[0].body, { id: ID, version: "0.6.0", used: true, features: 129, os: "mac" });
     assert.equal(network.calls[0].init.credentials, "omit");
+  });
+
+  test("pings again that day only when a feature is used for the first time that day", async () => {
+    const { reporter, network, setTime } = setUp();
+    assert.equal(await reporter.report({ used: true, features: ["highlight"] }), "sent");
+    assert.equal(await reporter.report({ used: true, features: ["highlight"] }), "already-sent");
+    assert.equal(await reporter.report({ used: true, features: ["syllabus", "unknown"] }), "sent");
+    assert.equal(network.calls[1].body.features, 1 | 16, "the day's flags add up");
+    assert.equal(await reporter.report({ used: true, features: ["syllabus"] }), "already-sent");
+    setTime("2026-10-06T08:00:00Z");
+    assert.equal(await reporter.report({ used: true, features: ["syllabus"] }), "sent");
+    assert.equal(network.calls[2].body.features, 16, "a new day starts fresh");
+  });
+
+  test("names features and device kinds the way the server expects", () => {
+    assert.equal(featureBits(["highlight", "screenshot", "oneClick", "added", false, "nope"]), 1 | 2 | 32 | 128);
+    assert.deepEqual(["mac", "win", "linux", "cros", "android", ""].map(platformBucket), [
+      "mac",
+      "win",
+      "linux",
+      "cros",
+      "other",
+      "",
+    ]);
   });
 
   test("sends at most once a day, plus once more when an install-only day turns into use", async () => {
@@ -143,15 +182,24 @@ describe("normalizeServerUrl", () => {
 describe("fetchStats", () => {
   const stats = { installs: 3, activeToday: 1, active7: 2, active30: 3, byDay: [], versions: [] };
 
-  test("sends the Google token and returns the totals", async () => {
+  test("sends the Google token and the filters, and returns the totals", async () => {
     let request;
-    const result = await fetchStats("https://usage.example/", "secret", async (url, init) => {
-      request = { url, init };
-      return { ok: true, status: 200, json: async () => stats };
+    const result = await fetchStats("https://usage.example/", "secret", {
+      filters: { days: 90, users: "new", os: "mac", version: "0.8.0" },
+      fetchImpl: async (url, init) => {
+        request = { url, init };
+        return { ok: true, status: 200, json: async () => stats };
+      },
     });
     assert.deepEqual(result, stats);
-    assert.equal(request.url, "https://usage.example/v1/stats");
+    assert.equal(request.url, "https://usage.example/v1/stats?days=90&users=new&os=mac&version=0.8.0");
     assert.equal(request.init.headers.Authorization, "Bearer secret");
+  });
+
+  test("drops filters the server doesn't know", () => {
+    assert.equal(statsQuery({}), "");
+    assert.equal(statsQuery({ days: 12, users: "vip", os: "ios", version: "1;drop" }), "");
+    assert.equal(statsQuery({ days: "7" }), "?days=7");
   });
 
   test("explains each failure", async () => {
@@ -162,16 +210,24 @@ describe("fetchStats", () => {
     const answer =
       (status, body = {}) =>
       async () => ({ ok: status === 200, status, json: async () => body });
-    await assert.rejects(fetchStats("https://usage.example", "x", answer(401)), {
+    await assert.rejects(fetchStats("https://usage.example", "x", { fetchImpl: answer(401) }), {
       message: /sign-in has expired/,
       needsSignIn: true,
     });
-    await assert.rejects(fetchStats("https://usage.example", "x", answer(403)), /doesn't have admin access/);
-    await assert.rejects(fetchStats("https://usage.example", "x", answer(503)), /answered 503/);
-    await assert.rejects(fetchStats("https://usage.example", "x", answer(200, { nope: true })), /unexpected/);
     await assert.rejects(
-      fetchStats("https://usage.example", "x", async () => {
-        throw new TypeError("Failed to fetch");
+      fetchStats("https://usage.example", "x", { fetchImpl: answer(403) }),
+      /doesn't have admin access/
+    );
+    await assert.rejects(fetchStats("https://usage.example", "x", { fetchImpl: answer(503) }), /answered 503/);
+    await assert.rejects(
+      fetchStats("https://usage.example", "x", { fetchImpl: answer(200, { nope: true }) }),
+      /unexpected/
+    );
+    await assert.rejects(
+      fetchStats("https://usage.example", "x", {
+        fetchImpl: async () => {
+          throw new TypeError("Failed to fetch");
+        },
       }),
       /Couldn't reach the usage server/
     );
