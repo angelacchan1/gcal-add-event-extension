@@ -434,6 +434,20 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
       );
     });
 
+    test("returning without adding does not inflate the onboarding funnel", async () => {
+      seed();
+      const daily = env.DB.database.prepare(
+        "INSERT INTO daily (install_id, day, version, used, features, os) VALUES (?, ?, ?, ?, ?, ?)"
+      );
+      env.DB.database.prepare("UPDATE installs SET first_day = ? WHERE install_id = ?").run(day(5), ID_C);
+      daily.run(ID_C, day(5), "0.8.3", 1, 1, "cros");
+      daily.run(ID_C, day(4), "0.8.3", 1, 1, "cros");
+      const stats = await worker.readStats(env.DB, NOW, { days: 30 });
+      const counts = stats.funnel.map((step) => step.users);
+      assert.equal(stats.funnel.find((step) => step.id === "returned").users, 1);
+      assert.ok(counts.every((count, index) => index === 0 || count <= counts[index - 1]));
+    });
+
     test("filters by device, version, and new or returning users", async () => {
       seed();
       const mac = await worker.readStats(env.DB, NOW, { days: 90, os: "mac" });

@@ -569,13 +569,50 @@ async function handleAddEvents(message) {
     };
   });
 
-  // A retry after an expired token skips whatever was already added.
-  await calendarAccess.withToken(async (token) => {
-    for (const plan of plans) {
-      plan.created ??= await calendarClient.insertEvent(token, calendarId, plan.resource);
-      if (plan.travel) plan.travelCreated ??= await calendarClient.insertEvent(token, calendarId, plan.travel);
+  // Known IDs let cleanup find even an insert whose response timed out.
+  const attempted = [];
+  for (const plan of plans) {
+    plan.resource.id = crypto.randomUUID().replaceAll("-", "");
+    if (plan.travel) plan.travel.id = crypto.randomUUID().replaceAll("-", "");
+  }
+  try {
+    // A retry after an expired token skips whatever was already added.
+    await calendarAccess.withToken(async (token) => {
+      for (const plan of plans) {
+        if (!plan.created) {
+          attempted.push({ id: plan.resource.id, calendarId });
+          plan.created = await calendarClient.insertEvent(token, calendarId, plan.resource);
+        }
+        if (plan.travel && !plan.travelCreated) {
+          attempted.push({ id: plan.travel.id, calendarId });
+          plan.travelCreated = await calendarClient.insertEvent(token, calendarId, plan.travel);
+        }
+      }
+    });
+  } catch (error) {
+    if (!attempted.length) throw error;
+    let cleanupFailed = false;
+    for (const item of attempted) {
+      try {
+        await calendarAccess.withToken((token) => calendarClient.deleteEvent(token, item.calendarId, item.id));
+      } catch {
+        cleanupFailed = true;
+      }
     }
-  });
+    if (cleanupFailed) {
+      await rememberUndoable(attempted);
+      throw Object.assign(
+        new Error(
+          "Some events may have been saved. Check Google Calendar and remove partial saves before retrying. " +
+            error.message
+        ),
+        { code: "partial" }
+      );
+    }
+    throw Object.assign(new Error("The batch couldn't be saved; partial saves were removed. " + error.message), {
+      code: "batch",
+    });
+  }
   const created = plans.flatMap((plan) => [plan.created, plan.travelCreated].filter(Boolean));
   await rememberUndoable(created);
 

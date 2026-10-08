@@ -348,8 +348,10 @@ export async function readStats(db, now, rawFilters = {}) {
     const [featureRow, funnelRow, platformRows] = await Promise.all([
       first(`SELECT ${bitColumns} FROM daily WHERE used = 1 AND day >= ?${filter.sql}`, since, ...filter.values),
       first(
-        `SELECT COUNT(*) AS installed, SUM(active_days > 0) AS tried, SUM(added) AS added,
-                SUM(active_days > 1) AS returned, SUM(one_click) AS one_click
+        `SELECT COUNT(*) AS installed, SUM(active_days > 0) AS tried,
+                SUM(active_days > 0 AND added = 1) AS added,
+                SUM(active_days > 1 AND added = 1) AS returned,
+                SUM(active_days > 1 AND added = 1 AND one_click = 1) AS one_click
          FROM (SELECT installs.install_id,
                       COUNT(DISTINCT CASE WHEN daily.used = 1 THEN daily.day END) AS active_days,
                       MAX(CASE WHEN (daily.features & ${FEATURE_BITS.added}) != 0 THEN 1 ELSE 0 END) AS added,

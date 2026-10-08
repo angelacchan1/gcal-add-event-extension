@@ -27,7 +27,7 @@
     tried: "Tried a capture",
     added: "Added an event",
     returned: "Came back another day",
-    oneClick: "Turned on one-click add",
+    oneClick: "Used one-click add",
   });
   const PLATFORM_LABELS = Object.freeze({
     mac: "Mac",

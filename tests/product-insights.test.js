@@ -141,7 +141,7 @@ describe("numbers for the screen", () => {
         ["Tried a capture", 83, 17],
         ["Added an event", 67, 20],
         ["Came back another day", 42, 38],
-        ["Turned on one-click add", 17, 60],
+        ["Used one-click add", 17, 60],
       ]
     );
   });

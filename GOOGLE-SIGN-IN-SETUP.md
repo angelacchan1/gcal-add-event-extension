@@ -92,3 +92,11 @@ Check before considering it live:
 
 If Google answers "access not configured", the Calendar API isn't enabled yet (step 1); the extension falls back to
 opening a filled-in tab and says so.
+
+## 6. Release to general users
+
+In **Google Auth Platform → Audience**, select **External** and publish the app to **Production**.
+Testing access is not a public release. Complete Google's verification for the Calendar scopes before
+advertising one-click add to everyone. These settings cannot be changed by editing this repository.
+Test sign-in and Calendar consent with a Google account outside your test-user list, and verify
+that an ordinary account cannot open admin statistics. Organization policies can still block access.

@@ -50,7 +50,8 @@ Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** l
 ### Review and Direct
 
 **Review and edit** opens an editable draft before Google Calendar. **Direct to Google Calendar** skips that draft
-when an event name and a valid date are found. Neither route saves automatically: press **Save** in Google Calendar.
+when an event name and a valid date are found. By default, press **Save** in Google Calendar.
+With optional **one-click add** connected in Settings, events save automatically instead.
 Direct is available for highlighted text and screenshot regions, not uploaded images. Missing required details show
 a message rather than opening the draft. In **Preferences**, choose the default duration and whether a start time is required.
 

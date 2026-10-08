@@ -131,7 +131,7 @@
         "scope"
       );
     }
-    if (status === 404)
+    if (status === 404 || status === 410)
       return new CalendarError("That calendar or event wasn't found. Pick another calendar in Settings.", "not-found");
     if (status === 429 || status >= 500 || /rateLimit/i.test(reason)) {
       return new CalendarError("Google Calendar is busy. Try again in a moment.", "busy");

@@ -126,6 +126,7 @@ describe("Calendar API client", () => {
 
   test("treats deleting an event that's already gone as done", async () => {
     await createClient(fakeFetch({ status: 404, body: {} })).deleteEvent("t", "primary", "abc");
+    await createClient(fakeFetch({ status: 410, body: {} })).deleteEvent("t", "primary", "abc");
     await assert.rejects(createClient(fakeFetch({ status: 500, body: {} })).deleteEvent("t", "primary", "abc"), {
       code: "busy",
     });

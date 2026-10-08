@@ -127,7 +127,10 @@
         updateChips();
       });
   });
+  let revision = 0;
   save.addEventListener("click", async () => {
+    const current = revision;
+    const snapshot = { search: search.value, from: from.value, until: until.value };
     if (from.value && until.value && from.value > until.value) {
       savedStatus.textContent = "Correct the date range before saving.";
       return;
@@ -135,24 +138,29 @@
     save.disabled = true;
     try {
       const session = await globalThis.SnapCal.googleAuth.session();
+      if (current !== revision) return;
       if (!session?.user) throw new Error("Sign in to save a view.");
-      saved = { search: search.value, from: from.value, until: until.value };
-      await chrome.storage.local.set({ [`savedHistoryView:${session.user.id}`]: saved });
+      await chrome.storage.local.set({ [`savedHistoryView:${session.user.id}`]: snapshot });
+      if (current !== revision) return;
+      saved = snapshot;
       if (!views.querySelector('[value="saved"]')) views.append(el("option", { value: "saved" }, ["My saved view"]));
       views.value = "saved";
       savedStatus.textContent = "View saved on this device.";
     } catch (error) {
-      savedStatus.textContent = error.message;
+      if (current === revision) savedStatus.textContent = error.message;
     } finally {
       save.disabled = false;
     }
   });
-  let revision = 0;
   document.addEventListener("accountrecords", async () => {
     const current = ++revision;
     saved = null;
     views.querySelector('[value="saved"]')?.remove();
     views.value = "all";
+    search.value = "";
+    from.value = "";
+    until.value = "";
+    changed();
     savedStatus.textContent = "";
     try {
       const session = await globalThis.SnapCal.googleAuth.session();
@@ -172,7 +180,7 @@
       saved = { search: value.search, from: value.from, until: value.until };
       views.append(el("option", { value: "saved" }, ["My saved view"]));
     } catch {
-      savedStatus.textContent = "Couldn't load the saved view.";
+      if (current === revision) savedStatus.textContent = "Couldn't load the saved view.";
     }
   });
 })();
