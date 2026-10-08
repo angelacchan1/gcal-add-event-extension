@@ -60,9 +60,15 @@
     if (motionOff() || !document.startViewTransition) return update();
     document.startViewTransition(update);
   }
+  // The views that make up "My dashboard" in the global bar (src/ui/app-nav.js); the rest are Home.
+  const WORKSPACE_VIEWS = ["planner", "activity"];
+  let signInChecked = false; // true once the saved Google sign-in has been checked
   function selectView(view, addHistory = true) {
     if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
-    if ((view === "planner" || view === "activity") && !account) view = "overview";
+    // My dashboard needs an account: say so plainly, rather than quietly showing Home instead.
+    const needsSignIn = WORKSPACE_VIEWS.includes(view) && !account;
+    $("dashboard-signin").hidden = !(needsSignIn && signInChecked);
+    if (needsSignIn) view = "overview";
     activeView = view;
     if (view !== "overview") stopPlayback();
     document.querySelector("main").dataset.view = view;
@@ -72,16 +78,23 @@
     $("workspace-view").hidden = !account || !["planner", "activity"].includes(view);
     $("planner-view").hidden = view !== "planner";
     $("activity-view").hidden = view !== "activity";
+    // The header's own tabs are the pages of the current section: Overview, About, and Support under
+    // Home; Dashboard and Activity under My dashboard.
+    const workspace = WORKSPACE_VIEWS.includes(view);
     document.querySelectorAll("[data-view][role='tab']").forEach((tab) => {
       const selected = tab.getAttribute("data-view") === view;
       tab.setAttribute("aria-selected", String(selected));
       tab.setAttribute("tabindex", selected ? "0" : "-1");
+      /** @type {HTMLElement} */ (tab).hidden = WORKSPACE_VIEWS.includes(tab.getAttribute("data-view")) !== workspace;
     });
+    $("section-title").querySelector("strong").textContent = workspace ? "My dashboard" : "Home";
+    $("section-title").setAttribute("href", workspace ? "#planner" : "#overview");
     if (["planner", "activity"].includes(view)) render();
     const url = new URL(location.href);
     url.hash = view;
     if (addHistory && location.hash !== url.hash) history.pushState(null, "", url);
     else history.replaceState(null, "", url);
+    globalThis.SnapCal.appNav?.refresh();
     requestAnimationFrame(positionIndicator);
     document.title = `${view === "planner" ? "Dashboard" : view.charAt(0).toUpperCase() + view.slice(1)} · GCal Add Event`;
     const panel = $(view === "planner" || view === "activity" ? "workspace-view" : `${view}-view`);
@@ -416,10 +429,11 @@
       $("account-avatar").textContent = name.trim().charAt(0).toUpperCase();
       $("account-name").textContent = name;
       $("account-email").textContent = account.email && account.email !== name ? account.email : "";
-      /** @type {HTMLElement} */ (document.querySelector(".admin-link")).hidden = account.role !== "admin";
     }
-    $("tab-planner").hidden = !account;
-    $("tab-activity").hidden = !account;
+    // Admin links (account panel, footer) only for admins, like the bar at the top.
+    document.querySelectorAll(".admin-link").forEach((link) => {
+      /** @type {HTMLElement} */ (link).hidden = account?.role !== "admin";
+    });
     $("get-started").textContent = account ? "Open your dashboard" : "Get started with Google";
     $("public-notice").hidden = Boolean(account);
     $("workspace-state").textContent = account ? "Personal workspace" : "Public workspace";
@@ -761,16 +775,25 @@
   document
     .querySelectorAll("[data-account-entry]")
     .forEach((button) => button.addEventListener("click", () => (account ? selectView("planner") : signIn())));
-  const requestedView = location.hash.slice(1) || "overview";
+  const requestedView = location.hash.slice(1);
   render();
   selectView(requestedView, false);
+  const firstView = activeView;
   window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
+  $("dashboard-signin-button").addEventListener("click", () => signIn());
   (async () => {
-    const user = await globalThis.SnapCal.googleAuth.verify();
-    if (user) {
-      await openAccount(user);
-      if (account) selectView(["about", "support", "activity"].includes(requestedView) ? requestedView : "planner");
+    let user = null;
+    try {
+      user = await globalThis.SnapCal.googleAuth.verify();
+    } finally {
+      signInChecked = true;
     }
+    // Unless the person has already moved on: a link that names a page (Home, About, My dashboard)
+    // opens that page, and with no page named, a signed-in person lands on their dashboard.
+    if (user) await openAccount(user);
+    if (activeView !== firstView) return;
+    if (account) selectView(requestedView || "planner", false);
+    else if (WORKSPACE_VIEWS.includes(requestedView)) selectView(requestedView, false);
   })().catch(showError);
   $("sign-out").addEventListener("click", async () => {
     resetPublic();

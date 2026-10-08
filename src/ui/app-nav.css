@@ -1,0 +1,140 @@
+/*
+ * The global bar on every extension page (src/ui/app-nav.js): slim, frosted, always on top, with
+ * the logo and Home on the left and the main places in the middle. Each page's own header (its
+ * section tabs) sits underneath and sticks below it.
+ */
+:root {
+  --app-nav-height: 48px;
+}
+/* Its own tokens, taken from the extension's theme (src/ui/theme.js); a page with other names maps them. */
+.app-nav {
+  --app-nav-ink: var(--text, #0b0d12);
+  --app-nav-muted: var(--text-secondary, #3b404a);
+  --app-nav-surface: var(--surface, #ffffff);
+  --app-nav-hover: var(--surface-muted, #f3f4f6);
+  --app-nav-line: var(--hairline, rgba(10, 13, 20, 0.08));
+  --app-nav-font: var(--font, -apple-system, BlinkMacSystemFont, sans-serif);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: block;
+  height: var(--app-nav-height);
+  border-bottom: 1px solid var(--app-nav-line);
+  background: color-mix(in srgb, var(--app-nav-surface) 80%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  font-family: var(--app-nav-font);
+}
+.app-nav-inner {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  width: min(1280px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+/* Pages style bare nav and a elements; the bar resets what it doesn't set itself. */
+.app-nav a {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.app-nav-brand {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-nav-ink);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.app-nav-brand img {
+  border-radius: 6px;
+}
+.app-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+}
+.app-nav-links a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--app-nav-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.app-nav-links a:hover {
+  background: var(--app-nav-hover);
+  color: var(--app-nav-ink);
+}
+.app-nav-links a[aria-current="page"] {
+  background: var(--app-nav-ink);
+  color: var(--app-nav-surface);
+  font-weight: 600;
+}
+.app-nav-links a[hidden] {
+  display: none;
+}
+.app-nav a:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
+}
+
+/* Things that stick to the top now stick under the global bar. */
+.has-app-nav #app > .topbar {
+  top: var(--app-nav-height);
+}
+.has-app-nav .day-card {
+  top: calc(var(--app-nav-height) + 110px);
+}
+.has-app-nav .result-panel {
+  top: calc(var(--app-nav-height) + 20px);
+}
+
+@media (max-width: 720px) {
+  .app-nav-inner {
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .app-nav-brand span {
+    display: none;
+  }
+  /* The places stay one swipeable row (no hidden menu), so Home is always one tap away. */
+  .app-nav-links {
+    margin-left: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .app-nav-links::-webkit-scrollbar {
+    display: none;
+  }
+  .app-nav-links a {
+    padding: 0 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-nav-links a {
+    transition: none;
+  }
+}
+
+/* Full-window screens (sign-in, admin passcode) fill the space below the bar, without a scrollbar. */
+.has-app-nav .login-gate,
+.has-app-nav .gate {
+  min-height: calc(100vh - var(--app-nav-height));
+}

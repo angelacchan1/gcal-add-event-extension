@@ -14,8 +14,11 @@
   </head>
   <body>
     <header class="brand">
-      <img src="../../icons/icon-48.png" alt="" width="24" height="24" />
-      <h1>GCal Add Event</h1>
+      <h1>
+        <button id="brand-home" class="brand-home" type="button" title="Open the GCal Add Event home page">
+          <img src="../../icons/icon-48.png" alt="" width="24" height="24" /><span>GCal Add Event</span>
+        </button>
+      </h1>
       <span class="google-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
       <span id="mode-chip" class="mode-chip" hidden>One-click</span>
     </header>
@@ -94,9 +97,10 @@
     </div>
 
     <footer class="footer">
+      <button id="home-button" class="link-button" type="button">Home</button>
+      <button id="dashboard-button" class="link-button" type="button">My dashboard</button>
       <button id="settings-button" class="link-button" type="button">Settings</button>
       <button id="privacy-button" class="link-button" type="button">Privacy</button>
-      <button id="dashboard-button" class="link-button" type="button">My dashboard</button>
     </footer>
 
     <script src="../lib/date-parser.js"></script>

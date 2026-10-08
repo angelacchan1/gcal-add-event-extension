@@ -9,50 +9,6 @@ body {
     radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, #34a853 8%, transparent), transparent 60%), var(--bg);
   min-height: 100vh;
 }
-.bar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px max(16px, calc((100vw - 760px) / 2));
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  border-bottom: 1px solid var(--hairline);
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  font-weight: 650;
-  text-decoration: none;
-}
-.brand img {
-  border-radius: 7px;
-}
-.google-dots {
-  display: inline-flex;
-  gap: 4px;
-}
-.google-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4285f4;
-}
-.google-dots i:nth-child(2) {
-  background: #ea4335;
-}
-.google-dots i:nth-child(3) {
-  background: #fbbc04;
-}
-.google-dots i:nth-child(4) {
-  background: #34a853;
-}
-
 .page {
   width: min(760px, calc(100% - 32px));
   margin: 0 auto;

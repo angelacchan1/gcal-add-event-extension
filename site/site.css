@@ -213,6 +213,21 @@ h2 {
 }
 
 /* ---------- Navigation ---------- */
+/* Inside the extension (extension-nav.js), the extension's own bar replaces the website header. */
+html.in-extension {
+  --nav-height: 0px;
+}
+.in-extension .nav {
+  display: none;
+}
+.in-extension .app-nav {
+  --app-nav-ink: var(--ink);
+  --app-nav-muted: var(--ink-2);
+  --app-nav-surface: var(--ground);
+  --app-nav-hover: rgba(237, 231, 220, 0.08);
+  --app-nav-line: var(--hairline);
+  --app-nav-font: var(--text);
+}
 .nav {
   position: fixed;
   inset: 0 0 auto;

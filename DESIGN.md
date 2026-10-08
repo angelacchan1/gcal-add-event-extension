@@ -66,10 +66,21 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
 - **8px grid.** Spacing and sizes are multiples of 8 (4 for fine adjustments). Space between groups is at least the
   space inside them, so related things read as one and sections breathe apart.
 - **Tap targets** are at least 40–44px.
-- **Navigation stays short.** A top bar holds the brand, the 3–5 sections, and one round account button; everything
-  else (My dashboard, theme, settings, lock, sign out) lives in that button's panel. Rarely used controls go under a
-  "⋯" button. Headers are one row at every width.
-- **Phones:** the admin dashboard's sections become a bottom tab bar with icons; the personal page's become a sheet
+- **Every page leads back Home.** One slim bar (48px, frosted) sits at the top of every extension page: the logo and
+  **Home**, then **Add event**, **My dashboard**, **Settings**, and **Admin** for admins, with the current page filled
+  in. It stays put while the page scrolls. The toolbar menu's logo and footer lead to the same places, and the
+  privacy page gets the same bar when opened from the extension. A new page adds `src/ui/app-nav.js` (first in
+  `<body>`) and `app-nav.css`, and never builds its own way home.
+- **Two levels, like Apple's site.** Under the global bar, a page's own header holds only that section's pages (Home:
+  Overview, About, Support; My dashboard: Dashboard, Activity; Admin: its five tabs) and is titled with the section's
+  name. Nothing appears in both bars.
+- **Navigation stays short.** A page header holds the section name, its 3–5 pages, and one round account button;
+  everything else (theme, settings, lock, sign out) lives in that button's panel. Rarely used controls go under a "⋯"
+  button. Headers are one row at every width.
+- **No silent detours.** A link that names a page opens that page. If it needs sign-in (My dashboard), the page says so
+  with a Sign in button instead of quietly showing something else.
+- **Phones:** the global bar keeps the logo and turns its links into one row you can swipe (the current one scrolled
+  into view); the admin dashboard's sections become a bottom tab bar with icons; the personal page's become a sheet
   under "Menu".
 - **Dashboards follow the five-second rule:** a one-sentence headline first, alerts second, then no more than six key
   numbers before any chart.

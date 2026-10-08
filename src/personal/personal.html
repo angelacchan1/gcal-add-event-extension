@@ -16,13 +16,13 @@
     <link rel="stylesheet" href="../ui/insights.css" />
     <link rel="stylesheet" href="recap.css" />
     <link rel="stylesheet" href="../ui/navigation.css" />
+    <link rel="stylesheet" href="../ui/app-nav.css" />
   </head>
   <body>
+    <script src="../ui/app-nav.js"></script>
     <div id="reading-progress" aria-hidden="true"></div>
     <header class="topbar">
-      <a class="brand" href="personal.html"
-        ><img src="../../icons/icon-48.png" alt="" width="32" height="32" /><strong>GCal Add Event</strong></a
-      >
+      <a id="section-title" class="brand" href="personal.html#overview"><strong>Home</strong></a>
       <nav class="product-tabs" role="tablist" aria-label="Product and account pages">
         <span id="nav-indicator" aria-hidden="true"></span>
         <button
@@ -103,6 +103,13 @@
       </div>
     </header>
     <main data-view="overview">
+      <div id="dashboard-signin" class="signin-prompt" role="status" hidden>
+        <div>
+          <strong>Sign in to open My dashboard</strong>
+          <p>Your planner and activity are tied to your Google account. Adding events never needs sign-in.</p>
+        </div>
+        <button id="dashboard-signin-button" class="button primary" type="button">Sign in with Google</button>
+      </div>
       <section id="overview-view" role="tabpanel" aria-labelledby="tab-overview">
         <section class="product-hero">
           <div class="product-heading">
@@ -461,7 +468,8 @@
       <div class="footer-group">
         <h2>Resources</h2>
         <a href="#support">Support</a><a href="../settings/settings.html">Settings</a
-        ><a href="../dashboard/dashboard.html">Admin</a><a href="../../site/privacy.html">Privacy</a
+        ><a class="admin-link" href="../dashboard/dashboard.html" hidden>Admin</a
+        ><a href="../../site/privacy.html">Privacy</a
         ><a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
       </div>
       <div class="footer-bottom">

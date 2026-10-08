@@ -279,22 +279,23 @@ terminal. Then click ↻ on the extension in `chrome://extensions` (and run `npm
 
 ## Use
 
-| Action                     | How                                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Pick an event on a page    | Toolbar menu → **Pick an event on this page**, or **Ctrl+Shift+4** (Mac: **Control+Shift+4**)             |
-| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → click the event, or drag and **Enter** |
-| Add highlighted text       | Highlight it → right-click → **Add "…" to Google Calendar** (the shortcut also uses highlighted text)     |
-| Add a picture on the page  | Right-click it → **Add event from this image → Google Calendar**                                          |
-| Add an image or text       | Toolbar menu → **Image, text, or syllabus**, **⌘V** in the menu, or **What's happening?**                 |
-| Add a syllabus             | Image, text, or syllabus → **Syllabus** → drop the PDF or a screenshot → pick dates → **Add all**         |
-| Change a time quickly      | Drag the card's **Starts**/**Ends** label sideways, or focus it and use the arrow keys                    |
-| Share an event             | Card → **Share** → **Copy link** or **Save QR code**                                                      |
-| One-click add, reminders   | Toolbar menu → **Settings**                                                                               |
-| Semester Wrapped           | My dashboard → **Your semester, wrapped**                                                                 |
-| Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                          |
-| Add the event              | **Add to Calendar** (or **Add anyway** with warnings), or **Cmd/Ctrl+Enter**                              |
-| Cancel / move the card     | **Esc** / drag it by its blue header                                                                      |
-| Open the dashboard (admin) | Toolbar menu → **Admin dashboard**, or right-click the toolbar icon → **Analytics dashboard (admin)**     |
+| Action                     | How                                                                                                            |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Pick an event on a page    | Toolbar menu → **Pick an event on this page**, or **Ctrl+Shift+4** (Mac: **Control+Shift+4**)                  |
+| Screenshot an event        | Right-click the page → **Screenshot an event → Google Calendar** → click the event, or drag and **Enter**      |
+| Add highlighted text       | Highlight it → right-click → **Add "…" to Google Calendar** (the shortcut also uses highlighted text)          |
+| Add a picture on the page  | Right-click it → **Add event from this image → Google Calendar**                                               |
+| Add an image or text       | Toolbar menu → **Image, text, or syllabus**, **⌘V** in the menu, or **What's happening?**                      |
+| Add a syllabus             | Image, text, or syllabus → **Syllabus** → drop the PDF or a screenshot → pick dates → **Add all**              |
+| Change a time quickly      | Drag the card's **Starts**/**Ends** label sideways, or focus it and use the arrow keys                         |
+| Share an event             | Card → **Share** → **Copy link** or **Save QR code**                                                           |
+| One-click add, reminders   | Toolbar menu → **Settings**                                                                                    |
+| Semester Wrapped           | My dashboard → **Your semester, wrapped**                                                                      |
+| Several events found       | **‹ ›** to page through, **Add all N**, or **Make it one event**                                               |
+| Add the event              | **Add to Calendar** (or **Add anyway** with warnings), or **Cmd/Ctrl+Enter**                                   |
+| Cancel / move the card     | **Esc** / drag it by its blue header                                                                           |
+| Go back Home               | The bar at the top of every page: the logo or **Home** (toolbar menu: the logo or **Home**)                    |
+| Open the dashboard (admin) | **Admin** in the bar at the top of any page, or right-click the toolbar icon → **Analytics dashboard (admin)** |
 
 ### Categories
 
@@ -347,7 +348,7 @@ fixed, so it now scores 100% too. Add new real-world misses to the held-out set 
 
 ## Analytics dashboard (admin)
 
-The options page opens **My dashboard**. Its **Admin** link opens this analytics view after Google identity and admin-role verification. The existing local passcode is an additional browser lock; it does not grant admin status.
+The options page opens **My dashboard**. For admins, **Admin** in the bar at the top of every page opens this analytics view after Google identity and admin-role verification. The existing local passcode is an additional browser lock; it does not grant admin status.
 
 **What it shows**, in five tabs (click them, use ← →, or press **1**–**5**; the address remembers the tab):
 
@@ -579,9 +580,11 @@ src/ui/theme.js                 Colors (light and dark), fonts, corners, and sha
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
 src/ui/insights.css             Heatmap, stat-card trend lines, smooth tab changes (both dashboards)
+src/ui/app-nav.js, app-nav.css  The bar at the top of every page: Home, Add event, My dashboard, Settings (Admin for admins)
 src/ui/navigation.css           Account button and panels, one-row headers, the phone tab bar (both dashboards)
 src/ui/popover.js               Small dropdown panels (Esc, click outside, focus)
-site/                           Homepage (index.html, home.css, home.js), privacy page, screenshots,
+site/                           Homepage (index.html, home.css, home.js), privacy page (extension-nav.js gives it the
+                                extension's bar when opened from the extension), screenshots,
                                 assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
 vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), copied by `npm run vendor`
@@ -652,4 +655,5 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Semester Wrapped, year heatmap, live admin counts; quick add with a live preview; Apple-style website
 - [x] Product analytics (DAU/MAU, stickiness, retention cohorts, churn, feature adoption, funnel, filters, alerts);
       decluttered navigation (account panel, phone tab bar)
+- [x] One bar on every page (Home, Add event, My dashboard, Settings, Admin), so every page leads back Home
 - [ ] Chrome Web Store listing

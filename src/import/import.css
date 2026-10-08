@@ -24,25 +24,6 @@ body .workspace {
 body {
   min-height: 100vh;
 }
-.topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 32px;
-  border-bottom: 1px solid var(--hairline);
-  background: var(--surface);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-.brand img {
-  border-radius: var(--radius-md);
-}
 .page {
   max-width: 1120px;
   margin: 0 auto;
@@ -290,8 +271,7 @@ body {
   }
 }
 @media (max-width: 600px) {
-  .page,
-  .topbar {
+  .page {
     padding-left: 16px;
     padding-right: 16px;
   }

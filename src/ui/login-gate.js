@@ -19,7 +19,10 @@
       user ? "Use another Google account" : "Sign in with Google",
     ]);
     gate.append(dom.el("h1", {}, [role === "admin" ? "Admin sign-in" : "Your dashboard"]), message, button);
-    document.body.prepend(gate);
+    // Below the global bar (src/ui/app-nav.js), so Home stays one click away from the sign-in screen.
+    const appNav = document.querySelector(".app-nav");
+    if (appNav) appNav.after(gate);
+    else document.body.prepend(gate);
     return new Promise((resolve) => {
       button.addEventListener("click", async () => {
         button.disabled = true;

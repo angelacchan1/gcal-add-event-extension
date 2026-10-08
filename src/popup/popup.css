@@ -33,6 +33,28 @@ body {
   letter-spacing: 0;
   color: var(--text-secondary);
 }
+/* The logo and name open the home page, like the logo on every other page. */
+.brand-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.brand-home:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.brand-home:focus-visible {
+  outline: 2px solid #4285f4;
+  outline-offset: 2px;
+}
 .google-dots {
   display: inline-flex;
   gap: 3px;

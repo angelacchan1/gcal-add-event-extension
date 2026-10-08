@@ -14,8 +14,10 @@
     <link rel="stylesheet" href="../ui/insights.css" />
     <link rel="stylesheet" href="product-analytics.css" />
     <link rel="stylesheet" href="../ui/navigation.css" />
+    <link rel="stylesheet" href="../ui/app-nav.css" />
   </head>
   <body>
+    <script src="../ui/app-nav.js"></script>
     <!-- Admin gate: shown until the passcode is entered (or created on first visit). -->
     <main id="gate" class="gate" hidden>
       <form id="gate-form" class="gate-card card" novalidate>
@@ -55,8 +57,8 @@
             </svg>
           </span>
           <div>
-            <p class="brand-name">GCal Add Event</p>
-            <p class="brand-sub">Analytics</p>
+            <p class="brand-name">Admin</p>
+            <p class="brand-sub">Usage and product analytics</p>
           </div>
         </div>
 
@@ -135,7 +137,7 @@
               <strong id="account-name">Admin</strong>
               <span id="account-email" class="muted"></span>
             </div>
-            <a href="../personal/personal.html" class="menu-item">My dashboard</a>
+            <a href="../personal/personal.html#planner" class="menu-item">My dashboard</a>
             <div class="panel-row">
               <span>Theme</span>
               <div class="segmented compact" id="theme-switch" role="radiogroup" aria-label="Theme"></div>

@@ -213,6 +213,33 @@
   color: var(--text);
   font-weight: 600;
 }
+/* "My dashboard" while signed out: a clear next step instead of a silent switch to Home. */
+.signin-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  width: min(1120px, calc(100% - 32px));
+  margin: 24px auto 0;
+  padding: 20px 24px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 20px;
+  background: var(--surface);
+  color: var(--text);
+  animation: panel-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.signin-prompt[hidden] {
+  display: none;
+}
+.signin-prompt strong {
+  font-size: 17px;
+}
+.signin-prompt p {
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
 @media (max-width: 800px) {
   /* One row: brand, then Menu, search, and the account button or Sign in. */
   .topbar:has(> .product-tabs) {
@@ -338,7 +365,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .account-button,
-  .nav-panel {
+  .nav-panel,
+  .signin-prompt {
     transition: none;
     animation: none;
   }

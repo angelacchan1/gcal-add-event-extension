@@ -14,6 +14,9 @@
   const IMPORT_PAGE = "src/import/import.html";
   const PRIVACY_PAGE = "site/privacy.html";
   const SETTINGS_PAGE = "src/settings/settings.html";
+  // The same places as the bar on every extension page (src/ui/app-nav.js).
+  const HOME_PAGE = "src/personal/personal.html#overview";
+  const DASHBOARD_PAGE = "src/personal/personal.html#planner";
   const PREVIEW_DELAY_MS = 120;
   const recent = recentCaptures.createRecentCaptures(chrome.storage.session);
   let oneClick = false;
@@ -307,14 +310,16 @@
       showError(error.message);
     }
   });
-  $("privacy-button").addEventListener("click", () => chrome.tabs.create({ url: chrome.runtime.getURL(PRIVACY_PAGE) }));
-  $("settings-button").addEventListener("click", () =>
-    chrome.tabs.create({ url: chrome.runtime.getURL(SETTINGS_PAGE) })
-  );
-  $("dashboard-button").addEventListener("click", () => {
-    chrome.runtime.openOptionsPage();
+  /** Opens one of the extension's pages in a new tab and closes the popup. */
+  function openPage(path) {
+    chrome.tabs.create({ url: chrome.runtime.getURL(path) });
     window.close();
-  });
+  }
+  $("brand-home").addEventListener("click", () => openPage(HOME_PAGE));
+  $("home-button").addEventListener("click", () => openPage(HOME_PAGE));
+  $("dashboard-button").addEventListener("click", () => openPage(DASHBOARD_PAGE));
+  $("settings-button").addEventListener("click", () => openPage(SETTINGS_PAGE));
+  $("privacy-button").addEventListener("click", () => openPage(PRIVACY_PAGE));
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
   showShortcut();
