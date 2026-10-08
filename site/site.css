@@ -78,6 +78,8 @@
 html {
   scroll-behavior: smooth;
   overflow-x: clip;
+  /* A link to a section (privacy.html#usage-count) stops below the fixed header, not under it. */
+  scroll-padding-top: calc(var(--nav-height) + 24px);
 }
 body {
   margin: 0;
@@ -216,6 +218,7 @@ h2 {
 /* Inside the extension (extension-nav.js), the extension's own bar replaces the website header. */
 html.in-extension {
   --nav-height: 0px;
+  scroll-padding-top: calc(var(--app-nav-height, 48px) + 24px);
 }
 .in-extension .nav {
   display: none;

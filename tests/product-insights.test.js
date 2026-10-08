@@ -52,6 +52,12 @@ describe("headline", () => {
     );
   });
 
+  test("makes no comparison when the server has no previous period (90 days)", () => {
+    const quarter = stats({ activeRange: 40, activePrevious: null, filters: { days: 90 } });
+    assert.equal(insights.headline(quarter), "40 people used it in the last 90 days.");
+    assert.ok(!insights.alerts(quarter).some((alert) => /versus the previous/.test(alert.text)));
+  });
+
   test("handles the empty states", () => {
     assert.match(insights.headline(stats({ installs: 0, activeRange: 0 })), /No installs yet/);
     assert.equal(insights.headline(stats({ activeRange: 0 })), "Nobody used it in the last 30 days.");

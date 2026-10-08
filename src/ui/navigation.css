@@ -291,8 +291,10 @@
   }
 }
 @media (max-width: 400px) {
-  .topbar:has(> .product-tabs) .brand strong {
-    display: none;
+  /* Signed out, "Sign in with Google" needs the room; the bar above still shows the section. Hidden this
+     way, the title can't be tapped or tabbed to by accident, and it still holds the row's space. */
+  .topbar:has(> .product-tabs):has(#sign-in:not([hidden])) .brand {
+    visibility: hidden;
   }
 }
 

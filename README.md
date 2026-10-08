@@ -421,7 +421,9 @@ one-sentence headline ("38 people used it in the last 30 days, up 52%"), alerts 
 active users per day, feature adoption, weekly retention cohorts, the onboarding funnel (installed → tried a capture
 → added an event → came back → one-click add), devices, and versions. Filter by period (7, 30, 90 days), new or
 returning users, device, and version. It refreshes itself every 30 seconds while open. (There are no plans or tiers
-to filter by: the extension is free.)
+to filter by: the extension is free.) The headline compares with the period before only for 7 and 30 days: the server
+keeps daily rows for 90 days, so the 90 days before the last 90 are gone. Retention counts each person from their own
+install day, so a week's share only includes people who have reached that week.
 
 Feature adoption, devices, and the funnel need two columns added to the database once (from version 0.8). In
 `server/`, run:

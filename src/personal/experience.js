@@ -47,9 +47,12 @@
   document.body.append(commands);
   function filterCommands() {
     const query = commandSearch.value.toLowerCase().trim();
-    const options = [...nav.querySelectorAll("button[data-view]")]
-      .filter((tab) => !(/** @type {HTMLElement} */ (tab).hidden))
-      .map((tab) => ({ label: tab.textContent.trim(), run: () => /** @type {HTMLElement} */ (tab).click() }));
+    // Every page of both sections (the header shows only the current section's tabs). Signed out,
+    // the dashboard pages explain how to sign in.
+    const options = [...nav.querySelectorAll("button[data-view]")].map((tab) => ({
+      label: tab.textContent.trim(),
+      run: () => /** @type {HTMLElement} */ (tab).click(),
+    }));
     options.push(
       {
         label: "Add from image or text",

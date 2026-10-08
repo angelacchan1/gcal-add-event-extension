@@ -93,7 +93,13 @@
   outline-offset: 2px;
 }
 
-/* Things that stick to the top now stick under the global bar. */
+/* Things that stick to the top now stick under the global bar, and jumps to a section stop below it. */
+html.has-app-nav {
+  scroll-padding-top: calc(var(--app-nav-height) + 16px);
+}
+.has-app-nav #reading-progress {
+  top: var(--app-nav-height);
+}
 .has-app-nav #app > .topbar {
   top: var(--app-nav-height);
 }

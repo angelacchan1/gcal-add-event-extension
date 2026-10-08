@@ -74,6 +74,8 @@ export const utcDay = (date) => date.toISOString().slice(0, 10);
  * @param {number} days
  */
 const daysBefore = (date, days) => utcDay(new Date(date.getTime() - days * 86_400_000));
+/** @param {string} day YYYY-MM-DD → the day `days` later */
+const daysAfter = (day, days) => utcDay(new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000));
 
 /**
  * Checks a ping. Returns the clean ping, or null if anything is off.
@@ -189,7 +191,9 @@ function weekStart(day) {
 
 /**
  * Weekly retention cohorts: installs grouped by the week they arrived, and the share active
- * in each later week. A week that hasn't started yet is null.
+ * in each later week. Weeks count from each person's own install day, so a week's share only
+ * counts the people who have reached it (someone who installed on Sunday reaches their second
+ * week six days after someone who installed on Monday). A week nobody has reached yet is null.
  * @param {Array<{ first_day: string, users: number }>} sizes installs per first day
  * @param {Array<{ first_day: string, week: number, users: number }>} active per first day and week since
  * @param {Date} now
@@ -198,32 +202,33 @@ function weekStart(day) {
 export function buildRetention(sizes, active, now, weeks = COHORT_WEEKS) {
   const today = utcDay(now);
   const cohorts = new Map();
+  const cohortOf = (start) => {
+    if (!cohorts.has(start))
+      cohorts.set(start, { start, size: 0, reached: Array(weeks).fill(0), counts: Array(weeks).fill(0) });
+    return cohorts.get(start);
+  };
   for (const row of sizes) {
-    const start = weekStart(row.first_day);
-    const cohort = cohorts.get(start) ?? { start, size: 0, counts: Array(weeks).fill(0) };
+    const cohort = cohortOf(weekStart(row.first_day));
     cohort.size += row.users;
-    cohorts.set(start, cohort);
+    for (let week = 0; week < weeks; week += 1) {
+      if (daysAfter(row.first_day, 7 * week) <= today) cohort.reached[week] += row.users;
+    }
   }
   for (const row of active) {
     const cohort = cohorts.get(weekStart(row.first_day));
     if (cohort && row.week >= 0 && row.week < weeks) cohort.counts[row.week] += row.users;
   }
-  const list = [...cohorts.values()]
-    .sort((a, b) => b.start.localeCompare(a.start))
-    .map(({ start, size, counts }) => ({
-      start,
-      size,
-      weeks: counts.map((count, week) => {
-        const weekBegins = utcDay(new Date(Date.parse(`${start}T00:00:00Z`) + week * 7 * 86_400_000));
-        return weekBegins > today || size === 0 ? null : Math.round((count / size) * 100);
-      }),
-    }));
-  /** Size-weighted average of one week across the cohorts that have reached it. */
+  const sorted = [...cohorts.values()].sort((a, b) => b.start.localeCompare(a.start));
+  const list = sorted.map(({ start, size, reached, counts }) => ({
+    start,
+    size,
+    weeks: counts.map((count, week) => (reached[week] === 0 ? null : Math.round((count / reached[week]) * 100))),
+  }));
+  /** One week's share across every cohort, counting only the people who have reached that week. */
   const average = (week) => {
-    const reached = list.filter((cohort) => cohort.weeks[week] !== null && cohort.size > 0);
-    const people = reached.reduce((sum, cohort) => sum + cohort.size, 0);
+    const people = sorted.reduce((sum, cohort) => sum + cohort.reached[week], 0);
     if (people === 0) return null;
-    return Math.round(reached.reduce((sum, cohort) => sum + cohort.weeks[week] * cohort.size, 0) / people);
+    return Math.round((sorted.reduce((sum, cohort) => sum + cohort.counts[week], 0) / people) * 100);
   };
   return { cohorts: list, week1: average(1), week4: average(4) };
 }
@@ -272,6 +277,9 @@ export async function readStats(db, now, rawFilters = {}) {
       ...filter.values
     ).then((row) => row?.users ?? 0);
 
+  // The period before this one, to compare against: only when it's still all kept (daily rows
+  // older than RETENTION_DAYS are deleted, so the 90 days before the last 90 are mostly gone).
+  const previousKept = days * 2 - 1 <= RETENTION_DAYS;
   const [installs, newInstalls, activeToday, active7, active30, activeRange, activePrevious, perDay, versions] =
     await Promise.all([
       first("SELECT COUNT(*) AS users FROM installs").then((row) => row?.users ?? 0),
@@ -280,7 +288,7 @@ export async function readStats(db, now, rawFilters = {}) {
       activeBetween(sinceDays(7), today),
       activeBetween(sinceDays(30), today),
       activeBetween(since, today),
-      activeBetween(daysBefore(now, days * 2 - 1), daysBefore(now, days)),
+      previousKept ? activeBetween(daysBefore(now, days * 2 - 1), daysBefore(now, days)) : null,
       all(
         `SELECT day, COUNT(DISTINCT install_id) AS users FROM daily WHERE used = 1 AND day >= ?${filter.sql} GROUP BY day`,
         since,

@@ -375,9 +375,44 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
       const byStart = Object.fromEntries(retention.cohorts.map((cohort) => [cohort.start, cohort]));
       assert.deepEqual(byStart["2026-09-14"].weeks.slice(0, 4), [100, 100, 100, 100], "A came back every week");
       assert.equal(byStart["2026-09-14"].weeks[4], null, "a week that hasn't started");
-      assert.deepEqual(byStart["2026-09-21"].weeks.slice(0, 3), [100, 0, 0], "B never came back");
+      assert.deepEqual(
+        byStart["2026-09-21"].weeks.slice(0, 3),
+        [100, 0, null],
+        "B (installed Sunday the 27th) never came back, and hasn't reached a third week yet"
+      );
       assert.deepEqual(byStart["2026-10-05"].weeks.slice(0, 2), [0, null], "C installed but hasn't used it");
       assert.equal(retention.week1, 50);
+    });
+
+    test("retention only counts people who have reached the week", () => {
+      // Monday's install is in its second week; Sunday's (same calendar week) won't be until next Sunday.
+      const now = new Date("2026-10-13T12:00:00Z");
+      const retention = worker.buildRetention(
+        [
+          { first_day: "2026-10-05", users: 1 },
+          { first_day: "2026-10-11", users: 1 },
+        ],
+        [
+          { first_day: "2026-10-05", week: 0, users: 1 },
+          { first_day: "2026-10-05", week: 1, users: 1 },
+          { first_day: "2026-10-11", week: 0, users: 1 },
+        ],
+        now
+      );
+      assert.deepEqual(retention.cohorts[0].weeks.slice(0, 3), [100, 100, null]);
+      assert.equal(retention.week1, 100, "Sunday's install isn't counted as gone before its second week");
+      assert.equal(retention.week4, null);
+    });
+
+    test("no comparison with a previous period that's already been deleted", async () => {
+      seed();
+      assert.equal(typeof (await worker.readStats(env.DB, NOW, { days: 30 })).activePrevious, "number");
+      const quarter = await worker.readStats(env.DB, NOW, { days: 90 });
+      assert.equal(
+        quarter.activePrevious,
+        null,
+        `the 90 days before the last 90 are past ${worker.RETENTION_DAYS} days`
+      );
     });
 
     test("feature adoption and the onboarding funnel", async () => {
