@@ -379,6 +379,10 @@
   );
   window.addEventListener("resize", updateScroll);
   window.addEventListener("resize", positionIndicator);
+  // The tabs also move when the header's other parts change size (signing in swaps Sign in for the avatar).
+  const headerParts = new ResizeObserver(() => positionIndicator());
+  headerParts.observe($("section-title"));
+  headerParts.observe(document.querySelector(".account-actions"));
   document.fonts.ready.then(positionIndicator);
   reducedMotion.addEventListener("change", () => {
     if (motionOff()) {

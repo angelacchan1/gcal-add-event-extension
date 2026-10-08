@@ -191,7 +191,10 @@
 }
 
 /* ---------- Personal page top bar: brand · tabs · search and account ---------- */
+/* Layered above the page (the blue hero is positioned too), so the account menu opens over it, not under it. */
 .topbar:has(> .product-tabs) {
+  position: relative;
+  z-index: 50;
   gap: 32px;
 }
 .topbar:has(> .product-tabs) .account-actions {
@@ -258,14 +261,16 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The tabs stay between the title and the buttons (an older rule moved them to the end of the row). */
+  .topbar:has(> .product-tabs) .product-tabs {
+    order: 0;
+    width: auto;
+  }
   .topbar:has(> .product-tabs) .account-actions {
     flex: none;
     width: auto;
     margin-left: 0;
     gap: 8px;
-  }
-  .topbar:has(> .product-tabs) #sign-up {
-    display: none;
   }
   .topbar:has(> .product-tabs) .product-tabs.menu-open {
     position: absolute;
@@ -290,6 +295,12 @@
     text-align: left;
   }
 }
+@media (max-width: 720px) {
+  /* Phones: Sign in only (Sign up is the same Google sign-in, plus the Personalize step afterwards). */
+  .topbar:has(> .product-tabs) #sign-up {
+    display: none;
+  }
+}
 @media (max-width: 400px) {
   /* Signed out, "Sign in with Google" needs the room; the bar above still shows the section. Hidden this
      way, the title can't be tapped or tabbed to by accident, and it still holds the row's space. */
@@ -309,6 +320,13 @@
     transform: none;
     filter: none;
     background: var(--canvas, var(--surface));
+  }
+  /* Same for the home page's header, so its account menu can open as a sheet at the bottom of the screen. */
+  .topbar:has(> .product-tabs),
+  .topbar.is-scrolled:has(> .product-tabs) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: light-dark(#ffffff, #252629);
   }
   .topbar .tabs {
     position: fixed;
