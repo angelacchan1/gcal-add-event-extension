@@ -315,12 +315,15 @@ The title is checked first, then the rest of the text.
 
 ### What it understands
 
-- **Dates:** `Oct 16`, `October 16, 2026`, `16 Oct`, `10/16`, `11.21.26`, `2026-10-16`, `today`, `tomorrow`/`tmrw`,
-  `Friday`, `the 23rd`, `Friday the 13th`. `next Thursday` means the following week's Thursday (the card says so).
+- **Dates:** `Oct 16`, `October 16, 2026`, `16 Oct`, `10/16`, `16/10`, `16.10.2026`, `2026-10-16`, `today`,
+  `tomorrow`/`tmrw`, `Friday`, `the 23rd`, `Friday the 13th`. `next Thursday` means the following week's Thursday (the
+  card says so). A numeric date that could be either (`5/10`) follows the browser's language: 10 May in the US, 5
+  October in the UK, Europe, Australia, India, and most other places; dotted dates (`05.10.2026`) are always day
+  first.
 - **Multi-day events:** `Oct 16–18`, `Oct 30 – Nov 2`, `16–18 October`, `Oct 17 9:00 AM – Oct 18 5:00 PM`.
   A short span with daily hours (`Oct 19–20, 9am–4pm`) repeats each day.
-- **Times:** `7pm`, `7:30 PM`, `7-9pm`, `11-1pm`, `10am to 2pm`, `18:00-20:00`, `between 9 and 11 am`, `noon–2pm`,
-  overnight `10pm-2am`. Times with no AM/PM (`at 7`, `6-8`, `11-1`, `3:00-5:00`) are guessed from the hour and words
+- **Times:** `7pm`, `7:30 PM`, `7.30pm`, `7-9pm`, `11-1pm`, `10am to 2pm`, `18:00-20:00`, `between 9 and 11 am`,
+  `noon–2pm`, overnight `10pm-2am`. Times with no AM/PM (`at 7`, `6-8`, `11-1`, `3:00-5:00`) are guessed from the hour and words
   like "dinner" or "brunch", and the card asks you to check.
 - **Time zones:** `7pm ET`, `10:30 AM (PST)`, `19:00 CET`, `2pm Central Time`.
 - **Repeats:** `every Tuesday`, `Tuesdays & Thursdays`, `Mon/Wed/Fri`, `MWF`, `meets Tues and Thurs`,
@@ -410,7 +413,9 @@ npm run usage-server -- https://gcal-add-event-usage.YOUR-SUBDOMAIN.workers.dev
 ```
 
 Reload the extension. To disable counting, run `npm run usage-server -- off`. The server keeps no request logs and
-deletes anonymous day-by-day rows after 90 days. Personal account history is separate and can be cleared from
+deletes anonymous day-by-day rows after 90 days. To stop fake counts, it accepts at most 60 pings a minute from one
+connection (counted in memory for that minute, never stored); `wrangler.toml` has an optional, commented-out
+Cloudflare rate limiter for extra protection. Personal account history is separate and can be cleared from
 **My dashboard > Personalize**.
 
 ### The Users tab (product analytics)
@@ -659,4 +664,6 @@ GitHub Actions runs `npm run check` and the accuracy report on every push to `ma
 - [x] Product analytics (DAU/MAU, stickiness, retention cohorts, churn, feature adoption, funnel, filters, alerts);
       decluttered navigation (account panel, phone tab bar)
 - [x] One bar on every page (Home, Add event, My dashboard, Settings, Admin), so every page leads back Home
+- [x] Ready for anyone (0.9): fast on very long text, day-first and dotted dates and times, works on sites with strict
+      or hostile CSS, accessible (WCAG 2.1 AA scan clean), a welcome page on install, abuse protection on the server
 - [ ] Chrome Web Store listing

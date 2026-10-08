@@ -372,7 +372,8 @@ html.motion .hero-copy {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--red);
+  /* A deeper Google red in light mode, so the small caps stay readable (5.8:1 on white; 4.6:1 in dark). */
+  color: light-dark(#c5221f, var(--red));
 }
 .flyer h3 {
   font-size: clamp(26px, 3.4vw, 44px);
@@ -815,7 +816,8 @@ html.motion .stage[data-step="0"] .scroll-hint {
 .tile-timeline b {
   width: 52px;
   font-size: 12px;
-  color: var(--tone);
+  /* The bright tone marks the row's edge; the small date uses a deeper shade of it in light mode, to stay readable. */
+  color: light-dark(color-mix(in srgb, var(--tone) 60%, black), var(--tone));
 }
 .t-exam {
   --tone: var(--red) !important;

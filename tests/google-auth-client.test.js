@@ -146,3 +146,19 @@ test("failed event writes do not notify dashboards to refresh", async () => {
   await assert.rejects(auth.api("/v1/me/events", { method: "POST" }), /offline/);
   assert.equal(f.local[auth.EVENTS_UPDATED_KEY], undefined);
 });
+
+test("sign-in problems are explained in words a person can act on", async () => {
+  const cases = [
+    ["This API is not supported on Microsoft Edge.", /needs Google Chrome/],
+    ["The user turned off browser signin", /Turn on Chrome sign-in/],
+    ["The user did not approve access.", /cancelled/],
+    ["Something else went wrong", /Something else went wrong/],
+  ];
+  for (const [message, expected] of cases) {
+    const f = fixture(async () => Response.json(user));
+    f.chrome.identity.getAuthToken = async () => {
+      throw new Error(message);
+    };
+    await assert.rejects(f.client().signIn(), expected);
+  }
+});

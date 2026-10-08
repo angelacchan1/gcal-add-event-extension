@@ -34,6 +34,12 @@
       } catch (error) {
         const message = String(/** @type {any} */ (error)?.message ?? "");
         if (!interactive) throw new CalendarError("Connect Google Calendar in Settings to add with one click.", "auth");
+        if (/not supported|unsupported|not available/i.test(message)) {
+          throw new CalendarError(
+            "One-click add needs Google Chrome. In this browser, events open in a Calendar tab instead.",
+            "setup"
+          );
+        }
         if (/did not approve|cancel|closed/i.test(message)) {
           throw new CalendarError(
             "Calendar access wasn't allowed, so events will open in a Calendar tab instead.",

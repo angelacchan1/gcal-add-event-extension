@@ -59,7 +59,11 @@
     handle.classList.add("scrub");
     handle.tabIndex = 0;
     handle.setAttribute("role", "button");
-    handle.setAttribute("aria-label", `Drag sideways, or use the arrow keys, to change the ${what} in 15-minute steps`);
+    // Starts with the visible word ("Starts"), so voice control finds it.
+    handle.setAttribute(
+      "aria-label",
+      `${handle.textContent.trim()}: drag sideways, or use the arrow keys, to change the ${what} in 15-minute steps`
+    );
     handle.title = "Drag to change the time";
     handle.append(bubble);
 
@@ -345,7 +349,7 @@
    */
   function showAddedToast(message, { theme = "system", actions }) {
     document.getElementById(TOAST_HOST_ID)?.remove();
-    const host = el("div", { id: TOAST_HOST_ID });
+    const host = global.SnapCal.dom.uiHost(TOAST_HOST_ID);
     const root = host.attachShadow({ mode: "closed" });
     const text = el("span", { className: "text" }, [message]);
     const toast = el(

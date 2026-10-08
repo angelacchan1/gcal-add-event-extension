@@ -192,7 +192,8 @@
               type: "button",
               className: "chip",
               "aria-pressed": String(on),
-              "aria-label": `${category.label}: ${reminders.formatMinutes(minutes)}${minutes ? " before" : ""}`,
+              // Starts with the visible words, so voice control ("click 10 min") finds it.
+              "aria-label": `${SHORT_LABELS[minutes]}, ${category.label}: ${reminders.formatMinutes(minutes)}${minutes ? " before" : ""}`,
             },
             [SHORT_LABELS[minutes]]
           );

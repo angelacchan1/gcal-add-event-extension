@@ -24,6 +24,10 @@ const MAX_BODY_BYTES = 512;
 export const HISTORY_DAYS = 30;
 export const RETENTION_DAYS = 90;
 const MAX_VERSIONS = 10;
+// Abuse protection for the open ping endpoint: one browser sends about one ping a day, so 60 a minute from one
+// connection is never a real person. Counted in this worker's memory for the current minute only, never stored.
+export const PINGS_PER_MINUTE = 60;
+const MAX_TRACKED_CONNECTIONS = 50_000;
 const RANGES = [7, 30, 90];
 const PLATFORMS = ["mac", "win", "linux", "cros", "other"];
 // Must match FEATURES in src/lib/usage-reporter.js.
@@ -452,11 +456,36 @@ export function pruneAccountEvents(db, accountId, limit = MAX_ACCOUNT_EVENTS) {
     .bind(accountId, accountId, limit);
 }
 
+let pingWindow = { minute: -1, counts: new Map() };
+
+/**
+ * Whether one more ping from this connection fits in the current minute's limit.
+ * @param {string} connection the connecting address (held in memory for this minute only)
+ * @param {number} [now]
+ */
+export function allowPing(connection, now = Date.now()) {
+  const minute = Math.floor(now / 60_000);
+  if (pingWindow.minute !== minute) pingWindow = { minute, counts: new Map() };
+  if (!connection) return true;
+  const count = (pingWindow.counts.get(connection) ?? 0) + 1;
+  if (pingWindow.counts.has(connection) || pingWindow.counts.size < MAX_TRACKED_CONNECTIONS) {
+    pingWindow.counts.set(connection, count);
+  }
+  return count <= PINGS_PER_MINUTE;
+}
+
 /**
  * @param {Request} request
  * @param {any} env
  */
 async function handlePing(request, env) {
+  const connection = request.headers.get("CF-Connecting-IP") ?? "";
+  if (!allowPing(connection)) return json({ error: "Too many requests." }, 429);
+  // Optional: Cloudflare's rate limiter, shared across this location (see PING_LIMITER in wrangler.toml).
+  if (connection && env.PING_LIMITER) {
+    const { success } = await env.PING_LIMITER.limit({ key: connection }).catch(() => ({ success: true }));
+    if (!success) return json({ error: "Too many requests." }, 429);
+  }
   const length = Number(request.headers.get("Content-Length") ?? 0);
   if (length > MAX_BODY_BYTES) return json({ error: "Too large." }, 413);
   const text = await request.text();

@@ -193,10 +193,6 @@ async function showUnsupportedPage(tabId) {
 /**
  * Injects the content scripts with instructions for which flow to run.
  * @param {chrome.tabs.Tab | undefined} tab
- * @param {{ mode: string, selectionText?: string }} request
- */
-/**
- * @param {chrome.tabs.Tab | undefined} tab
  * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string, direct?: boolean }} request
  * @returns {Promise<boolean>} false when Chrome doesn't allow extensions on the page
  */
@@ -269,7 +265,11 @@ function openDashboard() {
 // ---------- Menus, shortcut, icon ----------
 
 chrome.runtime.onInstalled.addListener((details) => {
-  if (details.reason === "install") reportUsage(false);
+  if (details.reason === "install") {
+    reportUsage(false);
+    // A first look at what it does and how to start (the Home page's capture walkthrough).
+    chrome.tabs.create({ url: chrome.runtime.getURL("src/personal/personal.html#overview") }).catch(() => {});
+  }
 
   // Older versions kept titles, sites, and times in analytics, and readable words in learned
   // categories; rewrite both to what this version keeps.
@@ -780,7 +780,8 @@ const MESSAGE_HANDLERS = {
 };
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  const handler = MESSAGE_HANDLERS[message?.type];
+  // Only the handlers listed above (not names every object has, like "toString").
+  const handler = Object.hasOwn(MESSAGE_HANDLERS, message?.type) ? MESSAGE_HANDLERS[message.type] : null;
   if (!handler) return false;
 
   handler(message, sender)

@@ -77,10 +77,17 @@
           </div>
           <div class="row" id="conflict-row" hidden>
             <div>
-              <strong>Warn about conflicts</strong>
-              <p class="muted">The card says “You have Chem lab then” before you add.</p>
+              <strong id="conflict-label">Warn about conflicts</strong>
+              <p id="conflict-hint" class="muted">The card says “You have Chem lab then” before you add.</p>
             </div>
-            <label class="switch"><input id="conflict-toggle" type="checkbox" role="switch" /><span></span></label>
+            <label class="switch"
+              ><input
+                id="conflict-toggle"
+                type="checkbox"
+                role="switch"
+                aria-labelledby="conflict-label"
+                aria-describedby="conflict-hint" /><span></span
+            ></label>
           </div>
         </div>
         <p id="adding-message" class="message error" role="alert" hidden></p>
@@ -100,10 +107,19 @@
         <div class="card">
           <div class="row">
             <div>
-              <strong>Leave early for addresses</strong>
-              <p class="muted">Adds a “Travel to …” block before events at a street address (off campus).</p>
+              <strong id="travel-label">Leave early for addresses</strong>
+              <p id="travel-hint" class="muted">
+                Adds a “Travel to …” block before events at a street address (off campus).
+              </p>
             </div>
-            <label class="switch"><input id="travel-toggle" type="checkbox" role="switch" /><span></span></label>
+            <label class="switch"
+              ><input
+                id="travel-toggle"
+                type="checkbox"
+                role="switch"
+                aria-labelledby="travel-label"
+                aria-describedby="travel-hint" /><span></span
+            ></label>
           </div>
           <div class="row">
             <div>

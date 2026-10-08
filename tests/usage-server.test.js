@@ -326,6 +326,51 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM installs").get().n, 1);
   });
 
+  describe("abuse protection", () => {
+    test("a connection can send 60 pings a minute; more are refused, and the next minute starts fresh", () => {
+      const minute = Date.parse("2026-10-07T12:00:00Z");
+      for (let count = 1; count <= worker.PINGS_PER_MINUTE; count += 1) {
+        assert.equal(worker.allowPing("203.0.113.7", minute + count), true);
+      }
+      assert.equal(worker.allowPing("203.0.113.7", minute + 100), false);
+      assert.equal(worker.allowPing("198.51.100.2", minute + 100), true, "another connection isn't affected");
+      assert.equal(worker.allowPing("203.0.113.7", minute + 60_000), true, "a new minute");
+    });
+
+    test("a flood of pings is answered with 429 and not counted", async () => {
+      const flood = (id) =>
+        worker.default.fetch(
+          ping(
+            { id, version: "0.8.3", used: true },
+            { headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.44" } }
+          ),
+          env
+        );
+      const statuses = [];
+      for (let index = 0; index < worker.PINGS_PER_MINUTE + 5; index += 1) {
+        const id = `3b241101-e2bb-4255-8caf-${String(index).padStart(12, "0")}`;
+        statuses.push((await flood(id)).status);
+      }
+      // Every accepted ping is a new fake install; the ones past the limit never reach the database.
+      const accepted = statuses.filter((status) => status === 204).length;
+      assert.ok(statuses.includes(429));
+      const installs = env.DB.database.prepare("SELECT COUNT(*) AS n FROM installs").get().n;
+      assert.equal(installs, accepted);
+    });
+
+    test("uses Cloudflare's rate limiter when it's set up", async () => {
+      const limited = { ...env, PING_LIMITER: { limit: async () => ({ success: false }) } };
+      const response = await worker.default.fetch(
+        ping(
+          { id: ID_A, version: "0.8.3", used: true },
+          { headers: { "Content-Type": "application/json", "CF-Connecting-IP": "192.0.2.99" } }
+        ),
+        limited
+      );
+      assert.equal(response.status, 429);
+    });
+  });
+
   describe("product analytics", () => {
     const NOW = new Date("2026-10-07T12:00:00Z"); // a Wednesday
     const day = (offset) => worker.utcDay(new Date(NOW.getTime() - offset * 86_400_000));

@@ -43,3 +43,15 @@ test("rejects unverified email and mismatched Google identities", async () => {
   );
   await assert.rejects(authenticate(request(), env, google({}, { sub: "999" })), (error) => error.status === 401);
 });
+test("accepts any of several client IDs (the Web Store version and a development copy)", async () => {
+  const both = { ...env, GOOGLE_CLIENT_ID: "dev.apps.googleusercontent.com, store.apps.googleusercontent.com" };
+  for (const aud of ["dev.apps.googleusercontent.com", "store.apps.googleusercontent.com"]) {
+    const user = await authenticate(request(), both, google({ aud }));
+    assert.equal(user.id, "123");
+  }
+  await assert.rejects(
+    authenticate(request(), both, google({ aud: "someone-else.apps.googleusercontent.com" })),
+    (error) => error.status === 401
+  );
+  await assert.rejects(authenticate(request(), { GOOGLE_CLIENT_ID: " , " }, google()), (error) => error.status === 503);
+});

@@ -24,7 +24,7 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 7, 2026 · applies to version 0.8</p>
+      <p class="updated">Last updated October 8, 2026 · applies to version 0.9</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
@@ -208,7 +208,9 @@
         </li>
         <li>
           <strong>Where:</strong> a small server we run on Cloudflare. It doesn't store IP addresses or keep request
-          logs, and it deletes the day-by-day rows after 90 days. Only the admin can see the totals.
+          logs, and it deletes the day-by-day rows after 90 days. To stop someone from flooding it with fake counts, it
+          counts requests from each connection for one minute, in memory only, and then forgets them. Only the admin can
+          see the totals.
         </li>
         <li>
           <strong>Turning it off:</strong> switch off <strong>Share anonymous usage count</strong> in the extension's

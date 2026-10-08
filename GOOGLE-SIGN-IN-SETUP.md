@@ -100,3 +100,28 @@ Testing access is not a public release. Complete Google's verification for the C
 advertising one-click add to everyone. These settings cannot be changed by editing this repository.
 Test sign-in and Calendar consent with a Google account outside your test-user list, and verify
 that an ordinary account cannot open admin statistics. Organization policies can still block access.
+
+## 7. Publish on the Chrome Web Store
+
+The Chrome Web Store gives the published extension its own ID, and Google sign-in only works for the ID its OAuth
+client names. So the store version needs its own client:
+
+1. Upload the zip (`npm run package`, then `site/downloads/gcal-add-event-extension.zip`) to the
+   [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole) as a draft. If the upload is
+   refused because of the `key` field in `manifest.json`, delete that line from a copy for the upload; the store
+   assigns its own key.
+2. Copy the item's ID from the dashboard.
+3. In Google Cloud **Clients**, create another **Chrome Extension** client with that ID, and note its client ID.
+4. In the store copy's `manifest.json`, set `oauth2.client_id` to the new client ID.
+5. On the server, list both client IDs, comma-separated, so the store version and your development copy can both
+   sign in. In `server/wrangler.toml`:
+
+   ```toml
+   GOOGLE_CLIENT_ID = "DEVELOPMENT-ID.apps.googleusercontent.com,STORE-ID.apps.googleusercontent.com"
+   ```
+
+   Then, in the `server` folder, run `npx --yes wrangler deploy`.
+
+6. Before submitting, fill in the store's privacy tab with what `site/privacy.html` says, and give a reason for each
+   permission (`activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen`, `identity`, and the server's host
+   permission).

@@ -142,7 +142,8 @@
     .text-button:hover { background: var(--surface); text-decoration: underline; text-underline-offset: 2px; }
 
     /* ---------- Form ---------- */
-    form { display: grid; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; }
+    /* Rows keep their height and the form scrolls (in a short window, grid rows would otherwise squeeze the fields). */
+    form { display: grid; grid-auto-rows: max-content; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; }
     form[hidden] { display: none; }
     form.slide-next { animation: slide-next 200ms ease-out; }
     form.slide-previous { animation: slide-previous 200ms ease-out; }
@@ -284,7 +285,7 @@
     .travel-note { margin-left: 24px; font-size: 12px; color: var(--text-muted); }
 
     /* Share sheet: shown in place of the form. */
-    .share-sheet { display: grid; gap: 12px; padding: 18px 16px 16px; overflow-y: auto; animation: field-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+    .share-sheet { display: grid; grid-auto-rows: max-content; gap: 12px; padding: 18px 16px 16px; overflow-y: auto; animation: field-in 360ms cubic-bezier(0.2, 0.9, 0.3, 1.15); }
     .share-sheet[hidden] { display: none; }
     .share-title { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.2; }
     .qr-slot { display: grid; place-items: center; padding: 14px; border-radius: var(--radius-lg); background: #ffffff; border: 1px solid var(--hairline-strong); }
@@ -545,7 +546,7 @@
       let events = drafts.map((draft) => ({ ...draft, added: false }));
       let index = 0;
 
-      const host = el("div", { id: HOST_ID });
+      const host = global.SnapCal.dom.uiHost(HOST_ID);
       const root = host.attachShadow({ mode: "closed" });
 
       const fields = {

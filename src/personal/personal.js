@@ -475,14 +475,20 @@
             type: "button",
             className: `day${today === day ? " today" : ""}`,
             "aria-pressed": String(state.day === day),
-            "aria-label": `${dateLabel(day)}, ${count} events${today === day ? ", today" : ""}`,
           },
+          // The button's name is its own text, with the month and "today" added for screen readers only
+          // (so it always contains what's on screen, which voice control relies on).
           [
             el("span", { className: "day-label" }, [
               new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parse(day)),
             ]),
+            el("span", { className: "visually-hidden" }, [
+              ` ${new Intl.DateTimeFormat(undefined, { month: "long" }).format(parse(day))} `,
+            ]),
             el("span", { className: "day-date" }, [String(parse(day).getDate())]),
+            el("span", { className: "visually-hidden" }, [", "]),
             el("span", { className: "day-count" }, [`${count} ${count === 1 ? "event" : "events"}`]),
+            today === day && el("span", { className: "visually-hidden" }, [", today"]),
           ]
         );
         button.addEventListener("click", () => {
@@ -607,7 +613,7 @@
       if (revision === loadRevision) $("workspace-view").setAttribute("aria-busy", "false");
     }
     if (!owner || owner !== account || revision !== loadRevision) return;
-    state.records = records.map(analytics.sanitizeRecord).filter(Boolean);
+    state.records = (Array.isArray(records) ? records : []).map(analytics.sanitizeRecord).filter(Boolean);
     document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
     render();
   }

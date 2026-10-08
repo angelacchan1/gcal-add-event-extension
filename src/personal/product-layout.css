@@ -339,7 +339,7 @@
 }
 
 .capture-method-details .method-selected h3 {
-  color: #1a73e8;
+  color: light-dark(#1967d2, #8ab4f8);
 }
 
 .inline-carousel-controls {
@@ -364,7 +364,7 @@
 .carousel-position {
   font-size: 16px;
   font-weight: 700;
-  color: #1a73e8;
+  color: light-dark(#1967d2, #8ab4f8);
   text-align: center;
 }
 

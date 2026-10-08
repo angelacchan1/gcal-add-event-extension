@@ -176,8 +176,7 @@
     doc.getElementById(HOST_ID)?.remove(); // one left behind by an older version of the extension
     return new Promise((resolve) => {
       const view = doc.defaultView ?? window;
-      const host = make(doc, "div");
-      host.id = HOST_ID;
+      const host = global.SnapCal.dom.uiHost(HOST_ID, doc);
       const root = host.attachShadow({ mode: "closed" });
 
       const style = make(doc, "style");

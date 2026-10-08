@@ -12,6 +12,16 @@ GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleuse
 [observability]
 enabled = false
 
+# Optional extra abuse protection for the usage count, shared across each Cloudflare location (the worker
+# already limits each connection to 60 pings a minute on its own). To turn it on, remove the # signs below and
+# deploy again; it needs Wrangler 4.36 or later and a plan with Workers rate limiting.
+# [[ratelimits]]
+# name = "PING_LIMITER"
+# namespace_id = "1001"
+#   [ratelimits.simple]
+#   limit = 60
+#   period = 60
+
 # Every night, delete daily rows older than 90 days.
 [triggers]
 crons = ["17 3 * * *"]

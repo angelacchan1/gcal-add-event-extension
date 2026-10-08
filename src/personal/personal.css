@@ -188,7 +188,7 @@ main {
   font-size: 30px;
   font-weight: 650;
   overflow-wrap: anywhere;
-  color: light-dark(#1a73e8, #8ab4f8);
+  color: light-dark(#1967d2, #8ab4f8);
 }
 .metrics > div:nth-child(2) strong {
   color: light-dark(#188038, #81c995);
@@ -719,7 +719,7 @@ main[data-view="activity"] .intro-actions {
   border: 0;
   background: none;
   font: 500 14px var(--font);
-  color: light-dark(#1a73e8, #8ab4f8);
+  color: light-dark(#1967d2, #8ab4f8);
   padding: 12px 0;
   cursor: pointer;
 }
@@ -806,7 +806,7 @@ main[data-view="activity"] .intro-actions {
   cursor: pointer;
 }
 .capture-modes button[aria-pressed="true"] {
-  color: light-dark(#1a73e8, #8ab4f8);
+  color: light-dark(#1967d2, #8ab4f8);
   border-bottom-color: #4285f4;
 }
 .capture-demo {
@@ -941,7 +941,7 @@ main[data-view="activity"] .intro-actions {
   padding-left: 24px;
 }
 .feature-number {
-  color: #1a73e8;
+  color: light-dark(#1967d2, #8ab4f8);
   font-size: 12px;
 }
 .account-overview-links strong {
@@ -951,7 +951,7 @@ main[data-view="activity"] .intro-actions {
   flex: 1;
 }
 .account-overview-links > * > span:last-child {
-  color: #1a73e8;
+  color: light-dark(#1967d2, #8ab4f8);
   font-size: 24px;
 }
 .support-search {
@@ -1332,7 +1332,7 @@ body[data-account="public"] #workspace-view {
 .editorial-word {
   font-family: "Product Editorial", Georgia, serif;
   font-weight: 400;
-  color: #1a73e8;
+  color: #1967d2;
 }
 .product-label {
   color: #51636d;

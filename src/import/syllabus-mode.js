@@ -184,10 +184,11 @@
     $("syllabus-review").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
-  /** @param {Blob & { type: string }} file a PDF or an image */
+  /** @param {Blob & { type: string, name?: string }} file a PDF or an image */
   async function readFile(file) {
     try {
-      if (file.type === "application/pdf") {
+      // Some computers leave a file's type blank; then its name says what it is.
+      if (file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name ?? ""))) {
         setStatus("Reading the PDF…", { busy: true });
         let ocrPages = 0;
         const { text, scannedPages } = await pdfText.readPdf(file, {
@@ -234,7 +235,12 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "");
-    calendarExport.download(events, `${course || "syllabus"}-dates.ics`);
+    try {
+      calendarExport.download(events, `${course || "syllabus"}-dates.ics`);
+    } catch (error) {
+      setStatus(error.message);
+      return;
+    }
     calendarActions.reportFeature("syllabus");
     $("review-note").textContent =
       `Saved ${events.length} events. In Google Calendar: Settings → Import & export → Import.`;

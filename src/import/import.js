@@ -313,7 +313,9 @@
     event.preventDefault();
     dropZone.classList.remove("dragging");
     // A PDF is always a syllabus; an image on the Syllabus tab is read as one too.
-    const pdf = Array.from(event.dataTransfer?.files ?? []).find((item) => item.type === "application/pdf");
+    const pdf = Array.from(event.dataTransfer?.files ?? []).find(
+      (item) => item.type === "application/pdf" || (!item.type && /\.pdf$/i.test(item.name))
+    );
     if (pdf) {
       selectTab("syllabus");
       globalThis.SnapCal.syllabusMode.readFile(pdf);

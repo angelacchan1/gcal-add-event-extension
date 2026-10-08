@@ -47,6 +47,50 @@
   const monthIndexFromName = (name) => MONTH_ABBREVIATIONS.indexOf(name.slice(0, 3).toLowerCase());
 
   /**
+   * Whether this browser's language writes numeric dates day first ("5/10" is 5 October, as in most of the world)
+   * or month first (May 10, as in the US).
+   * @param {string} [locale]
+   */
+  function prefersDayFirst(locale) {
+    try {
+      const parts = new Intl.DateTimeFormat(locale, { day: "numeric", month: "numeric" }).formatToParts(
+        new Date(2026, 0, 2)
+      );
+      const day = parts.findIndex((part) => part.type === "day");
+      const month = parts.findIndex((part) => part.type === "month");
+      return day >= 0 && month >= 0 && day < month;
+    } catch {
+      return false;
+    }
+  }
+
+  // Pages read the browser's language; Node (the tests) starts month-first so results don't depend on the computer.
+  let dayFirstNumbers = typeof document === "undefined" ? false : prefersDayFirst(globalThis.navigator?.language);
+
+  /**
+   * Sets how an ambiguous numeric date ("5/10") is read: true for day first.
+   * @param {boolean} value
+   */
+  function setDayFirst(value) {
+    dayFirstNumbers = Boolean(value);
+  }
+
+  /**
+   * Which of two numbers is the month: the only possible reading when one is over 12 ("14/10", "10/14"),
+   * otherwise the given preference.
+   * @param {string} first
+   * @param {string} second
+   * @param {boolean} dayFirst
+   * @returns {{ month: number, day: number } | null}
+   */
+  function numericOrder(first, second, dayFirst) {
+    const a = Number(first);
+    const b = Number(second);
+    if (a > 12 && b > 12) return null;
+    return a > 12 || (b <= 12 && dayFirst) ? { month: b, day: a } : { month: a, day: b };
+  }
+
+  /**
    * Builds a date, filling in the year when the text left it out.
    * A yearless date that has already passed is assumed to mean next year
    * (a flyer for "Jan 5" seen in December is about the coming January).
@@ -100,12 +144,17 @@
     }
 
     if ((match = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/))) {
-      return buildDate(Number(match[1]) - 1, Number(match[2]), match[3], now);
+      const order = numericOrder(match[1], match[2], dayFirstNumbers);
+      const date = order && buildDate(order.month - 1, order.day, match[3], now);
+      if (date) return date;
     }
 
-    // 11.21.26 (dots need a year, so prices and version numbers aren't read as dates)
+    // 21.11.26 or 11.21.26 (dots need a year, so prices and version numbers aren't read as dates). Where dotted
+    // dates are common they're written day first, so an ambiguous one is read that way.
     if ((match = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})\b/))) {
-      return buildDate(Number(match[1]) - 1, Number(match[2]), match[3], now);
+      const order = numericOrder(match[1], match[2], true);
+      const date = order && buildDate(order.month - 1, order.day, match[3], now);
+      if (date) return date;
     }
 
     const today = startOfDay(now);
@@ -286,9 +335,20 @@
     const numeric =
       /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\s*(?:–|—|to|through|thru|-)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/i;
     if ((match = text.match(numeric))) {
-      const [, startMonth, startDay, startYear, endMonth, endDay, endYear] = match;
-      const start = buildDate(Number(startMonth) - 1, Number(startDay), startYear ?? endYear, now);
-      return completeSpan(start, Number(endMonth) - 1, Number(endDay), endYear);
+      const [, first1, second1, startYear, first2, second2, endYear] = match;
+      // Both ends are written the same way: day first if either can only be read so ("16/10 - 18/10").
+      const dayFirst =
+        Number(first1) > 12 || Number(first2) > 12
+          ? true
+          : Number(second1) > 12 || Number(second2) > 12
+            ? false
+            : dayFirstNumbers;
+      const from = numericOrder(first1, second1, dayFirst);
+      const to = numericOrder(first2, second2, dayFirst);
+      if (from && to) {
+        const start = buildDate(from.month - 1, from.day, startYear ?? endYear, now);
+        return completeSpan(start, to.month - 1, to.day, endYear);
+      }
     }
 
     return null;
@@ -444,6 +504,15 @@
     return start !== null && end !== null ? { start: formatTime(start), end: formatTime(end), guessed: written } : null;
   }
 
+  // British-style dotted times ("7.30pm", "7.30–9.30pm", "7.30 to 9pm"), read only beside am/pm so prices
+  // ("£7.50") and decimals stay as they are.
+  const DOTTED_TIME = new RegExp(
+    `\\b(\\d{1,2})\\.(\\d{2})(?=\\s*(?:${MERIDIEM_PATTERN}|${RANGE_SEPARATOR}\\s*\\d{1,2}(?:[.:]\\d{2})?\\s*${MERIDIEM_PATTERN}))`,
+    "gi"
+  );
+  /** @param {string} text */
+  const withColonTimes = (text) => text.replace(DOTTED_TIME, "$1:$2");
+
   /**
    * Finds a start (and, if written, end) time.
    *
@@ -459,6 +528,7 @@
    */
   function findTimeRange(text) {
     let match;
+    text = withColonTimes(text);
 
     const fromNoon = new RegExp(
       `\\b(noon|midnight)\\s*${RANGE_SEPARATOR}\\s*(\\d{1,2})(?::(\\d{2}))?\\s*(?:${MERIDIEM_PATTERN})?`,
@@ -595,6 +665,9 @@
     findDateRange,
     findDateTimeSpan,
     findTimeRange,
+    prefersDayFirst,
+    setDayFirst,
+    withColonTimes,
     addMinutes,
     minutesBetween,
     shiftDateTime,

@@ -55,6 +55,31 @@
     return template.content.firstElementChild;
   }
 
-  const api = { el, svgIcon };
+  // Locked on the element that holds the extension's UI on a web page, so a site's CSS can't hide or move it.
+  const HOST_STYLES = [
+    ["all", "initial"],
+    ["display", "block"],
+    ["visibility", "visible"],
+    ["opacity", "1"],
+    ["transform", "none"],
+    ["filter", "none"],
+    ["contain", "none"],
+  ];
+
+  /**
+   * The element that holds a piece of the extension's UI (in its shadow root) on any web page. Its tag is one no
+   * site styles (some hide every div), and inline !important styles beat even a site's !important rules.
+   * @param {string} id
+   * @param {Document} [doc]
+   * @returns {HTMLElement}
+   */
+  function uiHost(id, doc = document) {
+    const host = doc.createElement("gcal-add-event");
+    host.id = id;
+    for (const [property, value] of HOST_STYLES) host.style.setProperty(property, value, "important");
+    return host;
+  }
+
+  const api = { el, svgIcon, uiHost };
   (global.SnapCal ??= {}).dom = api;
 })(globalThis);

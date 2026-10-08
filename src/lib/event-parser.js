@@ -81,7 +81,9 @@
    * @returns {EventDraft}
    */
   function parseEvent(rawText, now = new Date()) {
-    const text = normalize(rawText);
+    const original = normalize(rawText);
+    // "7.30pm" is read as "7:30pm" everywhere (title, times); the notes keep the text as written.
+    const text = dateParser.withColonTimes(original);
     const lines = toLines(text);
     /** @type {EventCheck[]} */
     const checks = [];
@@ -167,7 +169,7 @@
       allDay: !startTime,
       timeZone: timeZones.findTimeZone(whenText),
       location,
-      details: text,
+      details: original,
       repeat,
       checks,
     };

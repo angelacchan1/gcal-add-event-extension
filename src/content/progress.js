@@ -45,8 +45,7 @@
    */
   function showProgress(message, { theme = "system", loading = true, action } = {}) {
     document.getElementById(HOST_ID)?.remove();
-    const host = document.createElement("div");
-    host.id = HOST_ID;
+    const host = global.SnapCal.dom.uiHost(HOST_ID);
     const root = host.attachShadow({ mode: "closed" });
 
     const style = document.createElement("style");

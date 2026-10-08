@@ -54,21 +54,28 @@
     return CONNECTOR_TOKEN.test(bare) ? "connector" : "word";
   }
 
+  // The longest date-and-time run there is ("Friday, October 16, 2026 from 7:30 to 9:00 PM ET" is 11 tokens).
+  // Looking no further keeps long runs of numbers (a timetable, a spreadsheet) fast.
+  const MAX_DATE_RUN = 16;
+
   /**
    * How many tokens at the start are a date or time ("Fri, Oct 16 · 7pm"),
    * or 0 when they aren't. A run only counts when it names a real date or
    * time, so "Taco Tuesday" and "Top 10" keep their words.
    * @param {string[]} tokens
+   * @param {number} [start] where in `tokens` to look
    * @returns {number}
    */
-  function dateRunLength(tokens) {
+  function dateRunLength(tokens, start = 0) {
     const kinds = [];
-    for (const token of tokens) {
-      const kind = classifyToken(token);
+    for (let index = start; index < tokens.length && kinds.length < MAX_DATE_RUN; index += 1) {
+      const kind = classifyToken(tokens[index]);
       if (kind === "word") break;
       kinds.push(kind);
     }
-    const words = tokens.slice(0, kinds.length).map((token) => token.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    const words = tokens
+      .slice(start, start + kinds.length)
+      .map((token) => token.toLowerCase().replace(/[^a-z0-9]/g, ""));
     // A clock hour without am/pm ("Friday at 7"), not a year or a count ("Super Saturday 2026").
     const isHour = (word) => /^\d{1,2}$/.test(word) && Number(word) >= 1 && Number(word) <= 12;
     const isDate =
@@ -166,7 +173,7 @@
     const lead = dateRunLength(tokens);
     const rest = tokens.slice(lead);
     for (let index = 1; index < rest.length; index += 1) {
-      if (dateRunLength(rest.slice(index)) > 0) {
+      if (dateRunLength(rest, index) > 0) {
         return { words: rest.slice(0, index).join(" "), startsWithDate: lead > 0, cut: true };
       }
     }
@@ -289,7 +296,9 @@
     `\\b\\d{1,5}\\s+(?:[A-Za-z0-9.'-]+\\s+){0,4}(?:street|st|avenue|ave|road|rd|boulevard|blvd|drive|dr|lane|ln|way|place|pl|court|ct|library|hall|center|centre)\\b\\.?`,
     "i"
   );
-  const MEETING_LINK = /\S*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com)\S*/i;
+  // Matches start only where a word starts, so a long run of characters without spaces is read once, not once per
+  // character (which froze the tab on long pasted text).
+  const MEETING_LINK = /(?<!\S)\S*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com)\S*/i;
   const NOT_A_PLACE_NAME = new RegExp(
     `^(?:${dateParser.MONTH_PATTERN}|${dateParser.WEEKDAY_PATTERN}|noon|midnight|exam|lab|report|lecture|chapter|section|week|day|version|pset|homework|quiz|unit|module|part|page|class|course|spring|summer|fall|winter|cs|math|tickets?|seats?|over|under|about|around|nearly|almost|top|than|up)$`,
     "i"
@@ -409,14 +418,14 @@
         if (endsWithPlaceWord || (preposition.toLowerCase() !== "in" && ending !== undefined)) return tidyPlace(named);
       }
     }
-    const firstContentLine = lines[0] ?? "";
+    // Asides like "(rain location: Mann Library)" aren't the place. (Each line is cleaned once, not once per part.)
+    const withoutAsides = (line) => line.replace(/(?<!\s)\s*\([^)]*\)/g, " ");
+    const firstContentLine = withoutAsides(lines[0] ?? "");
     for (const line of lines) {
-      // Asides like "(rain location: Mann Library)" aren't the place.
-      const parts = splitParts(line.replace(/\s*\([^)]*\)/g, " "));
+      const cleaned = withoutAsides(line);
+      const parts = splitParts(cleaned);
       for (const [index, part] of parts.entries()) {
-        if (line.replace(/\s*\([^)]*\)/g, " ") === firstContentLine.replace(/\s*\([^)]*\)/g, " ") && index === 0) {
-          continue; // usually the event's name
-        }
+        if (index === 0 && cleaned === firstContentLine) continue; // usually the event's name
         const { words, startsWithDate } = wordsBeforeDate(part.text);
         const place = tidyPlace(startsWithDate ? words : part.text.replace(/\([^)]*\)/g, " "));
         if (isPlaceName(place)) return place;

@@ -31,13 +31,14 @@
     },
   ]);
   const DEFAULT_KIND = { kind: "class", label: "Class" };
-  // Dates a person wrote out: "Oct 14", "14 October", "10/14", "2026-10-14". Weekday names alone are
+  // Dates a person wrote out: "Oct 14", "14 October", "10/14", "14.10.2026", "2026-10-14". Weekday names alone are
   // too vague in a syllabus ("Tuesdays: lab"), so they don't count.
   const WRITTEN_DATE = new RegExp(
     [
       `\\b${dateParser.MONTH_PATTERN}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b`,
       `\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${dateParser.MONTH_PATTERN}`,
       "\\b\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?\\b",
+      "\\b\\d{1,2}\\.\\d{1,2}\\.\\d{2,4}\\b",
       "\\b\\d{4}-\\d{2}-\\d{2}\\b",
     ].join("|"),
     "i"
@@ -58,6 +59,7 @@
     ),
     new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s+${dateParser.MONTH_PATTERN}(?:,?\\s*(?:19|20)\\d{2})?`, "gi"),
     /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g,
+    /\b\d{1,2}\.\d{1,2}\.\d{2,4}\b/g,
     /\b\d{4}-\d{2}-\d{2}\b/g,
     /\b(?:at|by|before|from)?\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)?\s*[-–—]\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)/gi,
     /\b(?:at|by|before)?\s*\d{1,2}(?::\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/gi,
@@ -78,7 +80,7 @@
    * @param {{ kind: string, label: string }} kind
    */
   function titleOf(line, kind) {
-    let text = line;
+    let text = dateParser.withColonTimes(line); // "due 11.59pm" → "due 11:59pm", then removed with the other times
     for (const pattern of NOISE) text = text.replace(pattern, " ");
     text = text
       .replace(/[|·•]+/g, " ")

@@ -5,9 +5,20 @@ export class AuthError extends Error {
   }
 }
 
+/**
+ * The extension's OAuth client IDs. More than one (comma-separated) lets the Chrome Web Store version, which has
+ * its own extension ID and so its own client, and a development copy sign in to the same server.
+ * @param {any} env
+ */
+const clientIds = (env) =>
+  String(env.GOOGLE_CLIENT_ID ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean);
+
 /** Verify the Google token and derive roles only from server configuration. */
 export async function authenticate(request, env, fetchImpl = fetch) {
-  if (!env.GOOGLE_CLIENT_ID) throw new AuthError("Google sign-in is not configured.", 503);
+  if (clientIds(env).length === 0) throw new AuthError("Google sign-in is not configured.", 503);
   const match = /^Bearer ([^\s]+)$/.exec(request.headers.get("Authorization") ?? "");
   if (!match) throw new AuthError("Sign in with Google.");
   const token = match[1];
@@ -17,7 +28,7 @@ export async function authenticate(request, env, fetchImpl = fetch) {
   );
   if (!infoResponse.ok) throw new AuthError("Your Google session expired. Sign in again.");
   const info = await infoResponse.json();
-  if (info.aud !== env.GOOGLE_CLIENT_ID || !(Number(info.expires_in) > 0))
+  if (!clientIds(env).includes(info.aud) || !(Number(info.expires_in) > 0))
     throw new AuthError("Invalid Google session.");
   const response = await fetchImpl("https://openidconnect.googleapis.com/v1/userinfo", {
     headers: { Authorization: `Bearer ${token}` },

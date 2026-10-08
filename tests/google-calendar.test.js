@@ -263,4 +263,9 @@ describe("calendar access", () => {
     const cancelled = createCalendarAuth(fakeIdentity([new Error("The user did not approve access.")]).identity);
     await assert.rejects(cancelled.token(true), /wasn't allowed/);
   });
+
+  test("in a browser without Chrome's sign-in (Edge, Brave), says events open in a tab instead", async () => {
+    const edge = createCalendarAuth(fakeIdentity([new Error("This API is not supported on Microsoft Edge.")]).identity);
+    await assert.rejects(edge.token(true), /needs Google Chrome/);
+  });
 });

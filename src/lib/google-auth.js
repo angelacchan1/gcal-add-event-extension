@@ -41,10 +41,29 @@
     }
     return response.status === 204 ? null : response.json();
   }
+  /**
+   * Chrome's sign-in errors in words a person can act on. Other Chromium browsers (Edge, Brave, Opera) don't have
+   * Chrome's Google sign-in; adding events works there anyway.
+   * @param {unknown} error
+   */
+  function signInProblem(error) {
+    const message = String(/** @type {any} */ (error)?.message ?? "");
+    if (/not supported|unsupported|not available/i.test(message))
+      return "Google sign-in needs Google Chrome. In this browser, adding events still works; the dashboards don't.";
+    if (/browser sign-?in|turned off|signin is disabled/i.test(message))
+      return "Turn on Chrome sign-in (Chrome Settings → You and Google) to sign in. Adding events works without it.";
+    if (/did not approve|cancel|closed/i.test(message)) return "Google sign-in was cancelled.";
+    return message || "Google sign-in didn't work. Please try again.";
+  }
   async function signIn() {
     const revision = logoutRevision;
     if (!configured()) throw new Error("Google sign-in is not configured yet. Contact the extension owner.");
-    const result = await chrome.identity.getAuthToken({ interactive: true });
+    let result;
+    try {
+      result = await chrome.identity.getAuthToken({ interactive: true });
+    } catch (error) {
+      throw new Error(signInProblem(error));
+    }
     const token = typeof result === "string" ? result : result.token;
     if (!token) throw new Error("Google sign-in was cancelled.");
     try {
