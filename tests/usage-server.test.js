@@ -132,6 +132,54 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
     });
   });
 
+  test("operations counters are private, schema-backed, and never accessible to ordinary accounts", async () => {
+    const request = (token) =>
+      new Request("https://usage.example/v1/ops", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    assert.equal((await worker.default.fetch(request(""), env)).status, 401);
+    assert.equal((await worker.default.fetch(request("user-token"), env)).status, 403);
+    env.DB.database
+      .prepare("INSERT INTO ops_daily (day,service,status,count) VALUES (date('now'),'worker',503,20)")
+      .run();
+    const response = await worker.default.fetch(request(TOKEN), env);
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(
+      data.rows.some((row) => row.service === "worker" && row.status === 503),
+      true
+    );
+    assert.equal(data.alerts.length > 0, true);
+    assert.equal(JSON.stringify(data).includes("admin@gmail.com"), false);
+  });
+
+  test("health probes read the database and diagnostic bodies reject text, tokens and malformed JSON", async () => {
+    assert.equal((await worker.default.fetch(new Request("https://usage.example/v1/health"), env)).status, 200);
+    const report = (body) =>
+      new Request("https://usage.example/v1/service-status", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}` },
+        body,
+      });
+    assert.equal((await worker.default.fetch(report("{not JSON"), env)).status, 400);
+    assert.equal((await worker.default.fetch(report("null"), env)).status, 400);
+    assert.equal(
+      (
+        await worker.default.fetch(
+          report(JSON.stringify({ service: "calendar", status: 503, text: "private", token: "secret" })),
+          env
+        )
+      ).status,
+      400
+    );
+    assert.equal(
+      (await worker.default.fetch(report(JSON.stringify({ service: "captured-text", status: 500 })), env)).status,
+      400
+    );
+    assert.equal(
+      (await worker.default.fetch(report(JSON.stringify({ service: "calendar", status: 503 })), env)).status,
+      204
+    );
+  });
+
   test("answers CORS preflight for extension pages", async () => {
     const response = await worker.default.fetch(
       new Request("https://usage.example/v1/stats", { method: "OPTIONS" }),
@@ -327,6 +375,41 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
   });
 
   describe("abuse protection", () => {
+    test("refuses account floods before Google authentication", async () => {
+      const response = await worker.default.fetch(
+        new Request("https://usage.example/v1/auth/me", { headers: { "CF-Connecting-IP": "192.0.2.108" } }),
+        { ...env, REQUEST_LIMITER: { limit: async () => ({ success: false }) } }
+      );
+      assert.equal(response.status, 429);
+      assert.equal(response.headers.get("Retry-After"), "60");
+      assert.equal(response.headers.get("Access-Control-Allow-Origin"), "*");
+    });
+    test("limits authenticated accounts before database operations", async () => {
+      const response = await worker.default.fetch(
+        new Request("https://usage.example/v1/me/events", { headers: { Authorization: `Bearer ${TOKEN}` } }),
+        { ...env, ACCOUNT_LIMITER: { limit: async () => ({ success: false }) } }
+      );
+      assert.equal(response.status, 429);
+    });
+    test("limits actual UTF-8 body bytes, not just characters or Content-Length", async () => {
+      const response = await worker.default.fetch(ping("🌟".repeat(160)), env);
+      assert.equal(response.status, 413);
+    });
+    test("binding errors return an error rather than accepting unprotected pings", async () => {
+      const response = await worker.default.fetch(
+        ping({ id: ID_A, version: "0.9.0", used: true }, { headers: { "CF-Connecting-IP": "192.0.2.109" } }),
+        {
+          ...env,
+          PING_LIMITER: {
+            limit: async () => {
+              throw new Error("unavailable");
+            },
+          },
+        }
+      );
+      assert.equal(response.status, 500);
+      assert.equal(env.DB.database.prepare("SELECT COUNT(*) AS n FROM installs").get().n, 0);
+    });
     test("a connection can send 60 pings a minute; more are refused, and the next minute starts fresh", () => {
       const minute = Date.parse("2026-10-07T12:00:00Z");
       for (let count = 1; count <= worker.PINGS_PER_MINUTE; count += 1) {

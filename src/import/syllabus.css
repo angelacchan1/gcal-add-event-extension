@@ -139,6 +139,8 @@
 }
 .timeline-item {
   --tone: var(--kind-class);
+  /* Small colored text is the kind's color mixed toward the text color, so it's readable in light and dark. */
+  --tone-text: color-mix(in srgb, var(--tone) 55%, var(--text));
   display: grid;
   grid-template-columns: 22px 46px minmax(0, 1fr);
   gap: 12px;
@@ -192,7 +194,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--tone);
+  color: var(--tone-text);
 }
 .item-date strong {
   font-size: 19px;
@@ -231,7 +233,7 @@
   padding: 1px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--tone) 16%, transparent);
-  color: var(--tone);
+  color: var(--tone-text);
   font-weight: 700;
 }
 .past-tag {

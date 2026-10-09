@@ -24,14 +24,33 @@
     if (appNav) appNav.after(gate);
     else document.body.prepend(gate);
     return new Promise((resolve) => {
+      let done = false;
+      const finish = (signedIn) => {
+        if (done) return;
+        done = true;
+        chrome.storage.onChanged.removeListener(onSession);
+        gate.remove();
+        resolve(signedIn);
+      };
+      // Signing in with the top bar's button (src/ui/app-nav.js) counts too.
+      const onSession = async (changes, area) => {
+        if (area !== "session" || !changes[googleAuth.SESSION_KEY]?.newValue || done) return;
+        const signedIn = await googleAuth.verify().catch(() => null);
+        if (!signedIn) return;
+        if (role === "admin" && signedIn.role !== "admin") {
+          message.textContent = "This account does not have admin access.";
+          return;
+        }
+        finish(signedIn);
+      };
+      chrome.storage.onChanged.addListener(onSession);
       button.addEventListener("click", async () => {
         button.disabled = true;
         try {
           if (user) await googleAuth.signOut();
           user = await googleAuth.signIn();
           if (role === "admin" && user.role !== "admin") throw new Error("This account does not have admin access.");
-          gate.remove();
-          resolve(user);
+          finish(user);
         } catch (error) {
           message.textContent = error.message;
         } finally {

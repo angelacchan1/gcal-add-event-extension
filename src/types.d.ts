@@ -54,6 +54,8 @@ interface EventDraft {
   fromPage?: boolean;
   url?: string;
   floatingTime?: boolean;
+  /** Imported RFC 5545 rules and holiday exclusions, preserved without reducing to the simple repeat picker. */
+  recurrenceRules?: string[];
 }
 
 /**

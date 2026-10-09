@@ -1364,14 +1364,13 @@
     });
   }
 
-  /** One account button instead of a row of controls: My dashboard, theme, settings, and lock live in its panel. */
+  /** One options button instead of a row of controls: theme, dashboard settings, and lock live in its panel. */
   function setUpAccountPanel() {
     const { popover } = globalThis.SnapCal;
     popover.attach($("account-button"), $("account-panel"));
     popover.attach($("more-button"), $("more-panel"));
     const user = state.user;
     const name = user?.name || user?.email || "Admin";
-    $("account-avatar").textContent = name.trim().charAt(0).toUpperCase() || "A";
     $("account-name").textContent = name;
     $("account-email").textContent = user?.email && user.email !== name ? user.email : "";
   }

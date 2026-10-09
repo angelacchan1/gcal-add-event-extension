@@ -21,6 +21,7 @@ async function capture(draft, { direct = true, fail = false, duplicate = false }
       applyPageEvents: (drafts) => ({ drafts, usedPageData: false }),
     },
     calendarActions: {
+      parseText: async () => [draft],
       loadTheme: async () => "system",
       loadDirectPreferences: async () => ({}),
       calendarStatus: async () => ({ preferences: { addMode: "tab" }, connected: false, calendars: [] }),

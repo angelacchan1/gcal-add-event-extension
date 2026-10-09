@@ -66,22 +66,43 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
 - **8px grid.** Spacing and sizes are multiples of 8 (4 for fine adjustments). Space between groups is at least the
   space inside them, so related things read as one and sections breathe apart.
 - **Tap targets** are at least 40–44px.
-- **Every page leads back Home.** One slim bar (48px, frosted) sits at the top of every extension page: the logo and
-  **Home**, then **Add event**, **My dashboard**, **Settings**, and **Admin** for admins, with the current page filled
-  in. It stays put while the page scrolls. The toolbar menu's logo and footer lead to the same places, and the
+- **Every page leads back Home, with one bar.** One slim bar (48px, frosted) sits at the top of every extension page:
+  the logo (which is Home, so Home is never repeated as a link) at the far left edge; **Add event**, **My
+  dashboard**, **Saved work**, **Settings**, **Support**, and **Admin** for admins together at the right, then a thin
+  divider, search, and the account at the far right edge. The current page gets a soft pill (same weight as the
+  others, so no link changes width). Below 900px the places fold into a menu button that opens them as a full sheet in
+  large type. It stays put while the page scrolls. The toolbar menu's logo and footer lead to the same places, and the
   privacy page gets the same bar when opened from the extension. A new page adds `src/ui/app-nav.js` (first in
   `<body>`) and `app-nav.css`, and never builds its own way home.
-- **Two levels, like Apple's site.** Under the global bar, a page's own header holds only that section's pages (Home:
-  Overview, About, Support; My dashboard: Dashboard, Activity; Admin: its five tabs) and is titled with the section's
-  name. Nothing appears in both bars.
-- **Navigation stays short.** A page header holds the section name, its 3–5 pages, and one round account button;
-  everything else (theme, settings, lock, sign out) lives in that button's panel. Rarely used controls go under a "⋯"
-  button. Headers are one row at every width.
-- **No silent detours.** A link that names a page opens that page. If it needs sign-in (My dashboard), the page says so
-  with a Sign in button instead of quietly showing something else.
-- **Phones:** the global bar keeps the logo and turns its links into one row you can swipe (the current one scrolled
-  into view); the admin dashboard's sections become a bottom tab bar with icons; the personal page's become a sheet
-  under "Menu".
+- **The bar is identical on every page, from its first frame.** It uses the system font (never the page's, which may
+  still be loading) and its own colors. The account is drawn right away from the account the bar last showed (just an
+  initial and whether it's an admin, kept on this device), then corrected once the sign-in is read, so nothing pops
+  in or shifts. Moving between pages, the bar doesn't fade or move; only the page under it cross-fades.
+- **Search and the account live in the bar, on every page.** Search (⌘K / Ctrl+K) finds every page and action;
+  a page adds its own items with `SnapCal.appNav.registerCommands()`. Signed out, the bar shows **Sign in** (quiet
+  text) and **Sign up** (Google blue); signed in, a round initial opens the account menu. Every page gets these same
+  controls: a page with its own sign-in code (marked `data-app-nav-account`, the home page) keeps its buttons out of
+  sight and the bar's controls press them, and it adds its own menu entries with
+  `SnapCal.appNav.registerAccountItems()`. The admin dashboard's own menu is a gear, "Admin options".
+- **A refresh starts at the top** of the page (following a link to a section still goes to it).
+- **One set of components.** Buttons, cards, rows, switches, links, the section switcher, empty states, and sheets
+  come from `src/ui/components.css` (pages opt in with `<body class="ui">`), so a new page matches without restyling
+  anything. Every page follows light and dark through the theme tokens; none hard-codes colors.
+- **Empty states give a next step:** what will appear there, and a button to make it happen ("Try a practice
+  event").
+- **Moving between pages** cross-fades (220ms) while the bar stays still; with reduced motion, pages just switch.
+- **No second bar.** Home has no header of its own under the bar (like apple.com). My dashboard, signed in, has only a
+  small Planner / Activity switch centered at the top of the page; the bar already says where you are. The admin
+  dashboard keeps its five tabs in a card. Nothing appears in both.
+- **Navigation stays short.** A page header holds the section name and its 3–5 pages; the account is in the bar
+  above. Rarely used controls go under a "⋯" button or a small menu (the Add event page's Templates). Headers are one
+  row at every width.
+- **No silent detours.** A link that names a page opens that page. Signed out, My dashboard is its own page about
+  signing in (what you get, Sign in, Sign up), never the home page with a note on top.
+- **One accent color.** A headline's highlighted words are Google blue (lighter in dark mode), never a rainbow or
+  alternating colors.
+- **Phones:** the global bar keeps the logo, search, Sign in and Sign up (or the account), and the places open from
+  "Menu" as a sheet; the admin dashboard's sections become a bottom tab bar with icons.
 - **Dashboards follow the five-second rule:** a one-sentence headline first, alerts second, then no more than six key
   numbers before any chart.
 
@@ -95,8 +116,9 @@ plain-English summary with a mono "IN 12 DAYS" tag; start, end, time zone, repea
 "Check before adding" warnings; and a footer with Cancel, Share, Add all, and an ink Add to Calendar. Calm and
 organized: it should feel like confirming, not filling in a form.
 
-- **Glass:** the card is frosted (84% surface over a 24px blur); the four Google colors appear only as a 3px stripe
-  across its top. Everything else stays black and white.
+- **Glass:** the card is frosted (84% surface over a 24px blur); Google blue appears only as a 3px stripe across its
+  top. Everything else stays black and white.
+- **Narrow cards** (a phone): Starts and Ends move above their fields so the whole date shows.
 - **Motion:** it springs open (scale and blur settle with a slight overshoot) while fields arrive one after another,
   all within about 0.6s; after Add it becomes a calendar tile for the day and flies to the toolbar.
 - **Unsure fields** get a soft amber underline and an "Also mentioned: …" pill that cycles the alternatives.
@@ -112,13 +134,20 @@ toolbar. Quiet, precise, out of the way.
 day, time, place), two capture tiles (the main one ink), the last few events added, and footer links. Glass on a
 black-and-white base, with the Google colors as dots. A menu, not an app.
 
-**Settings.** One huge headline ("Make it yours.") with a Google-color gradient word, then grouped cards of rows
-like a phone's settings: segmented controls with a sliding pill, switches, color swatches, and reminder chips.
+**Settings.** One huge headline ("Make it yours.") with the second line in Google blue, then grouped cards of rows
+like a phone's settings: each row has a blue icon tile, a title, and one line saying what it does, then its control
+(a segmented control with a sliding pill, a switch, a select, color swatches, or chips under the words). Every on/off
+setting is a switch, and the whole row flips it. Choices move with the arrow keys, a chip keeps focus after it saves,
+and a problem shows under its own section. On phones the control goes under the words, full width.
 
-**Image, text, or syllabus page.** A mono eyebrow, a large heading, and a two-column workspace: a drop zone or text
-box on the left, the event card on the right. Syllabus mode widens the right column into a timeline grouped by
-month, each row color-coded by kind (exam red, quiz amber, deadline blue, day off green, lecture gray). Welcoming and
-clear about privacy.
+**Add event page.** The shared headline ("Turn anything into an event.", a little smaller than other pages' so the
+drop zone stays in view) and a two-column workspace of glass panels: Image, Text, Syllabus, and Calendar file in the
+shared segmented control on the left, with a drop zone or the text box (Templates is a small menu on its label's
+line); the result on the right. The result panel shows one thing at a time: a placeholder, the event card (with no
+box around it), the syllabus timeline, or "done". Stacked on narrow screens, the empty placeholder is left out.
+Syllabus mode widens the right column into a timeline grouped by month, each row color-coded by kind (exam red, quiz
+amber, deadline blue, day off green, lecture gray); its main button is filled (Save to Calendar when connected,
+otherwise Download .ics). Welcoming and clear about privacy.
 
 **Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas
 (`#f4f1fa`), with a dark "clay at night" version (`#15121d`) that follows the Auto/Light/Dark setting. Candy accents:

@@ -1,0 +1,587 @@
+/*
+ * Shared components for the extension's pages: one place for buttons, cards, rows, links, switches,
+ * section switchers, and empty states, so every page that loads this file looks the same.
+ * Pages opt in with <body class="ui"> (after base.css, which sets colors and fonts from src/ui/theme.js).
+ * Spacing is on an 8px grid. Light and dark come from the theme tokens.
+ */
+
+/* ---------- Page shell ---------- */
+body.ui {
+  --glass: color-mix(in srgb, var(--surface) 76%, transparent);
+  min-height: 100vh;
+  background:
+    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, #4285f4 10%, transparent), transparent 60%),
+    radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, #1a73e8 5%, transparent), transparent 60%), var(--bg);
+}
+.ui-main {
+  width: min(860px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 56px 0 96px;
+}
+
+/* ---------- Headline ---------- */
+.hero {
+  margin-bottom: 40px;
+}
+.kicker {
+  font: 600 13px/1.3 var(--font);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.hero h1 {
+  margin: 10px 0 14px;
+  font-size: clamp(44px, 10vw, 88px);
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+.lead {
+  max-width: 34em;
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* ---------- Groups of rows in cards ---------- */
+.group {
+  margin-top: 40px;
+  scroll-margin-top: calc(var(--app-nav-height, 48px) + 72px);
+}
+.group h2 {
+  margin: 0 4px 8px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+}
+.group-note {
+  margin: 0 4px 16px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.card {
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    0 1px 2px var(--hairline),
+    0 24px 60px -40px var(--shadow);
+  overflow: hidden;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 20px;
+}
+.row + .row {
+  border-top: 1px solid var(--hairline);
+}
+.row strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.row p {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.row select {
+  min-height: 38px;
+  max-width: 260px;
+  padding: 6px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.row-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: none;
+}
+.row-stack {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+}
+.row-stack + .row,
+.row + .row-stack,
+.row-stack + .row-stack {
+  border-top: 1px solid var(--hairline);
+}
+
+/* ---------- Rows with an icon (like a phone's settings) ----------
+ * <div class="row"><span class="row-icon" data-icon="clock" aria-hidden="true"></span>
+ *   <span class="row-main"><strong>Title</strong><span class="row-note">What it does.</span></span>
+ *   control</div>
+ * Add .stacked to put the control under the words (for long rows of chips). A <label class="row"> or
+ * <a class="row row-link"> makes the whole row clickable. Icons are Google blue, one color everywhere.
+ */
+.row:has(> .row-icon) {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  column-gap: 14px;
+  row-gap: 12px;
+}
+.row:has(> .row-icon) > :nth-child(n + 3) {
+  justify-self: end;
+}
+.row.stacked:has(> .row-icon) {
+  grid-template-columns: 34px minmax(0, 1fr);
+}
+.row.stacked > :nth-child(n + 3) {
+  grid-column: 2;
+  justify-self: start;
+}
+.row-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: light-dark(#e8f0fe, color-mix(in srgb, #8ab4f8 16%, transparent));
+  color: light-dark(#1a73e8, #8ab4f8);
+}
+.row-icon::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+/* A tile can carry a small status dot (connected or not) in its corner. */
+.row-icon .status-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  margin: 0;
+  border: 2px solid var(--surface);
+  box-sizing: content-box;
+}
+.row-main {
+  display: grid;
+  gap: 2px;
+}
+.row-main strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.row-note {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+label.row,
+a.row-link {
+  cursor: pointer;
+  transition: background 160ms;
+}
+label.row:hover,
+a.row-link:hover {
+  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
+}
+a.row-link {
+  color: inherit;
+  text-decoration: none;
+}
+a.row-link:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: 22px;
+}
+.row-chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+  transition: transform 160ms;
+}
+a.row-link:hover .row-chevron {
+  transform: translateX(3px);
+}
+.card + .group-note {
+  margin-top: 12px;
+}
+
+.row-icon[data-icon="add"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='5'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="calendar"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='4'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="palette"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18c1.2 0 1.7-1 1.2-2-.6-1.1 0-2.4 1.3-2.4H17a4 4 0 0 0 4-4C21 7.2 17 3 12 3z'/%3E%3Ccircle cx='7.5' cy='11.5' r='1.2'/%3E%3Ccircle cx='10.5' cy='7.5' r='1.2'/%3E%3Ccircle cx='15.5' cy='8' r='1.2'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="alert"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z'/%3E%3Cpath d='M12 9.5v4M12 17h.01'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="date"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='4'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="clock"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="timer"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='13.5' r='7.5'/%3E%3Cpath d='M10 2.5h4M12 13.5l3-3M19 6l1.5-1.5'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="globe"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="link"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1'/%3E%3Cpath d='M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="copy"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8.5' y='8.5' width='12.5' height='12.5' rx='3'/%3E%3Cpath d='M15.5 8.5V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v6.5a3 3 0 0 0 3 3h2.5'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="text"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7V5h16v2M12 5v14M9 19h6'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="download"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3v12M7 10l5 5 5-5M5 21h14'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="shield"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 4.5 6v5.5c0 4.7 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.8 7.5-9.5V6L12 3z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="pin"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-5.8-7-11a7 7 0 0 1 14 0c0 5.2-7 11-7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="theme"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 3a9 9 0 0 1 0 18z' fill='black'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="bell"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z'/%3E%3Cpath d='M10 20.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E");
+}
+.row-icon[data-icon="chevron"],
+.row-chevron[data-icon="chevron"] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E");
+}
+
+@media (max-width: 600px) {
+  /* Phones: the control gets the full width under the words, except a switch or an arrow, which fit beside them. */
+  .row:has(> .row-icon):not(:has(> .switch, > .row-chevron)) {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+  .row:has(> .row-icon):not(:has(> .switch, > .row-chevron)) > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+  }
+  .row:has(> .row-icon) > select {
+    max-width: none;
+  }
+  .row:has(> .row-icon) > .segmented {
+    display: flex;
+  }
+  .row:has(> .row-icon) > .segmented button {
+    flex: 1 1 0;
+  }
+}
+/* ---------- Buttons and links ---------- */
+.ui .button {
+  min-height: 38px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.ui .button.danger {
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--error-text) 35%, transparent);
+  color: var(--error-text);
+}
+.ui .button.danger:hover {
+  background: var(--error-bg);
+}
+.text-link {
+  color: var(--accent-strong);
+  font-weight: 550;
+  text-decoration: none;
+}
+.text-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.links-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+/* ---------- Section switcher (pills that jump to sections, stuck under the top bar) ---------- */
+.section-nav {
+  position: sticky;
+  top: calc(var(--app-nav-height, 48px) + 12px);
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 0 8px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow-md);
+  scrollbar-width: none;
+}
+.section-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.section-nav a:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.section-nav a[aria-current="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ---------- Segmented control with a sliding pill ---------- */
+.segmented {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline);
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 200ms;
+}
+.segmented button[aria-checked="true"] {
+  color: var(--on-primary);
+}
+.segmented-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: var(--primary);
+  transition:
+    transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    width 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- Switch ---------- */
+.switch {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+.switch input {
+  appearance: none;
+  width: 48px;
+  height: 28px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline-strong);
+  cursor: pointer;
+  transition: background 200ms;
+}
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.switch input:checked {
+  background: #1a73e8;
+  border-color: #1a73e8;
+}
+.switch input:checked + span {
+  transform: translateX(20px);
+}
+.switch input:active + span {
+  width: 26px;
+}
+.switch input:checked:active + span {
+  transform: translateX(16px);
+}
+.switch input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Status ---------- */
+.status-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.status-dot.on {
+  background: #34a853;
+  box-shadow: 0 0 0 0 #34a85366;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 8px #34a85300;
+  }
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.good {
+  background: var(--good-bg);
+  color: var(--good-text);
+}
+.badge.warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+.notice-line {
+  margin: 0 4px 12px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+.notice-line.error {
+  color: var(--error-text);
+}
+
+/* ---------- Empty states ---------- */
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 40px 24px;
+  text-align: center;
+}
+.empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 18px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+.empty-icon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty strong {
+  font-size: 16px;
+}
+.empty p {
+  max-width: 30em;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+.empty .button {
+  margin-top: 8px;
+}
+
+/* ---------- Dialogs ---------- */
+.ui dialog.sheet {
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 40px 100px -40px var(--shadow);
+}
+.ui dialog.sheet::backdrop {
+  background: var(--scrim, rgb(0 0 0 / 35%));
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+
+@media (max-width: 600px) {
+  .ui-main {
+    padding-top: 32px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .row-actions {
+    justify-content: flex-start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .segmented-pill,
+  .switch span,
+  .section-nav a {
+    transition: none;
+  }
+  .status-dot.on {
+    animation: none;
+  }
+}

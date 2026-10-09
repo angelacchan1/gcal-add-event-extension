@@ -13,7 +13,6 @@
 
   const { categories, calendarUrl, settings, travel } = global.SnapCal;
   // These failures mean one-click add isn't available right now, so events open in Calendar tabs instead.
-  const FALL_BACK_CODES = ["auth", "scope", "setup"];
 
   // After the extension is reloaded or updated, pages opened before can't reach it any more.
   const UPDATED_MESSAGE = "GCal Add Event was just updated. Refresh this page (⌘R or Ctrl+R) and try again.";
@@ -61,7 +60,7 @@
 
   /**
    * When the same event (title and date) was added before.
-   * @param {{ title: string, date: string }} event
+   * @param {{ title: string, date: string, calendarId?: string }} event
    * @returns {Promise<{ addedOn: string } | null>}
    */
   async function findEarlierCopy(event) {
@@ -71,6 +70,7 @@
         type: "CHECK_DUPLICATE",
         title: event.title,
         date: event.date,
+        calendarId: event.calendarId,
       });
       return response?.ok && response.addedOn ? { addedOn: response.addedOn } : null;
     } catch {
@@ -89,7 +89,7 @@
 
   /**
    * How events will be added: `connected` is true when one-click add is on and working.
-   * @returns {Promise<{ preferences: any, connected: boolean, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> }>}
+   * @returns {Promise<{ preferences: any, connected: boolean, email?: string, locale?: any, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> }>}
    */
   async function calendarStatus() {
     try {
@@ -144,20 +144,54 @@
    *
    * @param {object[]} events
    * @param {"highlight"|"screenshot"|"image"|"text"|"syllabus"} source
-   * @param {{ calendarId?: string, colorId?: string }} [options] the card's calendar and color picks
+   * @param {{ calendarId?: string, colorId?: string, onProgress?: (progress: any) => void, openOnly?: boolean, saveOnly?: boolean, expectedEmail?: string }} [options] the card's calendar and color picks
    * @returns {Promise<{ mode: "direct"|"tab", created?: Array<{ id: string, calendarId: string, htmlLink: string }>,
    *   recordIds?: string[], events: object[], fallbackReason?: string }>}
    */
-  async function sendToCalendar(events, source, { calendarId, colorId } = {}) {
+  async function sendToCalendar(
+    events,
+    source,
+    { calendarId, colorId, onProgress, openOnly = false, saveOnly = false, expectedEmail = "" } = {}
+  ) {
+    if (global.SnapCal.eventLinks) events = events.map(global.SnapCal.eventLinks.withMeetingLinks);
     const status = await calendarStatus();
-    let fallbackReason = "";
-    if (status.preferences.addMode === "direct") {
-      const response = await send({ type: "ADD_EVENTS", events, source, calendarId, colorId });
+    if (saveOnly && (!status.connected || status.preferences.addMode !== "direct"))
+      throw new Error("Calendar is no longer connected for saving. Reconnect in Settings. No Calendar tab was opened.");
+    const fallbackReason = "";
+    if (!openOnly && status.preferences.addMode === "direct") {
+      const jobId = crypto.randomUUID();
+      const timer = onProgress
+        ? setInterval(
+            () =>
+              send({ type: "JOB_PROGRESS", id: jobId })
+                .then((reply) => {
+                  if (reply?.progress) onProgress(reply.progress);
+                })
+                .catch(() => {}),
+            700
+          )
+        : null;
+      let response;
+      try {
+        response = await send({ type: "ADD_EVENTS", events, source, calendarId, colorId, jobId, expectedEmail });
+      } catch (error) {
+        throw Object.assign(new Error("Save confirmation was interrupted. Check Saved work before retrying."), {
+          jobId,
+          code: "interrupted",
+          cause: error,
+        });
+      } finally {
+        clearInterval(timer);
+      }
       if (response?.ok) return { mode: "direct", created: response.created, recordIds: response.recordIds, events };
-      if (!FALL_BACK_CODES.includes(response?.code))
-        throw failure(response, "Couldn't add to Google Calendar. Try again.");
-      fallbackReason = response.error;
+      throw Object.assign(failure(response, "Couldn't save to Google Calendar. Check Saved work before retrying."), {
+        jobId,
+      });
     }
+    if (events.some((event) => /** @type {any} */ (event).recurrenceRules?.length))
+      throw new Error(
+        "Connect Google Calendar to save imported recurrence rules, or export .ics and import the file in Calendar. A filled-in tab cannot preserve these exceptions."
+      );
     await openInTabs(events, source);
     return { mode: "tab", events, fallbackReason };
   }
@@ -236,6 +270,20 @@
     const response = await send({ type: "GET_DIRECT_PREFERENCES" });
     return response?.preferences ?? {};
   }
+  async function parseText(text, { single = false } = {}) {
+    const status = await calendarStatus();
+    const prefs = global.SnapCal.localePreferences;
+    const parser = global.SnapCal.eventParser;
+    const read = (value) => (single ? [parser.parseEvent(value)] : parser.parseEvents(value));
+    if (!prefs) return read(text);
+    const order = status.locale?.dateOrder || "auto";
+    return prefs.apply(
+      global.SnapCal.dateParser.withDateOrder(order, () => read(prefs.normalizeDates(text, order))),
+      status.locale
+    );
+  }
+  const saveDraft = (id, events, source) => send({ type: "DRAFT_SAVE", id, events, source });
+  const completeDraft = (id) => send({ type: "DRAFT_COMPLETE", id });
   (global.SnapCal ??= {}).calendarActions = {
     withCategories,
     findEarlierCopy,
@@ -248,5 +296,8 @@
     loadDirectPreferences,
     readTextInImage,
     loadFonts,
+    parseText,
+    saveDraft,
+    completeDraft,
   };
 })(globalThis);

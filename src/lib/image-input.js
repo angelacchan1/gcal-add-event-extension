@@ -76,7 +76,37 @@
       : canvas.toDataURL("image/png");
   }
 
-  const api = { imageFromClipboard, imageFromDrop, toDataUrl, isImageFile };
+  async function prepare(
+    dataUrl,
+    { rotation = 0, contrast = 100, crop = { top: 0, right: 0, bottom: 0, left: 0 } } = {}
+  ) {
+    if (typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) throw new Error("Choose an image first.");
+    if (!Number.isFinite(contrast) || contrast < 50 || contrast > 200 || ![0, 90, 180, 270].includes(rotation))
+      throw new Error("Invalid image adjustment.");
+    const edges = [crop.top, crop.right, crop.bottom, crop.left];
+    if (edges.some((edge) => !Number.isFinite(edge) || edge < 0 || edge > 45))
+      throw new Error("Crop edges must be between 0 and 45 percent.");
+    const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
+    try {
+      const x = Math.floor((bitmap.width * crop.left) / 100);
+      const y = Math.floor((bitmap.height * crop.top) / 100);
+      const width = Math.max(1, Math.floor((bitmap.width * (100 - crop.left - crop.right)) / 100));
+      const height = Math.max(1, Math.floor((bitmap.height * (100 - crop.top - crop.bottom)) / 100));
+      const canvas = document.createElement("canvas");
+      const sideways = rotation === 90 || rotation === 270;
+      canvas.width = sideways ? height : width;
+      canvas.height = sideways ? width : height;
+      const context = canvas.getContext("2d");
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate((rotation * Math.PI) / 180);
+      context.filter = `contrast(${contrast}%)`;
+      context.drawImage(bitmap, x, y, width, height, -width / 2, -height / 2, width, height);
+      return canvas.toDataURL("image/png");
+    } finally {
+      bitmap.close();
+    }
+  }
+  const api = { imageFromClipboard, imageFromDrop, toDataUrl, isImageFile, prepare };
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).imageInput = api;
 })(globalThis);

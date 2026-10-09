@@ -48,7 +48,7 @@
       position: fixed; top: 16px; right: 16px; z-index: 2147483647;
       width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
       display: flex; flex-direction: column; overflow: hidden;
-      /* Frosted glass over the page, mostly black and white; the four Google colors only as the top stripe. */
+      /* Frosted glass over the page, mostly black and white; Google blue only as the top stripe. */
       background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--text);
       -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
       border: 1px solid var(--hairline-strong); border-radius: var(--radius-xl);
@@ -60,7 +60,7 @@
     }
     .card::before {
       content: ""; flex: none; height: 3px;
-      background: linear-gradient(90deg, #4285f4 0 25%, #ea4335 25% 50%, #fbbc04 50% 75%, #34a853 75%);
+      background: #1a73e8;
     }
     /* Fields arrive one after another as the card opens. */
     .card.entering form > * { animation: field-in 340ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 22ms + 60ms); }
@@ -143,7 +143,7 @@
 
     /* ---------- Form ---------- */
     /* Rows keep their height and the form scrolls (in a short window, grid rows would otherwise squeeze the fields). */
-    form { display: grid; grid-auto-rows: max-content; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; }
+    form { display: grid; grid-auto-rows: max-content; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; container: card-form / inline-size; }
     form[hidden] { display: none; }
     form.slide-next { animation: slide-next 200ms ease-out; }
     form.slide-previous { animation: slide-previous 200ms ease-out; }
@@ -222,6 +222,12 @@
     .when .label { margin: 0; }
     form.all-day .when { grid-template-columns: 48px minmax(0, 1fr); }
     form.all-day .time-input, form.all-day .zone-field { display: none; }
+    /* A narrow card (a phone): "Starts" and "Ends" go above their fields, so the whole date shows. */
+    @container card-form (max-width: 340px) {
+      .when { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); row-gap: 6px; }
+      form.all-day .when { grid-template-columns: minmax(0, 1fr); }
+      .when .label { grid-column: 1 / -1; }
+    }
     .row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
     .row.split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
     .row.split:has(.until-field[hidden]) { grid-template-columns: minmax(0, 1fr); }
@@ -304,12 +310,18 @@
     .tile-day { font: 700 72px/1 var(--font); letter-spacing: -0.04em; }
     .tile-check { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 8px; border-radius: 50%; background: #34a853; color: #fff; font-weight: 700; }
 
+    /* Pinned to the bottom of the card, so Add stays in view however tall the fields above get. */
     footer {
+      position: sticky; bottom: 0; z-index: 1;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
       margin: 2px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--hairline);
-      background: color-mix(in srgb, var(--surface) 72%, transparent);
+      background: color-mix(in srgb, var(--surface) 96%, transparent);
     }
     .shortcut { letter-spacing: 0.04em; text-transform: none; }
+    .destination {
+      flex-basis: 100%; min-width: 0; margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--text-secondary);
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    }
     .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
     .button {
       min-height: 34px; padding: 7px 14px; border: 1px solid transparent; border-radius: var(--radius-md);
@@ -325,6 +337,12 @@
     .button.primary { background: var(--primary); color: var(--on-primary); }
     .button.primary:hover { background: var(--primary-hover); }
     .button:disabled { opacity: 0.6; cursor: progress; }
+    .read-report { border-top: 1px solid var(--hairline); padding-top: 12px; }
+    .read-report summary { font-weight: 600; cursor: pointer; padding: 8px 0; }
+    .read-report textarea { width: 100%; min-height: 80px; resize: vertical; margin: 6px 0 12px; }
+    .read-report label { display: block; }
+    .read-report .report-consent { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; }
+    .read-report input[type="checkbox"] { width: 18px; height: 18px; flex-shrink: 0; }
     .button.busy { display: inline-flex; align-items: center; gap: 8px; }
     .button.busy::before {
       content: ""; width: 12px; height: 12px; border-radius: 50%;
@@ -506,18 +524,20 @@
    * @param {Object} options
    * @param {"screenshot"|"highlight"} options.source
    * @param {boolean} options.foundText whether any text was captured
+   * @param {string} [options.capturedText] original text, held only in memory for opt-in reports
    * @param {boolean} [options.readFromImage] whether the text came from OCR
    * @param {string|null} [options.imageDataUrl] cropped screenshot to preview
    * @param {EventDraft|null} [options.combinedDraft]
    *   all the text read as one event, offered when several events were found
    * @param {"system"|"light"|"dark"} [options.theme]
-   * @param {(event: { title: string, date: string }) => Promise<{ addedOn: string } | null>} [options.findEarlierCopy]
+   * @param {(event: { title: string, date: string, calendarId?: string }) => Promise<{ addedOn: string } | null>} [options.findEarlierCopy]
    *   looks up whether the same event was added before
    * @param {HTMLElement|null} [options.container] show the card inside this element instead of floating over the page
-   * @param {{ preferences: any, connected: boolean, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> } | null} [options.calendar]
+   * @param {{ preferences: any, connected: boolean, email?: string, locale?: any, calendars: Array<{ id: string, name: string, color: string, primary: boolean }> } | null} [options.calendar]
    *   how events are added (from calendarActions.calendarStatus); one-click add shows the calendar, color, and reminders
    * @param {(event: object, calendarId: string) => Promise<string>} [options.findConflicts] "You have … then", or ""
    * @param {(events: object[], options: { calendarId?: string, colorId?: string }) => Promise<unknown>} options.onSubmit
+   * @param {string|null} [options.recoveryId] recovered draft identity
    *   Throw to keep the card open and show the message.
    * @param {(() => Promise<void>)|null} [options.onRetry]
    * @returns {Promise<void>} resolves when the card closes
@@ -527,6 +547,7 @@
     {
       source,
       foundText,
+      capturedText = "",
       readFromImage = false,
       imageDataUrl = null,
       combinedDraft = null,
@@ -537,6 +558,7 @@
       findConflicts = async () => "",
       onSubmit,
       onRetry = null,
+      recoveryId = null,
     }
   ) {
     closeActive?.();
@@ -545,6 +567,12 @@
     return new Promise((resolve) => {
       let events = drafts.map((draft) => ({ ...draft, added: false }));
       let index = 0;
+      const draftId = recoveryId || crypto.randomUUID();
+      let draftQueue = Promise.resolve();
+      let draftTimer = 0;
+      let submitting = false;
+      let recoveryRequired = false;
+      let closed = false;
 
       const host = global.SnapCal.dom.uiHost(HOST_ID);
       const root = host.attachShadow({ mode: "closed" });
@@ -605,6 +633,16 @@
           colorDot,
         ]),
       ]);
+      // One short line beside the button about what it does (the title leads the card, not this).
+      const destination = el("p", { className: "destination", role: "status" }, [
+        oneClick
+          ? `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`
+          : "Opens Google Calendar to check and save. Nothing is saved until you do.",
+      ]);
+      calendarSelect.addEventListener("change", () => {
+        destination.textContent = `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`;
+        updateDuplicate();
+      });
       const reminderText = el("span", {});
       const reminderLine = el("p", { className: "reminder-line", hidden: !oneClick || !reminders }, [
         svgIcon(BELL_ICON),
@@ -619,14 +657,73 @@
       ]);
 
       const conflictNotice = el("p", { className: "notice warn", role: "status", hidden: true });
+      const alternativeList = el("div", {
+        className: "actions",
+        role: "group",
+        "aria-label": "Alternative free times",
+      });
+      const alternativeButton = el("button", { type: "button", className: "text-button", hidden: !oneClick }, [
+        "Find another free time",
+      ]);
+      alternativeButton.addEventListener("click", async () => {
+        alternativeButton.disabled = true;
+        try {
+          const current = readEvent();
+          const response = await chrome.runtime.sendMessage({
+            type: "CALENDAR_ALTERNATIVES",
+            event: { ...events[index], ...current },
+            calendarId: calendarSelect.value,
+          });
+          if (!response?.ok) throw new Error(response?.error || "Couldn't check availability.");
+          alternativeList.replaceChildren(
+            ...response.alternatives.map((slot) => {
+              const choice = el("button", { type: "button", className: "button ghost" }, [
+                `${slot.startTime}–${slot.endTime}`,
+              ]);
+              choice.addEventListener("click", () => {
+                Object.assign(events[index], current, slot);
+                fill(events[index]);
+                persistDraft();
+                alternativeList.replaceChildren();
+              });
+              return choice;
+            })
+          );
+          conflictNotice.hidden = false;
+          conflictNotice.textContent = response.alternatives.length
+            ? "Free when checked in the destination and primary calendars. Availability can change."
+            : "No alternative found in the next 8 hours on this date.";
+        } catch (error) {
+          showError(error.message);
+        } finally {
+          alternativeButton.disabled = false;
+        }
+      });
       const errorNotice = el("p", { className: "notice error", role: "alert", hidden: true });
       const statusNotice = el("p", { className: "notice good", role: "status", hidden: true });
       const duplicateNotice = el("p", { className: "notice warn", role: "status", hidden: true });
       const checksList = el("ul", {
+        id: "snapcal-validation",
         className: "checks",
         role: "status",
         "aria-label": "Check before adding",
         hidden: true,
+      });
+      for (const field of Object.values(fields)) field.setAttribute("aria-describedby", "snapcal-validation");
+      const recoveryNote = el("p", { className: "notice info", role: "status" });
+      // A button, not a link: on a website, Chrome blocks links to the extension's own pages
+      // (ERR_BLOCKED_BY_CLIENT), so the background opens the page instead.
+      const savedWork = el("button", { type: "button", className: "text-button" }, ["Saved work & privacy"]);
+      savedWork.addEventListener("click", () => {
+        chrome.runtime.sendMessage({ type: "OPEN_SAVED_WORK" }).catch(() => {});
+      });
+      const discard = el("button", { type: "button", className: "text-button" }, ["Delete this draft"]);
+      discard.addEventListener("click", async () => {
+        clearTimeout(draftTimer);
+        await draftQueue;
+        await global.SnapCal.calendarActions?.completeDraft(draftId);
+        closed = true;
+        close();
       });
 
       const glanceText = (className) => el("span", { className });
@@ -649,6 +746,57 @@
       const cancelButton = el("button", { className: "button secondary", type: "button" }, ["Cancel"]);
       const exportButton = el("button", { className: "button secondary", type: "button" }, ["Export .ics"]);
       const shareButton = el("button", { className: "button secondary", type: "button" }, ["Share"]);
+      const reportText = el("textarea", { "aria-label": "Text to include in the report", maxlength: "2000" });
+      const reportCorrection = el("textarea", { "aria-label": "What should the event say?", maxlength: "1000" });
+      const reportConsent = el("input", { type: "checkbox" });
+      const reportOpen = el("button", { className: "button tonal", type: "button", disabled: true }, [
+        "Open GitHub report",
+      ]);
+      const reportStatus = el("p", { role: "status" });
+      const reportDetails = el("details", { className: "read-report" }, [
+        el("summary", {}, ["Report a wrong read"]),
+        el("p", {}, [
+          "Reports are public on GitHub. Remove personal information. Nothing is shared until you choose to open a report; submit it on GitHub to send it.",
+        ]),
+        el("label", {}, ["Text to include (optional)", reportText]),
+        el("label", {}, ["What should the event say?", reportCorrection]),
+        el("label", { className: "report-consent" }, [
+          reportConsent,
+          "I agree to share these details in a public GitHub report.",
+        ]),
+        reportOpen,
+        reportStatus,
+      ]);
+      let reportInitialized = false;
+      reportDetails.addEventListener("toggle", () => {
+        if (reportDetails.open && !reportInitialized) {
+          reportText.value = capturedText.slice(0, 2000);
+          reportInitialized = true;
+        }
+      });
+      const updateReport = () => {
+        reportOpen.disabled = !reportConsent.checked || !reportCorrection.value.trim();
+      };
+      reportConsent.addEventListener("change", updateReport);
+      reportCorrection.addEventListener("input", updateReport);
+      reportOpen.addEventListener("click", () => {
+        if (!reportConsent.checked || !reportCorrection.value.trim()) return;
+        const url = new URL("https://github.com/angelacchan1/gcal-add-event-extension/issues/new");
+        url.searchParams.set("title", "Wrong event read");
+        url.searchParams.set(
+          "body",
+          `Capture method: ${source}\n\nText supplied:\n${reportText.value.slice(0, 2000)}\n\nExpected result:\n${reportCorrection.value.slice(0, 1000)}`
+        );
+        if (url.href.length > 8000) {
+          reportStatus.textContent = "This report is too long for a link. Shorten the text before opening it.";
+          return;
+        }
+        const opened = window.open(url.href, "_blank");
+        if (opened) opened.opener = null;
+        reportStatus.textContent = opened
+          ? "Review and submit your report on GitHub."
+          : "Your browser blocked the report window. Allow popups and try again.";
+      });
       const retryButton = el("button", { className: "text-button", type: "button", hidden: !onRetry }, [
         "Retry capture",
       ]);
@@ -727,6 +875,7 @@
         checksList,
         duplicateNotice,
         conflictNotice,
+        alternativeList,
         fields.title,
         glancePanel,
         el("div", { className: "when" }, [
@@ -749,16 +898,21 @@
         calendarRow,
         reminderLine,
         notesDetails,
+        reportDetails,
+        recoveryNote,
+        el("details", {}, [
+          el("summary", {}, ["More actions"]),
+          alternativeButton,
+          shareButton,
+          exportButton,
+          retryButton,
+          discard,
+          savedWork,
+        ]),
         el("footer", {}, [
+          destination,
           el("span", { className: "shortcut" }, [isMac ? "⌘ Enter to add" : "Ctrl+Enter to add"]),
-          el("div", { className: "actions" }, [
-            retryButton,
-            cancelButton,
-            shareButton,
-            exportButton,
-            addAllButton,
-            submitButton,
-          ]),
+          el("div", { className: "actions" }, [cancelButton, addAllButton, submitButton]),
         ]),
       ]);
       // Each part of the form gets its place in the opening animation.
@@ -827,7 +981,7 @@
       // ---------- At-a-glance summary, badges, and warnings ----------
 
       function updateGlance() {
-        const summary = eventSummary.summarizeEvent(readEvent());
+        const summary = eventSummary.summarizeEvent(readEvent(), { clock: calendar?.locale?.clock || "auto" });
         glancePanel.hidden = !summary.when;
         glance.when.textContent = summary.when;
         glance.relative.textContent = summary.isPast ? "In the past" : summary.relative;
@@ -856,11 +1010,18 @@
         clearTimeout(duplicateTimer);
         duplicateTimer = window.setTimeout(async () => {
           const requestId = ++duplicateRequest;
-          const earlier = await findEarlierCopy({ title: fields.title.value.trim(), date: fields.date.value });
+          const earlier = await findEarlierCopy({
+            title: fields.title.value.trim(),
+            date: fields.date.value,
+            calendarId: calendarSelect.value,
+          });
           if (requestId !== duplicateRequest) return;
           duplicateNotice.hidden = !earlier;
           if (earlier) {
-            duplicateNotice.textContent = `You already added this event ${daysAgo(earlier.addedOn)}. Adding it again makes a second copy.`;
+            duplicateNotice.textContent =
+              earlier.addedOn === "calendar"
+                ? "An event with this name already exists in the destination Calendar on this date. Check it before creating another copy."
+                : `You already added this event ${daysAgo(earlier.addedOn)}. Adding it again makes a second copy.`;
           }
         }, DUPLICATE_CHECK_DELAY_MS);
       }
@@ -884,7 +1045,7 @@
           ...warnings.map((warning) => el("li", {}, [svgIcon(ALERT_ICON), el("span", {}, [warning.message])]))
         );
         checksList.hidden = warnings.length === 0;
-        submitButton.textContent = warnings.length > 0 ? "Add anyway" : "Add to Calendar";
+        submitButton.textContent = oneClick ? "Save to Calendar" : "Open in Calendar";
         const fieldsWithWarnings = new Set(warnings.map((warning) => warning.field));
         fields.title.setAttribute("aria-invalid", String(fieldsWithWarnings.has("title")));
         fields.date.setAttribute("aria-invalid", String(fieldsWithWarnings.has("date") && !fields.date.value));
@@ -960,6 +1121,13 @@
         fields.details.value = event.details ?? "";
         timeZone.setValue(event.timeZone ?? "");
         repeat.setValue(event.repeat ?? null, event.date ?? "");
+        repeat.select.disabled = Boolean(event.recurrenceRules?.length);
+        repeat.until.disabled = Boolean(event.recurrenceRules?.length);
+        if (event.recurrenceRules?.length) {
+          statusNotice.textContent =
+            "Imported recurrence and holiday exclusions are preserved. Edit the series in Google Calendar after saving.";
+          statusNotice.hidden = false;
+        }
         categoryPicker.setValue(event.category);
         learnedHint.hidden = !(event.categoryLearned && event.category === event.suggestedCategory);
         fields.title.removeAttribute("aria-invalid");
@@ -1049,14 +1217,37 @@
         previousButton.disabled = index === 0;
         nextButton.disabled = index === events.length - 1;
         pagerLabel.replaceChildren(`Event ${index + 1} of ${events.length}`);
-        if (events[index].added) pagerLabel.append(el("span", { className: "added" }, ["✓ Added"]));
+        if (events[index].added)
+          pagerLabel.append(el("span", { className: "added" }, [oneClick ? "✓ Saved" : "✓ Opened"]));
         const pendingCount = pendingEvents().length;
         addAllButton.hidden = !many || pendingCount < 2;
-        addAllButton.textContent = confirmedAddAll ? `Add all ${pendingCount} anyway` : `Add all ${pendingCount}`;
+        const action = oneClick ? "Save" : "Open";
+        addAllButton.textContent = confirmedAddAll
+          ? `${action} all ${pendingCount} anyway`
+          : `${action} all ${pendingCount} in Calendar`;
       }
 
       function saveCurrent() {
         events[index] = { ...events[index], ...readEvent() };
+      }
+      function persistDraft() {
+        if (calendar?.locale?.saveDrafts === false) return;
+        if (!closed) saveCurrent();
+        const pending = pendingEvents().map((event) => ({ ...event }));
+        draftQueue = draftQueue
+          .catch(() => {})
+          .then(async () => {
+            const response = pending.length
+              ? await global.SnapCal.calendarActions?.saveDraft(draftId, pending, source)
+              : await global.SnapCal.calendarActions?.completeDraft(draftId);
+            recoveryNote.textContent =
+              response?.ok === false
+                ? "Draft recovery failed. Keep this card open or export an .ics copy."
+                : "Draft saved on this device for 7 days.";
+          })
+          .catch(() => {
+            recoveryNote.textContent = "Draft recovery unavailable. Export .ics to keep a copy.";
+          });
       }
 
       /** @param {number} nextIndex */
@@ -1088,15 +1279,25 @@
       }
 
       function setBusy(busy) {
-        submitButton.disabled = busy;
-        addAllButton.disabled = busy;
+        submitting = busy;
+        form.setAttribute("aria-busy", String(busy));
+        submitButton.disabled = busy || recoveryRequired;
+        addAllButton.disabled = busy || recoveryRequired;
         submitButton.classList.toggle("busy", busy);
       }
 
       function close() {
+        clearTimeout(draftTimer);
+        if (!closed) persistDraft();
+        closed = true;
         if (closeActive === close) closeActive = null;
         document.removeEventListener("keydown", onKeyDown, true);
         window.removeEventListener("resize", keepCardInView);
+        window.removeEventListener("pagehide", persistDraft);
+        clearTimeout(duplicateTimer);
+        clearTimeout(conflictTimer);
+        duplicateRequest++;
+        conflictRequest++;
         host.remove();
         resolve();
       }
@@ -1108,7 +1309,17 @@
       const forCalendar = ({ added: _added, ...event }) => event;
 
       /** The card's calendar and color picks, for one-click add. */
-      const submitOptions = () => (oneClick ? { calendarId: calendarSelect.value, colorId: colorSelect.value } : {});
+      const submitOptions = () => ({
+        ...(oneClick
+          ? { calendarId: calendarSelect.value, colorId: colorSelect.value, expectedEmail: calendar?.email || "" }
+          : {}),
+        openOnly: !oneClick,
+        saveOnly: oneClick,
+        onProgress: (progress) => {
+          statusNotice.hidden = false;
+          statusNotice.textContent = `${progress.completed} of ${progress.total} saved. You can recover this batch in Saved work.`;
+        },
+      });
 
       /** Turns into a calendar tile, flies to the toolbar, then closes. */
       async function landAndClose(isoDate) {
@@ -1120,19 +1331,28 @@
       }
 
       async function addCurrent() {
+        if (submitting || recoveryRequired) return;
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
+        if (!calendarUrl.canOpenDirectly(event)) {
+          showError("Add an event title and valid date first.");
+          (!event.title ? fields.title : fields.date).focus();
+          return;
+        }
         setBusy(true);
         showError("");
         try {
           await onSubmit([event], submitOptions());
           events[index] = { ...event, added: true };
+          persistDraft();
           const next = events.findIndex((candidate) => !candidate.added);
           if (next === -1) return await landAndClose(event.date);
           show(next);
-          statusNotice.textContent = `Added “${event.title}”. ${pendingEvents().length} to go.`;
+          statusNotice.textContent = `${oneClick ? "Saved" : "Opened"} “${event.title}”. ${pendingEvents().length} to go.`;
           statusNotice.hidden = false;
         } catch (error) {
+          if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))
+            recoveryRequired = true;
           showError(error instanceof Error ? error.message : String(error));
         } finally {
           setBusy(false);
@@ -1143,8 +1363,16 @@
       let confirmedAddAll = false;
 
       async function addAll() {
+        if (submitting || recoveryRequired) return;
         saveCurrent();
         const pending = events.flatMap((event, eventIndex) => (event.added ? [] : [{ event, eventIndex }]));
+        const invalid = pending.find(({ event }) => !calendarUrl.canOpenDirectly(event));
+        if (invalid) {
+          show(invalid.eventIndex);
+          showError("Add an event title and valid date first.");
+          (!invalid.event.title ? fields.title : fields.date).focus();
+          return;
+        }
         if (!confirmedAddAll) {
           const needsLook = pending.find(
             ({ event }) => calendarUrl.checkEvent(event).length > 0 || event.checks?.length
@@ -1152,7 +1380,7 @@
           if (needsLook) {
             confirmedAddAll = true;
             show(needsLook.eventIndex);
-            addAllButton.textContent = `Add all ${pending.length} anyway`;
+            addAllButton.textContent = `${oneClick ? "Save" : "Open"} all ${pending.length} anyway`;
             statusNotice.textContent = `Event ${needsLook.eventIndex + 1} needs a look. Fix it, or add them all as they are.`;
             statusNotice.hidden = false;
             return;
@@ -1165,8 +1393,12 @@
             pending.map(({ event }) => forCalendar(event)),
             submitOptions()
           );
+          for (const event of events) event.added = true;
+          persistDraft();
           await landAndClose(pending[0]?.event.date);
         } catch (error) {
+          if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))
+            recoveryRequired = true;
           showError(error instanceof Error ? error.message : String(error));
         } finally {
           setBusy(false);
@@ -1187,6 +1419,11 @@
         } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
           event.stopPropagation();
+          // While writing a wrong-read report, the shortcut opens the report (once it's ready), never adds the event.
+          if (event.composedPath().includes(reportDetails)) {
+            if (!reportOpen.disabled) reportOpen.click();
+            return;
+          }
           addCurrent();
         }
       }
@@ -1283,6 +1520,12 @@
       // Recheck after every edit (the field handlers above run first).
       form.addEventListener("input", updateWarnings);
       form.addEventListener("change", updateWarnings);
+      for (const type of ["input", "change"])
+        form.addEventListener(type, () => {
+          clearTimeout(draftTimer);
+          draftTimer = window.setTimeout(persistDraft, 250);
+        });
+      window.addEventListener("pagehide", persistDraft, { once: true });
       card.addEventListener("click", () => queueMicrotask(updateWarnings));
       previousButton.addEventListener("click", () => goTo(index - 1));
       nextButton.addEventListener("click", () => goTo(index + 1));
@@ -1303,6 +1546,7 @@
       closeActive = close;
 
       show(0);
+      persistDraft();
       // Focus the first thing that still needs the user's attention.
       const firstEmptyField = [fields.title, fields.date].find((input) => !input.value);
       // Without scrolling: on the image page, the card sits in the page and shouldn't make it jump.

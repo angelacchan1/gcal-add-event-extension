@@ -6,6 +6,7 @@
  */
 (function () {
   "use strict";
+  const SnapCal = globalThis.SnapCal;
 
   const { dom, syllabus, pdfText, calendarActions, calendarExport, reminders } = globalThis.SnapCal;
   const { el } = dom;
@@ -26,6 +27,12 @@
   /** @type {Array<ReturnType<typeof syllabus.findItems>[number] & { title: string }>} */
   let items = [];
   let filter = "all";
+  let draftId = crypto.randomUUID();
+  let saving = false;
+  let recoveryRequired = false;
+  let draftTimer = 0;
+  let draftQueue = Promise.resolve();
+  const disabledBeforeSave = new Map();
   /** @type {any} */
   let status = { preferences: { addMode: "tab", reminders: null }, connected: false };
   /** @type {{ onDone: (result: any) => void, onShow: () => void }} */
@@ -50,11 +57,56 @@
   }
 
   const selected = () => items.filter((item) => item.selected);
+  function persistDraft() {
+    clearTimeout(draftTimer);
+    if (!items.length || status.locale?.saveDrafts === false) return;
+    const id = draftId;
+    const events = drafts();
+    draftQueue = draftQueue
+      .catch(() => {})
+      .then(async () => {
+        const response = events.length
+          ? await calendarActions.saveDraft(id, events, "syllabus")
+          : await calendarActions.completeDraft(id);
+        if (response?.ok === false)
+          $("review-note").textContent = "Draft recovery failed. Download an .ics copy before closing.";
+      })
+      .catch(() => {
+        $("review-note").textContent = "Draft recovery unavailable. Download an .ics copy before closing.";
+      });
+  }
+  const queueDraft = () => {
+    clearTimeout(draftTimer);
+    draftTimer = window.setTimeout(persistDraft, 250);
+  };
+  window.addEventListener("pagehide", persistDraft);
 
   /** The picked items as events, labeled with the course. */
   function drafts() {
     const course = $("course-input").value;
-    return selected().map((item) => ({ ...syllabus.toDraft(item, course), suggestedCategory: undefined }));
+    const zone = $("syllabus-zone").value;
+    return SnapCal.localePreferences.apply(
+      selected().map((item) => ({
+        ...syllabus.toDraft(item, course),
+        timeZone: zone || status.locale?.timeZone || "",
+        suggestedCategory: undefined,
+      })),
+      status.locale
+    );
+  }
+  function lockReview(locked) {
+    $("syllabus-review").setAttribute("aria-busy", String(locked));
+    for (const control of $("syllabus-review").querySelectorAll("input,select,textarea,button")) {
+      if (locked) disabledBeforeSave.set(control, control.disabled);
+      control.disabled = locked || disabledBeforeSave.get(control) === true;
+    }
+    if (!locked) {
+      disabledBeforeSave.clear();
+      const empty = selected().length === 0;
+      $("syllabus-add").disabled = empty || recoveryRequired;
+      $("syllabus-ics").disabled = empty;
+      $("syllabus-tabs").disabled = empty;
+    }
   }
 
   function renderFilters() {
@@ -105,6 +157,7 @@
       });
       title.addEventListener("input", () => {
         item.title = title.value.trim() || item.kindLabel;
+        queueDraft();
       });
       const when = item.allDay
         ? item.endDate !== item.date
@@ -140,14 +193,18 @@
     const count = selected().length;
     $("syllabus-count").textContent =
       `${items.length} ${items.length === 1 ? "date" : "dates"} found · ${count} picked`;
-    $("syllabus-add").disabled = count === 0;
+    $("syllabus-add").disabled = count === 0 || saving || recoveryRequired;
     $("syllabus-ics").disabled = count === 0;
     $("syllabus-tabs").disabled = count === 0;
+    // The main way to add them is the filled button: one-click save when connected, otherwise the .ics file.
+    $("syllabus-ics").classList.toggle("primary", !status.connected);
+    $("syllabus-ics").classList.toggle("ghost", status.connected);
     if (status.connected) {
       $("syllabus-add").hidden = false;
-      $("syllabus-add").textContent = `Add ${count} to Google Calendar`;
+      $("syllabus-add").textContent = `Save ${count} to Calendar`;
       $("syllabus-tabs").hidden = true;
-      $("review-note").textContent = "Each gets your reminder preset for its category. You can undo it right after.";
+      $("review-note").textContent =
+        `Destination: ${status.email || "connected account"} · ${status.preferences.calendarId}. Undo and progress are available in Saved work.`;
     } else {
       // Without one-click add, an .ics file imports everything at once.
       $("syllabus-add").hidden = true;
@@ -159,6 +216,7 @@
         " to add them all with one click."
       );
     }
+    queueDraft();
   }
 
   function render() {
@@ -169,12 +227,16 @@
 
   /** Lists the items found in a syllabus's text. */
   async function show(text) {
-    items = syllabus.findItems(text).map((item) => ({ ...item }));
+    status = await calendarActions.calendarStatus();
+    draftId = crypto.randomUUID();
+    recoveryRequired = false;
+    items = SnapCal.dateParser
+      .withDateOrder(status.locale?.dateOrder || "auto", () => syllabus.findItems(text))
+      .map((item) => ({ ...item }));
     if (items.length === 0) {
       setStatus("No dates found. Check that the schedule has days like “Oct 14” or “10/14”.");
       return;
     }
-    status = await calendarActions.calendarStatus();
     if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(text);
     filter = "all";
     setStatus(`Found ${items.length} dates. Pick the ones you want on the right.`);
@@ -213,17 +275,35 @@
   }
 
   async function addAll() {
+    if (saving || recoveryRequired) return;
     const events = drafts();
     if (events.length === 0) return;
     $("syllabus-add").disabled = true;
+    saving = true;
+    lockReview(true);
+    persistDraft();
     try {
-      const result = await calendarActions.sendToCalendar(events, "syllabus");
+      const result = await calendarActions.sendToCalendar(events, "syllabus", {
+        saveOnly: true,
+        expectedEmail: status.email || "",
+        calendarId: status.preferences.calendarId,
+        onProgress: (progress) => {
+          $("review-note").textContent =
+            `${progress.completed} of ${progress.total} saved. Progress is also in Saved work.`;
+        },
+      });
+      clearTimeout(draftTimer);
+      await draftQueue;
+      await calendarActions.completeDraft(draftId);
+      items = [];
       $("syllabus-review").hidden = true;
       hooks.onDone(result);
     } catch (error) {
+      if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code)) recoveryRequired = true;
       $("review-note").textContent = error.message;
     } finally {
-      $("syllabus-add").disabled = false;
+      saving = false;
+      lockReview(false);
     }
   }
 
@@ -247,6 +327,86 @@
   }
 
   // ---------- Wiring ----------
+  $("syllabus-zone").append(new Option("Device/default time zone", ""));
+  $("syllabus-zone").addEventListener("change", queueDraft);
+  $("course-input").addEventListener("input", queueDraft);
+  for (const group of SnapCal.timeZones.groupedTimeZones())
+    for (const entry of group.zones) $("syllabus-zone").append(new Option(entry.label, entry.id));
+  $("exclude-holidays").addEventListener("click", () => {
+    const input = $("holiday-dates")
+      .value.split(/[\s,]+/)
+      .filter(Boolean);
+    if (
+      input.some(
+        (date) =>
+          !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          Number.isNaN(Date.parse(date)) ||
+          new Date(date).toISOString().slice(0, 10) !== date
+      )
+    ) {
+      $("holiday-status").textContent = "Use valid YYYY-MM-DD dates separated by commas.";
+      return;
+    }
+    let excluded = 0;
+    for (const item of items)
+      if (input.some((date) => date >= item.date && date <= (item.endDate || item.date))) {
+        item.selected = false;
+        excluded++;
+      }
+    render();
+    $("holiday-status").textContent = `${excluded} scheduled item(s) excluded.`;
+  });
+  $("review-class").addEventListener("click", async () => {
+    try {
+      const classes = await calendarActions.parseText($("class-schedule").value);
+      if (!classes.length || classes.some((event) => !event.repeat || !event.date || !event.title.trim()))
+        throw new Error("Include a class name, repeating weekdays, times, start date and term end date.");
+      const holidays = $("holiday-dates")
+        .value.split(/[\s,]+/)
+        .filter(Boolean);
+      if (
+        holidays.some(
+          (date) =>
+            !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            Number.isNaN(Date.parse(date)) ||
+            new Date(date).toISOString().slice(0, 10) !== date
+        )
+      )
+        throw new Error("Use valid YYYY-MM-DD holiday dates.");
+      const zone = $("syllabus-zone").value || status.locale?.timeZone || SnapCal.timeZones.browserTimeZone();
+      for (const event of classes) {
+        if (!event.repeat.until) throw new Error("Add a term end date, for example 'until December 10, 2026'.");
+        event.timeZone = zone;
+        if (holidays.length)
+          event.recurrenceRules = [
+            SnapCal.recurrence.toRRule(event.repeat, { date: event.date, allDay: event.allDay, timeZone: zone }),
+            ...holidays.map((date) =>
+              event.allDay
+                ? `EXDATE;VALUE=DATE:${date.replaceAll("-", "")}`
+                : `EXDATE;TZID=${zone}:${date.replaceAll("-", "")}T${event.startTime.replace(":", "")}00`
+            ),
+          ];
+      }
+      $("syllabus-review").hidden = true;
+      let added = false;
+      await SnapCal.eventPanel.openEventPanel(await calendarActions.withCategories(classes), {
+        source: "text",
+        foundText: true,
+        calendar: await calendarActions.calendarStatus(),
+        container: $("card-slot"),
+        onSubmit: async (events, options) => {
+          hooks.onDone(await calendarActions.sendToCalendar(events, "syllabus", options));
+          added = true;
+        },
+        findEarlierCopy: calendarActions.findEarlierCopy,
+        findConflicts: calendarActions.findConflicts,
+      });
+      // Cancelled: back to the list of dates.
+      if (!added && items.length) $("syllabus-review").hidden = false;
+    } catch (error) {
+      $("holiday-status").textContent = error.message;
+    }
+  });
 
   $("syllabus-file").addEventListener("change", (event) => {
     const [file] = event.target.files ?? [];
@@ -263,7 +423,7 @@
     event.preventDefault();
     const text = $("syllabus-text").value.trim();
     if (!text) return $("syllabus-text").focus();
-    show(text);
+    show(text).catch((error) => setStatus(error.message));
   });
   $("pick-upcoming").addEventListener("click", () => {
     for (const item of items) item.selected = !item.past && item.kind !== "class";
@@ -272,17 +432,28 @@
   $("syllabus-add").addEventListener("click", addAll);
   $("syllabus-ics").addEventListener("click", downloadIcs);
   $("syllabus-tabs").addEventListener("click", async () => {
+    if (saving || recoveryRequired) return;
+    saving = true;
+    lockReview(true);
     try {
-      hooks.onDone(await calendarActions.sendToCalendar(drafts(), "syllabus"));
+      hooks.onDone(await calendarActions.sendToCalendar(drafts(), "syllabus", { openOnly: true }));
+      clearTimeout(draftTimer);
+      await draftQueue;
+      await calendarActions.completeDraft(draftId);
+      items = [];
       $("syllabus-review").hidden = true;
     } catch (error) {
       $("review-note").textContent = error.message;
+    } finally {
+      saving = false;
+      lockReview(false);
     }
   });
 
   globalThis.SnapCal.syllabusMode = {
     readFile,
     show,
+    hasItems: () => items.length > 0,
     /** @param {typeof hooks} next */
     connect(next) {
       hooks = next;

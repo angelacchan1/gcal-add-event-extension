@@ -1,19 +1,24 @@
 /*
- * The global bar on every extension page (src/ui/app-nav.js): slim, frosted, always on top, with
- * the logo and Home on the left and the main places in the middle. Each page's own header (its
- * section tabs) sits underneath and sticks below it.
+ * The global bar on every extension page (src/ui/app-nav.js): slim, frosted, always on top. The logo
+ * (Home) is at the far left; the places, search, and the account are together at the right. It looks
+ * the same on every page: its own font and colors, never the page's.
  */
 :root {
   --app-nav-height: 48px;
 }
 /* Its own tokens, taken from the extension's theme (src/ui/theme.js); a page with other names maps them. */
-.app-nav {
+/* (The search panel opens outside the bar, so it gets the same tokens.) */
+.app-nav,
+.app-palette {
   --app-nav-ink: var(--text, #0b0d12);
   --app-nav-muted: var(--text-secondary, #3b404a);
   --app-nav-surface: var(--surface, #ffffff);
   --app-nav-hover: var(--surface-muted, #f3f4f6);
   --app-nav-line: var(--hairline, rgba(10, 13, 20, 0.08));
-  --app-nav-font: var(--font, -apple-system, BlinkMacSystemFont, sans-serif);
+  /* The system font: already loaded on every page, so the bar never changes shape while a page's fonts load. */
+  --app-nav-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.app-nav {
   position: sticky;
   top: 0;
   z-index: 100;
@@ -25,14 +30,15 @@
   backdrop-filter: saturate(180%) blur(20px);
   font-family: var(--app-nav-font);
 }
+/* The logo at the far left edge; everything else together at the far right edge. */
 .app-nav-inner {
   display: flex;
   align-items: center;
-  gap: 32px;
-  width: min(1280px, 100%);
+  gap: 16px;
+  width: 100%;
   height: 100%;
-  margin: 0 auto;
-  padding: 0 24px;
+  margin: 0;
+  padding: 0 clamp(16px, 2.5vw, 32px);
 }
 /* Pages style bare nav and a elements; the bar resets what it doesn't set itself. */
 .app-nav a {
@@ -55,8 +61,9 @@
 }
 .app-nav-links {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   margin-left: auto;
 }
@@ -64,8 +71,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
-  padding: 0 14px;
+  min-height: 34px;
+  padding: 0 12px;
   border-radius: 999px;
   color: var(--app-nav-muted);
   font-size: 13.5px;
@@ -80,17 +87,366 @@
   background: var(--app-nav-hover);
   color: var(--app-nav-ink);
 }
+/* The current page: darker text on a soft pill (quiet, like the rest of the bar). The same weight as the
+   others, so moving between pages never changes the links' widths. */
 .app-nav-links a[aria-current="page"] {
-  background: var(--app-nav-ink);
-  color: var(--app-nav-surface);
-  font-weight: 600;
+  background: var(--app-nav-hover);
+  color: var(--app-nav-ink);
+}
+.app-nav-menu-button {
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-nav-ink);
+  cursor: pointer;
+}
+.app-nav-menu-button .app-nav-icon {
+  width: 20px;
+  height: 20px;
+}
+.app-nav-menu-button:hover {
+  background: var(--app-nav-hover);
 }
 .app-nav-links a[hidden] {
   display: none;
 }
-.app-nav a:focus-visible {
-  outline: 2px solid #4285f4;
+.app-nav a:focus-visible,
+.app-nav button:focus-visible {
+  outline: 2px solid #1a73e8;
   outline-offset: 2px;
+}
+
+/* ---------- Search and account, on the right ---------- */
+.app-nav-tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--app-nav-line);
+}
+.app-nav-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 8px 0 12px;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-nav-surface) 60%, transparent);
+  color: var(--app-nav-muted);
+  font: 500 13px/1 var(--app-nav-font);
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.app-nav-search:hover {
+  background: var(--app-nav-hover);
+  color: var(--app-nav-ink);
+}
+/* The shortcut sits in the pill but outside the button (see app-nav.js). */
+.app-nav-search-pill {
+  position: relative;
+  display: inline-flex;
+}
+.app-nav-search-pill .app-nav-search {
+  padding-right: 52px;
+}
+.app-nav-search-pill kbd {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  padding: 3px 6px;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 6px;
+  background: var(--app-nav-surface);
+  color: var(--app-nav-muted);
+  font: 500 11px/1 var(--font-mono, ui-monospace, monospace);
+}
+.app-nav-icon {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.app-nav-account {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.app-nav .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* Signed out: "Sign in" as quiet text and "Sign up" as the filled button, side by side. */
+.app-nav-signin,
+.app-nav-signup {
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 13px/1 var(--app-nav-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 160ms,
+    transform 120ms;
+}
+.app-nav-signin {
+  padding: 0 12px;
+  background: transparent;
+  color: var(--app-nav-ink);
+}
+.app-nav-signin:hover {
+  background: var(--app-nav-hover);
+}
+/* Sign up is Google blue. */
+.app-nav-signup {
+  border-color: transparent;
+  background: light-dark(#1a73e8, #8ab4f8);
+  color: light-dark(#fff, #202124);
+}
+.app-nav-signup:hover {
+  background: light-dark(#1765cc, #aecbfa);
+}
+.app-nav-signin:active,
+.app-nav-signup:active {
+  transform: scale(0.97);
+}
+.app-nav-signin:disabled,
+.app-nav-signup:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+.app-nav-account:has(.app-nav-signup) {
+  gap: 4px;
+}
+.app-nav-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: #1a73e8;
+  cursor: pointer;
+}
+.app-nav-avatar > span[aria-hidden] {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--app-nav-surface);
+  color: var(--app-nav-ink);
+  font: 750 13px/1 var(--app-nav-font);
+}
+.app-nav-avatar[aria-expanded="true"] {
+  box-shadow: 0 0 0 4px color-mix(in srgb, #4285f4 30%, transparent);
+}
+.app-nav-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  min-width: 240px;
+  padding: 8px;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 16px;
+  background: var(--app-nav-surface);
+  box-shadow: 0 24px 64px -24px rgba(0, 0, 0, 0.45);
+}
+.app-nav-menu[hidden] {
+  display: none;
+}
+.app-nav-menu-who {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 8px 12px 12px;
+  border-bottom: 1px solid var(--app-nav-line);
+  color: var(--app-nav-ink);
+  font-size: 14px;
+}
+.app-nav-menu-who span {
+  color: var(--app-nav-muted);
+  font-size: 12.5px;
+}
+.app-nav .app-nav-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--app-nav-ink);
+  font: 600 14px/1.3 var(--app-nav-font);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.app-nav .app-nav-menu-item:hover,
+.app-nav .app-nav-menu-item:focus-visible {
+  background: var(--app-nav-hover);
+}
+.app-nav .app-nav-menu-item.danger {
+  color: light-dark(#b3261e, #f2b8b5);
+}
+.app-nav-toast {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 24px;
+  max-width: min(360px, calc(100vw - 32px));
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--app-nav-ink);
+  color: var(--app-nav-surface);
+  font: 500 13px/1.4 var(--app-nav-font);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.45);
+}
+.app-nav-toast[hidden] {
+  display: none;
+}
+
+/* The home page's own account buttons stay out of sight: the bar's identical controls press them. */
+[data-app-nav-account] {
+  display: none !important;
+}
+
+/* ---------- Search panel (⌘K) ---------- */
+.app-palette {
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - 120px));
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-nav-line);
+  border-radius: 20px;
+  background: var(--app-nav-surface);
+  color: var(--app-nav-ink);
+  font-family: var(--app-nav-font);
+  box-shadow: 0 40px 120px -30px rgba(0, 0, 0, 0.55);
+}
+.app-palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+.app-palette::backdrop {
+  background: rgb(0 0 0 / 30%);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+.app-palette-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--app-nav-line);
+  color: var(--app-nav-muted);
+}
+.app-palette-field .app-nav-icon {
+  width: 20px;
+  height: 20px;
+}
+.app-palette-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-nav-ink);
+  font: 500 18px/1.4 var(--app-nav-font);
+  outline: none;
+  box-shadow: none;
+}
+.app-palette-input:focus {
+  box-shadow: none;
+}
+.app-palette-list {
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+.app-palette-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.app-palette-option[aria-selected="true"] {
+  background: var(--app-nav-ink);
+  color: var(--app-nav-surface);
+}
+.app-palette-group {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.65;
+}
+.app-palette-empty,
+.app-palette-hint {
+  margin: 0;
+  padding: 12px 20px;
+  color: var(--app-nav-muted);
+  font-size: 13px;
+}
+.app-palette-hint {
+  border-top: 1px solid var(--app-nav-line);
+  font-size: 12px;
+}
+
+/* ---------- Moving between pages ----------
+   Newer Chrome cross-fades the page from one extension page to the next. The bar doesn't fade or move:
+   the new page's bar (the same, with the new page marked) simply takes its place. Older Chrome (and anyone
+   who prefers less motion) simply switches pages. */
+@view-transition {
+  navigation: auto;
+}
+.app-nav {
+  view-transition-name: app-nav;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+::view-transition-group(app-nav),
+::view-transition-new(app-nav) {
+  animation: none;
+}
+::view-transition-old(app-nav) {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }
 
 /* Things that stick to the top now stick under the global bar, and jumps to a section stop below it. */
@@ -110,6 +466,56 @@ html.has-app-nav {
   top: calc(var(--app-nav-height) + 20px);
 }
 
+/* Narrow windows: the places open from the menu button as a full sheet under the bar, in large type. */
+@media (max-width: 900px) {
+  .app-nav-menu-button {
+    display: inline-grid;
+  }
+  .app-nav-links {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+    max-width: none;
+    height: calc(100vh - var(--app-nav-height));
+    padding: 16px 24px 40px;
+    overflow-y: auto;
+    background: var(--app-nav-surface);
+  }
+  /* The places are in the menu, so search and the account move to the right edge themselves. */
+  .app-nav-tools {
+    margin-left: auto;
+    padding-left: 0;
+    border-left: 0;
+  }
+  .app-nav.sheet-open .app-nav-links {
+    display: flex;
+    animation: app-nav-sheet-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .app-nav-links a {
+    min-height: 56px;
+    padding: 0 12px;
+    border-radius: 14px;
+    color: var(--app-nav-ink);
+    font-size: 24px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+  html.app-nav-sheet-open {
+    overflow: hidden;
+  }
+}
+@keyframes app-nav-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
 @media (max-width: 720px) {
   .app-nav-inner {
     gap: 12px;
@@ -118,24 +524,50 @@ html.has-app-nav {
   .app-nav-brand span {
     display: none;
   }
-  /* The places stay one swipeable row (no hidden menu), so Home is always one tap away. */
-  .app-nav-links {
-    margin-left: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  /* Solid on phones, so menus that open as a sheet at the bottom of the screen can (a blurred bar would trap them). */
+  .app-nav {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--app-nav-surface);
   }
-  .app-nav-links::-webkit-scrollbar {
-    display: none;
+  .app-nav-tools {
+    gap: 6px;
   }
-  .app-nav-links a {
+  .app-nav-search {
+    padding: 0 9px;
+  }
+  .app-nav-toast {
+    right: 12px;
+  }
+}
+/* Very narrow phones: Sign in and Sign up get a little tighter, so the bar fits on one line. */
+@media (max-width: 380px) {
+  .app-nav-signin {
+    padding: 0 8px;
+  }
+  .app-nav-signup {
     padding: 0 12px;
   }
 }
+@media (max-width: 960px) {
+  .app-nav-search-label,
+  .app-nav-search-pill kbd {
+    display: none;
+  }
+  .app-nav-search-pill .app-nav-search {
+    padding: 0 9px;
+  }
+  .app-nav-search {
+    padding: 0 9px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .app-nav-links a {
+  .app-nav-links a,
+  .app-nav-search {
     transition: none;
+  }
+  .app-nav.sheet-open .app-nav-links {
+    animation: none;
   }
 }
 

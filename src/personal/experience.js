@@ -17,7 +17,7 @@
       className: "button ghost mobile-menu",
       type: "button",
       "aria-expanded": "false",
-      "aria-label": "Toggle navigation",
+      "aria-label": "Menu",
     },
     ["Menu"]
   );
@@ -33,92 +33,29 @@
     menu.setAttribute("aria-expanded", String(open));
   });
   nav.addEventListener("click", closeMenu);
-  const commands = /** @type {HTMLDialogElement} */ (
-    el("dialog", { className: "command-dialog", "aria-labelledby": "command-title" })
-  );
-  const commandSearch = el("input", {
-    type: "search",
-    placeholder: "Find a page or action",
-    "aria-label": "Search commands",
-  });
-  const commandList = el("div", { className: "command-list" });
-  const commandClose = el("button", { type: "button", className: "button ghost" }, ["Close"]);
-  commands.append(el("h2", { id: "command-title" }, ["Quick actions"]), commandSearch, commandList, commandClose);
-  document.body.append(commands);
-  function filterCommands() {
-    const query = commandSearch.value.toLowerCase().trim();
-    // Every page of both sections (the header shows only the current section's tabs). Signed out,
-    // the dashboard pages explain how to sign in.
-    const options = [...nav.querySelectorAll("button[data-view]")].map((tab) => ({
+  // This page's sections join the search in the top bar (⌘K, src/ui/app-nav.js): every page of both
+  // sections (the header shows only the current section's tabs). Signed out, the dashboard pages explain
+  // how to sign in.
+  globalThis.SnapCal.appNav?.registerCommands(() => [
+    ...[...nav.querySelectorAll("button[data-view]")].map((tab) => ({
       label: tab.textContent.trim(),
-      run: () => /** @type {HTMLElement} */ (tab).click(),
-    }));
-    options.push(
-      {
-        label: "Add from image or text",
-        run: () => {
-          location.href = "../import/import.html";
-        },
+      keywords: "section page home dashboard",
+      run: () => {
+        closeMenu();
+        /** @type {HTMLElement} */ (tab).click();
       },
-      {
-        label: "Explore capture methods",
-        run: () => {
-          /** @type {HTMLElement} */ (document.getElementById("tab-overview")).click();
-          document.getElementById("capture-title").focus();
-          document.getElementById("capture-title").scrollIntoView({ block: "start" });
-        },
-      }
-    );
-    const matches = options.filter((option) => option.label.toLowerCase().includes(query));
-    commandList.replaceChildren(
-      ...matches.map((option) => {
-        const button = el("button", { type: "button", className: "button ghost" }, [option.label]);
-        button.addEventListener("click", () => {
-          commands.close();
-          closeMenu();
-          option.run();
-        });
-        return button;
-      })
-    );
-    if (!matches.length) commandList.append(el("p", { className: "muted" }, ["No matching actions."]));
-  }
-  const commandButton = el(
-    "button",
+    })),
     {
-      type: "button",
-      className: "button ghost quick-actions-button",
-      "aria-label": "Open quick actions",
-      title: "Quick actions",
+      label: "Explore capture methods",
+      keywords: "how highlight screenshot image demo",
+      run: () => {
+        closeMenu();
+        /** @type {HTMLElement} */ (document.getElementById("tab-overview")).click();
+        document.getElementById("capture-title").focus();
+        document.getElementById("capture-title").scrollIntoView({ block: "start" });
+      },
     },
-    ["⌕"]
-  );
-  document.querySelector(".account-actions").prepend(commandButton);
-  function openCommands() {
-    commandSearch.value = "";
-    filterCommands();
-    commands.showModal();
-    commandSearch.focus();
-  }
-  commandButton.addEventListener("click", openCommands);
-  commandClose.addEventListener("click", () => commands.close());
-  commandSearch.addEventListener("input", filterCommands);
-  commandSearch.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      /** @type {HTMLElement} */ (commandList.querySelector("button"))?.focus();
-    }
-  });
-  document.addEventListener("keydown", (event) => {
-    if (
-      (event.metaKey || event.ctrlKey) &&
-      event.key.toLowerCase() === "k" &&
-      !document.querySelector("dialog[open]")
-    ) {
-      event.preventDefault();
-      openCommands();
-    }
-  });
+  ]);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && nav.classList.contains("menu-open")) {
       closeMenu();
@@ -525,7 +462,6 @@
   document.addEventListener("accountrecords", (event) => {
     records = /** @type {CustomEvent} */ (event).detail;
     renderHistory();
-    if (commands.open) filterCommands();
   });
   exportButton.addEventListener("click", () => {
     if (!records.length) return;

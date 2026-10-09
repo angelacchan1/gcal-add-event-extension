@@ -74,6 +74,15 @@
   function setDayFirst(value) {
     dayFirstNumbers = Boolean(value);
   }
+  function withDateOrder(order, read) {
+    const previous = dayFirstNumbers;
+    if (order !== "auto") dayFirstNumbers = order === "day-first";
+    try {
+      return read();
+    } finally {
+      dayFirstNumbers = previous;
+    }
+  }
 
   /**
    * Which of two numbers is the month: the only possible reading when one is over 12 ("14/10", "10/14"),
@@ -667,6 +676,7 @@
     findTimeRange,
     prefersDayFirst,
     setDayFirst,
+    withDateOrder,
     withColonTimes,
     addMinutes,
     minutesBetween,

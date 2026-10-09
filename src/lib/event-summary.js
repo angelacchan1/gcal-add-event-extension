@@ -46,12 +46,12 @@
 
   /**
    * @param {Partial<EventDraft>} event
-   * @param {{ now?: Date, locale?: string, userTimeZone?: string }} [options]
+   * @param {{ now?: Date, locale?: string, userTimeZone?: string, clock?: string }} [options]
    * @returns {{ when: string, local: string, relative: string, isPast: boolean, repeat: string }}
    */
   function summarizeEvent(
     event,
-    { now = new Date(), locale = undefined, userTimeZone = timeZones.browserTimeZone() } = {}
+    { now = new Date(), locale = undefined, userTimeZone = timeZones.browserTimeZone(), clock = "auto" } = {}
   ) {
     const empty = { when: "", local: "", relative: "", isPast: false, repeat: "" };
     if (!event?.date || !/^\d{4}-\d{2}-\d{2}$/.test(event.date)) return empty;
@@ -63,7 +63,8 @@
     let local = "";
 
     if (timed) {
-      const format = new Intl.DateTimeFormat(locale, DAY_TIME_FORMAT);
+      const timeFormat = { ...DAY_TIME_FORMAT, ...(clock === "auto" ? {} : { hour12: clock === "12" }) };
+      const format = new Intl.DateTimeFormat(locale, timeFormat);
       const start = wallClockDate(event.date, event.startTime);
       when = formatSpan(format, start, hasEnd ? wallClockDate(endDate, event.endTime) : null);
 
@@ -71,7 +72,7 @@
       if (zone && zone !== userTimeZone) {
         const startInstant = timeZones.zonedTimeToUtc(event.date, event.startTime, zone);
         when += ` ${timeZones.shortZoneName(zone, startInstant)}`;
-        const localFormat = new Intl.DateTimeFormat(locale, { ...DAY_TIME_FORMAT, timeZone: userTimeZone });
+        const localFormat = new Intl.DateTimeFormat(locale, { ...timeFormat, timeZone: userTimeZone });
         const endInstant = hasEnd ? timeZones.zonedTimeToUtc(endDate, event.endTime, zone) : null;
         local = `${formatSpan(localFormat, startInstant, endInstant)} your time`;
       }

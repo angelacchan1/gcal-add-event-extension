@@ -65,43 +65,56 @@
   let signInChecked = false; // true once the saved Google sign-in has been checked
   function selectView(view, addHistory = true) {
     if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
-    // My dashboard needs an account: say so plainly, rather than quietly showing Home instead.
-    const needsSignIn = WORKSPACE_VIEWS.includes(view) && !account;
-    $("dashboard-signin").hidden = !(needsSignIn && signInChecked);
-    if (needsSignIn) view = "overview";
+    // My dashboard (Planner, Activity) is its own section. Signed out, it's a page about signing in,
+    // never the home page with a note on top.
+    const workspace = WORKSPACE_VIEWS.includes(view);
+    const needsSignIn = workspace && !account;
     activeView = view;
     if (view !== "overview") stopPlayback();
-    document.querySelector("main").dataset.view = view;
+    // Home has no header of its own under the top bar (like apple.com); My dashboard has a title and its tabs.
+    document.body.dataset.section = workspace ? "dashboard" : "home";
+    document.querySelector("main").dataset.view = needsSignIn ? "signin" : view;
+    $("dashboard-signin").hidden = !needsSignIn;
+    // While the saved sign-in is still being checked, say so rather than offering to sign in.
+    $("dashboard-signin-button").disabled = $("dashboard-signup-button").disabled = needsSignIn && !signInChecked;
+    $("dashboard-signin-status").textContent = needsSignIn && !signInChecked ? "Checking your sign-in…" : "";
     $("overview-view").hidden = view !== "overview";
     $("about-view").hidden = view !== "about";
     $("support-view").hidden = view !== "support";
-    $("workspace-view").hidden = !account || !["planner", "activity"].includes(view);
+    $("workspace-view").hidden = !account || !workspace;
     $("planner-view").hidden = view !== "planner";
     $("activity-view").hidden = view !== "activity";
-    // The header's own tabs are the pages of the current section: Overview, About, and Support under
-    // Home; Dashboard and Activity under My dashboard.
-    const workspace = WORKSPACE_VIEWS.includes(view);
     document.querySelectorAll("[data-view][role='tab']").forEach((tab) => {
       const selected = tab.getAttribute("data-view") === view;
       tab.setAttribute("aria-selected", String(selected));
       tab.setAttribute("tabindex", selected ? "0" : "-1");
-      /** @type {HTMLElement} */ (tab).hidden = WORKSPACE_VIEWS.includes(tab.getAttribute("data-view")) !== workspace;
+      // The header shows My dashboard's two tabs, once signed in.
+      /** @type {HTMLElement} */ (tab).hidden = !WORKSPACE_VIEWS.includes(tab.getAttribute("data-view")) || !account;
     });
-    $("section-title").querySelector("strong").textContent = workspace ? "My dashboard" : "Home";
-    $("section-title").setAttribute("href", workspace ? "#planner" : "#overview");
-    if (["planner", "activity"].includes(view)) render();
+    $("section-title").querySelector("strong").textContent = "My dashboard";
+    $("section-title").setAttribute("href", "#planner");
+    if (workspace && account) render();
     const url = new URL(location.href);
     url.hash = view;
     if (addHistory && location.hash !== url.hash) history.pushState(null, "", url);
     else history.replaceState(null, "", url);
     globalThis.SnapCal.appNav?.refresh();
     requestAnimationFrame(positionIndicator);
-    document.title = `${view === "planner" ? "Dashboard" : view.charAt(0).toUpperCase() + view.slice(1)} · GCal Add Event`;
-    const panel = $(view === "planner" || view === "activity" ? "workspace-view" : `${view}-view`);
+    const titles = {
+      overview: "Home",
+      about: "About",
+      support: "Support",
+      planner: "My dashboard",
+      activity: "Activity",
+    };
+    document.title = `${needsSignIn ? "Sign in · My dashboard" : titles[view]} · GCal Add Event`;
+    const panel = needsSignIn ? $("dashboard-signin") : $(workspace ? "workspace-view" : `${view}-view`);
     enter(panel);
     if (view === "overview") {
       document.querySelectorAll(".product-heading > *").forEach((node, i) => enter(node, i * 65));
       enter(document.querySelector(".product-scene"), 220);
+    } else if (needsSignIn) {
+      document.querySelectorAll(".signin-hero > *, .signin-features > *").forEach((node, i) => enter(node, i * 55));
     } else {
       document.querySelectorAll(`#${view}-view .page-intro > *`).forEach((node, i) => enter(node, i * 65));
     }
@@ -769,8 +782,8 @@
       showError(error);
     } finally {
       signingIn = false;
-      $("sign-in").textContent = "Sign in with Google";
-      $("sign-up").textContent = "Sign up with Google";
+      $("sign-in").textContent = "Sign in";
+      $("sign-up").textContent = "Sign up";
       document.querySelector(".account-actions").setAttribute("aria-busy", "false");
       $("sign-in").disabled = false;
       $("sign-up").disabled = false;
@@ -778,6 +791,11 @@
       $("get-started").disabled = false;
     }
   }
+  // The top bar's account menu (the same on every page) also offers Home's own Preferences and Personalize.
+  globalThis.SnapCal.appNav?.registerAccountItems(() => [
+    { label: "Personalize dashboard", run: () => $("profile-button").click() },
+    { label: "Preferences", run: () => $("preferences-item").click() },
+  ]);
   $("sign-in").addEventListener("click", () => signIn());
   $("sign-up").addEventListener("click", () => signIn(true));
   $("connect-account").addEventListener("click", () => signIn());
@@ -791,16 +809,34 @@
   const firstView = activeView;
   window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
   $("dashboard-signin-button").addEventListener("click", () => signIn());
+  $("dashboard-signup-button").addEventListener("click", () => signIn(true));
   (async () => {
     let user = null;
     try {
       user = await globalThis.SnapCal.googleAuth.verify();
-    } finally {
+    } catch (error) {
+      // Checking failed (offline, server down): offer Sign in instead of "Checking your sign-in…" forever.
       signInChecked = true;
+      if (WORKSPACE_VIEWS.includes(activeView) && !account) selectView(activeView, false);
+      throw error;
     }
+    signInChecked = true;
     // Unless the person has already moved on: a link that names a page (Home, About, My dashboard)
     // opens that page, and with no page named, a signed-in person lands on their dashboard.
     if (user) await openAccount(user);
+    // Signed up from the top bar on another page: finish with the Personalize step, like Sign up here.
+    const params = new URLSearchParams(location.search);
+    if (params.has("signup")) {
+      params.delete("signup");
+      const clean = new URL(location.href);
+      clean.search = params.toString();
+      history.replaceState(null, "", clean);
+      if (account) {
+        selectView("planner", false);
+        $("profile-button").click();
+        return;
+      }
+    }
     if (activeView !== firstView) return;
     if (account) selectView(requestedView || "planner", false);
     else if (WORKSPACE_VIEWS.includes(requestedView)) selectView(requestedView, false);

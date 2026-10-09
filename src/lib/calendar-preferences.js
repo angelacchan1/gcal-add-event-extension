@@ -24,6 +24,7 @@
    *   calendarId: string,
    *   colorId: string,
    *   checkConflicts: boolean,
+   *   liveDuplicates: boolean,
    *   travel: { autoOn: boolean, minutes: number },
    *   reminders: Record<string, number[] | null>,
    * }} CalendarPreferences
@@ -35,6 +36,7 @@
     calendarId: "primary",
     colorId: "",
     checkConflicts: true,
+    liveDuplicates: false,
     travel: { autoOn: false, minutes: 15 },
     reminders: reminders.sanitizePresets(null),
   });
@@ -59,6 +61,7 @@
       calendarId,
       colorId: COLOR_IDS.includes(value.colorId) ? value.colorId : base.colorId,
       checkConflicts: typeof value.checkConflicts === "boolean" ? value.checkConflicts : base.checkConflicts,
+      liveDuplicates: value.liveDuplicates === true,
       travel: {
         autoOn: typeof travel.autoOn === "boolean" ? travel.autoOn : base.travel.autoOn,
         minutes: TRAVEL_MINUTES.includes(travel.minutes) ? travel.minutes : base.travel.minutes,

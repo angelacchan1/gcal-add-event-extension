@@ -165,3 +165,17 @@ textarea:focus {
     animation-duration: 2.4s !important;
   }
 }
+
+/* Text for screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* One accent word in a big headline ("Make it yours."): Google blue, lighter in dark mode. */
+.accent {
+  color: light-dark(#1a73e8, #8ab4f8);
+}

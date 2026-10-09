@@ -1,0 +1,10 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const manifest = require("../manifest.json");
+const packageFile = require("../package.json");
+if (manifest.version !== packageFile.version) throw new Error("Manifest and package versions must match.");
+execFileSync("npm", ["run", "package"], { stdio: "inherit" });
+const target = path.join("site/downloads", `gcal-add-event-extension-${manifest.version}.zip`);
+fs.copyFileSync("site/downloads/gcal-add-event-extension.zip", target);
+console.log(`Versioned release package: ${target}`);

@@ -53,4 +53,9 @@ module.exports = [
     files: ["tests/**/*.js", "scripts/**/*.js", "eslint.config.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "commonjs", globals: globals.node },
   },
+  {
+    // Playwright callbacks execute in the browser; their fixtures run in Node.
+    files: ["tests/e2e/**/*.js"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
 ];

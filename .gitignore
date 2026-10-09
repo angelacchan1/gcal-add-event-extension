@@ -5,3 +5,9 @@ node_modules/
 !.vscode/extensions.json
 site/downloads/*
 !site/downloads/gcal-add-event-extension.zip
+playwright-report/
+test-results/
+backups/
+.dev.vars
+server/.dev.vars
+server/.wrangler/

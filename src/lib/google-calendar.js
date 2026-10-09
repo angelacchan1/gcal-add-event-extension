@@ -19,6 +19,7 @@
   const timeZones = load("timeZones", "./time-zones.js");
   /** @type {typeof import("./reminders.js")} */
   const reminders = load("reminders", "./reminders.js");
+  const eventLinks = load("eventLinks", "./event-links.js");
 
   const API_BASE = "https://www.googleapis.com/calendar/v3";
   const USER_INFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo";
@@ -53,7 +54,7 @@
   class CalendarError extends Error {
     /**
      * @param {string} message
-     * @param {"auth"|"scope"|"setup"|"not-found"|"busy"|"network"|"invalid"|"other"} code
+     * @param {"auth"|"scope"|"setup"|"not-found"|"busy"|"network"|"invalid"|"other"|"exists"|"changed"} code
      */
     constructor(message, code) {
       super(message);
@@ -69,7 +70,7 @@
    *   timeZone: the user's zone, used when the event doesn't name one
    */
   function eventResource(event, { timeZone, colorId = "", reminders: reminderList = null }) {
-    const ready = calendarUrl.prepareEvent(event);
+    const ready = calendarUrl.prepareEvent(eventLinks.withMeetingLinks(event));
     if (!ready.date) throw new CalendarError("Pick a date before adding.", "invalid");
     const zone = ready.timeZone || timeZone;
 
@@ -85,7 +86,14 @@
     };
     if (ready.location) resource.location = ready.location;
     if (ready.details) resource.description = ready.details.slice(0, MAX_DESCRIPTION_LENGTH);
-    if (ready.repeat) {
+    if (Array.isArray(event.recurrenceRules) && event.recurrenceRules.length) {
+      resource.recurrence = event.recurrenceRules
+        .filter(
+          (line) => typeof line === "string" && /^(RRULE:|EXDATE[;:]|RDATE[;:])/.test(line) && !/[\r\n]/.test(line)
+        )
+        .slice(0, 50);
+    }
+    if (ready.repeat && !resource.recurrence) {
       resource.recurrence = [
         recurrence.toRRule(ready.repeat, { date: ready.date, allDay: ready.allDay, timeZone: zone }),
       ];
@@ -116,6 +124,9 @@
    * @param {any} body
    */
   function errorFor(status, body) {
+    if (status === 409) return new CalendarError("This event ID already exists.", "exists");
+    if (status === 412)
+      return new CalendarError("This event changed in Google Calendar. Reload it before updating.", "changed");
     const reason = body?.error?.errors?.[0]?.reason ?? body?.error?.status ?? "";
     if (status === 401)
       return new CalendarError("Google Calendar access expired. Connect it again in Settings.", "auth");
@@ -148,9 +159,9 @@
    * @param {typeof fetch} fetchImpl
    * @param {string} token
    * @param {string} url
-   * @param {{ method?: string, body?: unknown }} [options]
+   * @param {{ method?: string, body?: unknown, headers?: Record<string, string> }} [options]
    */
-  async function call(fetchImpl, token, url, { method = "GET", body } = {}) {
+  async function call(fetchImpl, token, url, { method = "GET", body, headers = {} } = {}) {
     let response;
     try {
       response = await fetchImpl(url, {
@@ -158,6 +169,7 @@
         headers: {
           Authorization: `Bearer ${token}`,
           ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...headers,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         credentials: "omit",
@@ -165,9 +177,13 @@
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch {
+      global.SnapCal?.serviceHealth?.report("calendar", 0);
       throw new CalendarError("Couldn't reach Google Calendar. Check your connection and try again.", "network");
     }
-    if (!response.ok) throw errorFor(response.status, await response.json().catch(() => null));
+    if (!response.ok) {
+      global.SnapCal?.serviceHealth?.report("calendar", response.status);
+      throw errorFor(response.status, await response.json().catch(() => null));
+    }
     return response.status === 204 ? null : response.json();
   }
 
@@ -184,6 +200,8 @@
     userInfoUrl = USER_INFO_URL,
   } = {}) {
     const pathFor = (calendarId) => calendarPath(calendarId).replace(API_BASE, base);
+    const eventPath = (calendarId, id) => `${pathFor(calendarId)}/events/${encodeURIComponent(id)}`;
+    const getEvent = (token, calendarId, id) => call(fetchImpl, token, eventPath(calendarId, id));
 
     return {
       /**
@@ -193,16 +211,103 @@
        * @returns {Promise<{ id: string, htmlLink: string, calendarId: string }>}
        */
       async insertEvent(token, calendarId, resource) {
-        const created = await call(fetchImpl, token, `${pathFor(calendarId)}/events`, {
-          method: "POST",
-          body: resource,
-        });
+        let created;
+        try {
+          created = await call(fetchImpl, token, `${pathFor(calendarId)}/events`, { method: "POST", body: resource });
+        } catch (error) {
+          if (
+            error.code !== "exists" ||
+            !resource.id ||
+            resource.extendedProperties?.private?.gcalAddEvent !== resource.id
+          )
+            throw error;
+          created = await getEvent(token, calendarId, resource.id);
+          if (created.status === "cancelled" || created.extendedProperties?.private?.gcalAddEvent !== resource.id)
+            throw error;
+        }
         if (!created?.id) throw new CalendarError("Google Calendar sent something unexpected.", "other");
         return {
           id: String(created.id),
           htmlLink: String(created.htmlLink ?? ""),
           calendarId: calendarId || "primary",
         };
+      },
+      getEvent,
+      async busyWindow(token, calendarIds, { start, end }, zone) {
+        const busy = [];
+        for (const calendarId of [...new Set(calendarIds)]) {
+          let pageToken = "";
+          for (let page = 0; page < 3; page++) {
+            const query = new URLSearchParams({
+              timeMin: start.toISOString(),
+              timeMax: end.toISOString(),
+              singleEvents: "true",
+              maxResults: "1000",
+              ...(pageToken ? { pageToken } : {}),
+            });
+            const response = await call(fetchImpl, token, `${pathFor(calendarId)}/events?${query}`);
+            for (const item of response.items || []) {
+              if (
+                item.status === "cancelled" ||
+                item.transparency === "transparent" ||
+                item.attendees?.some((person) => person.self && person.responseStatus === "declined")
+              )
+                continue;
+              const instant = (point) =>
+                point?.dateTime
+                  ? Date.parse(point.dateTime)
+                  : point?.date
+                    ? timeZones.zonedTimeToUtc(point.date, "00:00", zone).getTime()
+                    : NaN;
+              const a = instant(item.start);
+              const b = instant(item.end);
+              if (!Number.isFinite(a) || !Number.isFinite(b))
+                throw new CalendarError(
+                  "Calendar returned an unreadable busy time. No free-time suggestions are available.",
+                  "other"
+                );
+              busy.push({ start: a, end: b });
+            }
+            pageToken = response.nextPageToken;
+            if (!pageToken) break;
+            if (page === 2)
+              throw new CalendarError(
+                "Too many busy events to check safely. Choose a time in Google Calendar.",
+                "busy"
+              );
+          }
+        }
+        return busy;
+      },
+      async updateEvent(token, calendarId, id, resource, etag) {
+        if (!etag) throw new CalendarError("Reload the event before updating.", "changed");
+        return call(fetchImpl, token, eventPath(calendarId, id), {
+          method: "PATCH",
+          body: resource,
+          headers: { "If-Match": etag },
+        });
+      },
+      async findDuplicates(token, calendarId, event, zone) {
+        const ready = calendarUrl.prepareEvent(event);
+        const start = timeZones.zonedTimeToUtc(ready.date, "00:00", ready.timeZone || zone);
+        const end = timeZones.zonedTimeToUtc(dateParser.addDays(ready.date, 1), "00:00", ready.timeZone || zone);
+        const query = new URLSearchParams({
+          q: ready.title,
+          timeMin: start.toISOString(),
+          timeMax: end.toISOString(),
+          singleEvents: "true",
+          maxResults: "100",
+        });
+        const body = await call(fetchImpl, token, `${pathFor(calendarId)}/events?${query}`);
+        const name = (text) =>
+          String(text || "")
+            .normalize("NFKC")
+            .trim()
+            .toLowerCase()
+            .replace(/\s+/g, " ");
+        return (body.items || [])
+          .filter((item) => item.status !== "cancelled" && name(item.summary) === name(ready.title))
+          .map((item) => ({ id: item.id, htmlLink: item.htmlLink || "", title: item.summary }));
       },
 
       /**

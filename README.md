@@ -15,20 +15,19 @@ is needed; connecting Google Calendar for **one-click add** is optional.
   toolbar menu → **Image, text, or syllabus**, press **⌘V** in the menu, or type in **What's happening?** at the top
   of the menu ("Coffee with Sam Fri 3pm @ Libe Café"); it shows what it understood as you type.
 - **A whole syllabus:** drop the PDF or a screenshot on the **Syllabus** tab (or paste the schedule). Every exam,
-  quiz, deadline, and day off appears on a timeline to pick from, then **Add all** (or download one `.ics` file).
+  quiz, deadline, and day off appears on a timeline to pick from, then save the selected events to a connected Calendar (or download one `.ics` file).
 
 Text inside pictures is read with built-in **OCR** that runs on your computer. Event pages that publish their exact
 details (Eventbrite, Meetup, ticket sites, many university calendars) are used for exact times and places.
 
-Then check the card (title, start/end, time zone, repeat, location, **category**) → **Add to Calendar** → Google
+Then check the card (title, start/end, time zone, repeat, location, **category**) → **Open in Calendar** → Google
 Calendar opens pre-filled → **Save**. The card:
 
 - summarizes the event in plain English ("Fri, Oct 16, 7:00 – 9:00 PM EDT · in 12 days", plus your own time for
   events in another zone);
-- lists anything to **check before adding** (no date, a guessed AM/PM, an end before the start, a past date), and
-  still lets you **Add anyway**, so you never hit a dead end;
+- lists anything to **check before adding** (a guessed AM/PM, an end before the start, a past date). A title and valid date are required;
 - warns if you **already added** the event;
-- finds every event in a **list** (add them one by one or **Add all**);
+- finds every event in a **list** (review them individually, then **Save all** or **Open all in Calendar**);
 - remembers your **category corrections** for similar events;
 - marks **unsure** dates and times in amber when the text mentions others, with a button to switch to them;
 - lets you **drag the Starts/Ends labels** sideways (or use the arrow keys) to move times in 15-minute steps;
@@ -38,7 +37,7 @@ Calendar opens pre-filled → **Save**. The card:
 
 ### One-click add (optional)
 
-Connect Google Calendar on the **Settings** page (toolbar menu → Settings) and **Add** puts the event straight into
+Connect Google Calendar on the **Settings** page (toolbar menu → Settings) and **Save to Calendar** puts the event straight into
 your calendar: no tab to check and save. The card then lets you pick the **calendar** and **color**, shows the
 category's **reminders** (exams get a day's and an hour's notice by default; change them per category in Settings),
 warns about **conflicts** ("You have Chem lab then"), and an **Added · Undo · Open** toast follows. Quick add in the
@@ -51,13 +50,25 @@ Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** l
 
 **Review and edit** opens an editable draft before Google Calendar. **Direct to Google Calendar** skips that draft
 when an event name and a valid date are found. By default, press **Save** in Google Calendar.
-With optional **one-click add** connected in Settings, events save automatically instead.
+Direct always opens the Google Calendar website, even when optional API saving is connected. You still press **Save** there. **Save to Calendar** is a separate action on the review card after connecting Calendar.
 Direct is available for highlighted text and screenshot regions, not uploaded images. Missing required details show
 a message rather than opening the draft. In **Preferences**, choose the default duration and whether a start time is required.
 
 The image/text import page includes local saved templates and **Export .ics**. Setup checklist progress and
 reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions with Review/Direct paths;
 its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
+
+### Recovery and import tools
+
+**Settings → Saved work & privacy** collects unfinished drafts, batch progress, persistent receipts, Undo, and local data controls. Drafts and batch journals expire after 7 days (cleaned on next use); receipts expire after 30 days. These contain parsed event details on this device, not on the dashboard server. Draft recovery can be disabled; save journals and receipts still remain locally for safe recovery and Undo until deleted or expired. Opening a Calendar tab produces an **Opened** receipt, never a false save confirmation.
+
+API batches record their original event IDs before sending. Safe resume verifies the original account and IDs, avoiding another copy after an uncertain response. Failed batches attempt rollback; uncertain cleanup is clearly marked. Undo lasts 30 minutes and only deletes extension-created IDs. Receipts also offer **Edit saved event** using Google's ETag protection; recurring series are edited in Google Calendar.
+
+Import `.ics` files (up to 150 events/2 MB) and review before saving. Recurrence rules and exclusions are preserved; unsupported custom-time-zone recurring files, second-precision times and detached exceptions are rejected with guidance rather than silently changed. Guest lists and alarms are not imported, extension reminder settings apply, and no invitations are sent. Images can be rotated, cropped and contrast-adjusted before local OCR. English is bundled; Spanish/French/German models download on demand, are integrity checked, and can be removed in Settings. OCR language selection improves text recognition; it does not guarantee natural-language date parsing in every language.
+
+Settings offers numeric date order, summary time display, default duration/time zone, optional live Calendar duplicate checks and optional source-page attribution. Review cards can suggest alternative times after checking the destination and primary calendars; availability may change. Existing meeting URLs are preserved in notes, not replaced with newly generated conference rooms. Syllabus review includes bulk time zones, holiday exclusions and repeating-class review.
+
+For private service status, encrypted backups, verified restoration, dependency checks, beta/release procedures and account-level cost alert setup, see [OPERATIONS.md](OPERATIONS.md). Manual accessibility checks are in [ACCESSIBILITY.md](ACCESSIBILITY.md). Provider billing alerts, public OAuth verification and off-site backup scheduling still require account-level configuration.
 
 A one-page **website** (a scroll story, a feature grid, a live playground running the real parser, and install
 steps) and a **privacy page** live in [`site/`](site/).
@@ -112,14 +123,14 @@ flowchart LR
 
 ### What you need
 
-| Tool                                      | Needed for                 | How to get it                                                                                                                                                                                      |
-| ----------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Google Chrome** 123 or newer            | running the extension      | [google.com/chrome](https://www.google.com/chrome/). To check your version, open `chrome://settings/help`.                                                                                         |
-| **A GitHub account** with access          | downloading the code       | Free at [github.com/signup](https://github.com/signup). The repo is private, so you also need an invite (step 1).                                                                                  |
-| **Visual Studio Code**                    | opening and editing code   | [code.visualstudio.com](https://code.visualstudio.com/). On Mac, drag it into **Applications**.                                                                                                    |
-| **Git**                                   | downloading the code       | **Mac:** open **Terminal**, run `git --version`, and if macOS offers to install developer tools, click **Install**. **Windows:** [git-scm.com](https://git-scm.com/download/win), default options. |
-| **Node.js** 20 or newer (the LTS version) | running the tests (step 5) | [nodejs.org](https://nodejs.org/). Not needed just to use or test the extension.                                                                                                                   |
-| **A Google account**                      | seeing the Calendar result | Sign in to Google in Chrome so Google Calendar can open.                                                                                                                                           |
+| Tool                             | Needed for                            | How to get it                                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Google Chrome** 123 or newer   | running the extension                 | [google.com/chrome](https://www.google.com/chrome/). To check your version, open `chrome://settings/help`.                                                                                         |
+| **A GitHub account** with access | downloading the code                  | Free at [github.com/signup](https://github.com/signup). The repo is private, so you also need an invite (step 1).                                                                                  |
+| **Visual Studio Code**           | opening and editing code              | [code.visualstudio.com](https://code.visualstudio.com/). On Mac, drag it into **Applications**.                                                                                                    |
+| **Git**                          | downloading the code                  | **Mac:** open **Terminal**, run `git --version`, and if macOS offers to install developer tools, click **Install**. **Windows:** [git-scm.com](https://git-scm.com/download/win), default options. |
+| **Node.js** 22 or newer          | running tests and backup verification | [nodejs.org](https://nodejs.org/). Not needed just to use or test the extension.                                                                                                                   |
+| **A Google account**             | seeing the Calendar result            | Sign in to Google in Chrome so Google Calendar can open.                                                                                                                                           |
 
 ### Step 1: Get access to the repo
 
@@ -296,6 +307,7 @@ terminal. Then click ↻ on the extension in `chrome://extensions` (and run `npm
 | Add the event              | **Add to Calendar** (or **Add anyway** with warnings), or **Cmd/Ctrl+Enter**                                   |
 | Cancel / move the card     | **Esc** / drag it by its blue header                                                                           |
 | Go back Home               | The bar at the top of every page: the logo or **Home** (toolbar menu: the logo or **Home**)                    |
+| Find any page or action    | **⌘K** (Windows: **Ctrl+K**) or **Search** in the bar at the top of any page                                   |
 | Open the dashboard (admin) | **Admin** in the bar at the top of any page, or right-click the toolbar icon → **Analytics dashboard (admin)** |
 
 ### Categories
@@ -379,17 +391,20 @@ be used to get around the passcode.
 
 ### What's stored (all in this browser, `chrome.storage.local`)
 
-| Data                                      | Contents                                                                                                                      |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images.     |
-| "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                          |
-| Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                 |
-| Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                    |
-| Usage count (`usageReporter`)             | a random install ID, the last day the count was sent, and that day's feature flags; deleted when the count is turned off      |
-| Google session (`chrome.storage.session`) | admin's browser only, until the browser closes or they sign out: the Google sign-in used for the Users section                |
-| Calendar settings (`calendarPreferences`) | tab or one-click, calendar, color, reminder presets per category, travel time; `calendarConnected` once Calendar is connected |
-| Recent (`chrome.storage.session`)         | the popup's last five added events (title, day, time, place, link); in memory, gone when Chrome closes                        |
-| Undo list (`chrome.storage.session`)      | IDs of events one-click add created in the last 30 minutes, so Undo can't delete anything else                                |
+| Data                                      | Contents                                                                                                                                                 |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images.                                |
+| "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                                                     |
+| Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                                            |
+| Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                                               |
+| Usage count (`usageReporter`)             | a random install ID, the last day the count was sent, and that day's feature flags; deleted when the count is turned off                                 |
+| Google session (`chrome.storage.session`) | admin's browser only, until the browser closes or they sign out: the Google sign-in used for the Users section                                           |
+| Calendar settings (`calendarPreferences`) | tab or one-click, calendar, color, reminder presets per category, travel time; `calendarConnected` once Calendar is connected                            |
+| Recent (`chrome.storage.session`)         | the popup's last five added events (title, day, time, place, link); in memory, gone when Chrome closes                                                   |
+| Undo list (`chrome.storage.local`)        | IDs of events API saving created in the last 30 minutes; available after restart, with the same account                                                  |
+| Recovery (`eventRecovery`)                | Parsed drafts/batch journals (7 days), receipts with account/calendar/event IDs and parsed details (30 days). Local only; clear in Saved work & privacy. |
+| Locale (`localePreferences`)              | Date order, clock display, duration/time zone, source attribution, draft recovery and OCR language.                                                      |
+| Service diagnostics (`serviceHealth`)     | Service name, status code, day and count only; expires after 7 days on next use.                                                                         |
 
 Records saved by older versions (which also held titles, sites, and times) are rewritten without them when the
 extension updates. Fingerprints use SHA-256 with a random per-browser salt, so they can't be turned back into titles.
@@ -413,9 +428,8 @@ npm run usage-server -- https://gcal-add-event-usage.YOUR-SUBDOMAIN.workers.dev
 ```
 
 Reload the extension. To disable counting, run `npm run usage-server -- off`. The server keeps no request logs and
-deletes anonymous day-by-day rows after 90 days. To stop fake counts, it accepts at most 60 pings a minute from one
-connection (counted in memory for that minute, never stored); `wrangler.toml` has an optional, commented-out
-Cloudflare rate limiter for extra protection. Personal account history is separate and can be cleared from
+deletes anonymous day-by-day rows after 90 days. Request limits are described under
+[Server abuse protection](#server-abuse-protection). Personal account history is separate and can be cleared from
 **My dashboard > Personalize**.
 
 ### The Users tab (product analytics)
@@ -588,7 +602,9 @@ src/ui/theme.js                 Colors (light and dark), fonts, corners, and sha
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
 src/ui/base.css                 Shared look for the popup and image page
 src/ui/insights.css             Heatmap, stat-card trend lines, smooth tab changes (both dashboards)
-src/ui/app-nav.js, app-nav.css  The bar at the top of every page: Home, Add event, My dashboard, Settings (Admin for admins)
+src/ui/app-nav.js, app-nav.css  The bar at the top of every page: Home, Add event, My dashboard, Settings (Admin for admins),
+                                search (⌘K), the account, and page-to-page transitions
+src/ui/components.css           Shared buttons, cards, rows, switches, links, section switcher, empty states (<body class="ui">)
 src/ui/navigation.css           Account button and panels, one-row headers, the phone tab bar (both dashboards)
 src/ui/popover.js               Small dropdown panels (Esc, click outside, focus)
 site/                           Homepage (index.html, home.css, home.js), privacy page (extension-nav.js gives it the
@@ -631,11 +647,13 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 
 ## Development
 
-Requires Node.js 20+.
+Requires Node.js 22+.
 
 ```bash
 npm install          # dev tools (ESLint, Prettier, TypeScript) and the OCR packages
 npm test             # unit tests (including the accuracy guards)
+npx playwright install chromium  # install the browser once for local UI checks
+npm run test:e2e      # 15 browser suites, desktop + mobile; no live Google login needed
 npm run accuracy     # accuracy report on the tuning set (add -- --holdout or -- --all)
 npm run typecheck    # TypeScript check of all the JavaScript
 npm run lint         # ESLint
@@ -647,7 +665,35 @@ npm run package      # zip the extension into site/downloads/
 npm run usage-server -- <address|off>   # point the usage count at your server, or turn it off
 ```
 
-GitHub Actions runs `npm run check` and the accuracy report on every push to `main` (`.github/workflows/ci.yml`).
+GitHub Actions runs `npm run check`, the accuracy report, and the browser suites on pushes and pull requests
+(`.github/workflows/ci.yml`). Browser failures upload screenshots and traces. See [browser testing](tests/e2e/README.md)
+for the fixtures and what still needs a real installed-extension check.
+
+### Welcome and wrong-read reports
+
+A fresh install opens a dedicated welcome page with pinning instructions, the actual assigned shortcut, and a
+practice event for tomorrow. Practice opens the real editable card but never saves an event automatically.
+Updates do not reopen the welcome page. You can revisit `src/welcome/welcome.html` inside the extension.
+
+**Report a wrong read** on the review card opens a public GitHub issue draft only after consent. Users can edit
+or remove captured text before opening it. GitHub receives the approved text when the draft opens; users must
+submit the issue on GitHub for the owner to receive a report. No screenshots or Google tokens are attached.
+
+### Server abuse protection
+
+The Worker limits usage pings to 60 per minute per connection, protected requests to 600 per minute per connection
+before Google authentication, and account requests to 600 per minute per verified account. These permit a 150-event
+syllabus import and Undo with room for sign-in and refresh, while blocking rapid floods. Responses use HTTP 429 with
+`Retry-After: 60`.
+
+The Cloudflare bindings are configured in `server/wrangler.toml`; activate them by deploying from `server/` with
+`npx wrangler@latest deploy`. No separate application or database migration is needed; changes to the limits take
+effect when you deploy again. Request bodies are bounded by actual bytes, and a failed rate-limit binding does
+not silently allow traffic. Connection keys are hashed and rotated each minute; IP addresses are not saved in D1.
+
+These limits are per Cloudflare location, not globally exact quotas. Distributed or low-rate attackers can still
+fake anonymous installs: usage counts are untrusted telemetry, not proof of unique people. A Cloudflare WAF rate-limit
+rule on a custom domain can add another layer. [Cloudflare rate-limit documentation](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/).
 
 ## Roadmap
 

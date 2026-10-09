@@ -1,0 +1,32 @@
+# Browser checks
+
+The old temporary, machine-specific scripts have been consolidated into 15 maintained Playwright suites.
+Paths resolve from the repo; there is no dependency on a developer's temporary folder or Chrome installation.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+The runner starts and stops a loopback-only static server. It checks desktop (1440px) and mobile (390px) Chromium.
+GitHub Actions installs Chromium and runs these tests alongside unit checks, saving failure screenshots and traces.
+For a locally installed Chrome, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path.
+
+Suites cover public navigation, capture selectors/carousels, Review/Direct walkthroughs and pause, Google login UI,
+cancelled consent, dashboard gates, planner/activity details, account-switch races, templates/ICS export, opt-in
+wrong-read reports, welcome/practice, popup validation, Calendar settings, admin tabs/menus, and site/privacy assets.
+
+## Boundaries
+
+Google identity, the account server, and Chrome extension APIs are deterministic fixtures. No real account is used
+and no event is saved to Google. The real parser, UI scripts, fonts, assets, and review card run in the browser.
+The closed shadow root is opened only by the test fixture so Playwright can inspect the real card.
+Production keeps the closed root. Tests never submit a GitHub issue.
+
+New-user profile setup is checked on desktop, where Sign up is visible; the phone layout uses the shared Sign in
+flow. Reduced motion keeps most UI checks deterministic; the pause test enables animation explicitly.
+
+Real Google OAuth consent, Cloudflare deployment, first-install Chrome behavior, screenshot capture, OCR recognition,
+cross-origin iframes, and actual Calendar inserts/Undo still require installed-extension/manual integration testing.
+Passing these tests does not guarantee unrestricted Google access or zero production bugs.

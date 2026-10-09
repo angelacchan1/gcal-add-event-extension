@@ -17,6 +17,7 @@
   function addEvent(calendar, event) {
     if (!calendarUrl.canOpenDirectly(event)) throw new Error("Add an event name and valid date before exporting.");
     const params = new URL(calendarUrl.buildCalendarUrl(event)).searchParams;
+    const ready = calendarUrl.prepareEvent(event);
     const item = new ICAL.Component("vevent");
     calendar.addSubcomponent(item);
     item.updatePropertyWithValue("uid", `${crypto.randomUUID()}@gcal-add-event`);
@@ -33,11 +34,16 @@
       if (params.get("ctz") && value.length > 8 && !value.endsWith("Z"))
         item.getFirstProperty(name).setParameter("tzid", params.get("ctz"));
     });
-    item.updatePropertyWithValue("summary", params.get("text"));
-    item.updatePropertyWithValue("description", params.get("details") || "");
-    item.updatePropertyWithValue("location", params.get("location") || "");
+    item.updatePropertyWithValue("summary", ready.title);
+    item.updatePropertyWithValue("description", ready.details || "");
+    item.updatePropertyWithValue("location", ready.location || "");
     const rule = params.get("recur");
-    if (rule?.startsWith("RRULE:")) item.updatePropertyWithValue("rrule", ICAL.Recur.fromString(rule.slice(6)));
+    if (event.recurrenceRules?.length) {
+      for (const line of event.recurrenceRules) {
+        if (/^(RRULE:|EXDATE[;:]|RDATE[;:])/.test(line) && !/[\r\n]/.test(line))
+          item.addProperty(ICAL.Property.fromString(line));
+      }
+    } else if (rule?.startsWith("RRULE:")) item.updatePropertyWithValue("rrule", ICAL.Recur.fromString(rule.slice(6)));
     for (const minutes of Array.isArray(event.reminders) ? event.reminders : []) {
       const alarm = new ICAL.Component("valarm");
       alarm.updatePropertyWithValue("action", "DISPLAY");

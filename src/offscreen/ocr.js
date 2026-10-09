@@ -8,6 +8,7 @@
  */
 (function () {
   "use strict";
+  const SnapCal = globalThis.SnapCal;
 
   const VENDOR_URL = chrome.runtime.getURL("vendor/tesseract/");
   const IDLE_SHUTDOWN_MS = 60_000;
@@ -15,20 +16,30 @@
   let workerPromise = null;
   let activeJobs = 0;
   let idleTimer = null;
+  let workerLanguage = "eng";
+  /** @type {Promise<any>} */
+  let recognitionQueue = Promise.resolve();
 
-  function startWorker() {
-    return Tesseract.createWorker("eng", Tesseract.OEM.LSTM_ONLY, {
+  async function startWorker(language) {
+    if (language !== "eng") await SnapCal.ocrLanguages.seedCache(language);
+    return Tesseract.createWorker(language, Tesseract.OEM.LSTM_ONLY, {
       workerPath: `${VENDOR_URL}worker.min.js`,
       corePath: `${VENDOR_URL}tesseract-core-simd-lstm.wasm.js`,
       langPath: `${VENDOR_URL}lang`,
       workerBlobURL: false,
       gzip: true,
-      cacheMethod: "none", // the model ships with the extension; no need to copy it into IndexedDB
+      cacheMethod: language === "eng" ? "none" : "readOnly",
+      cachePath: SnapCal.ocrLanguages.TESSERACT_CACHE,
     });
   }
 
-  function getWorker() {
-    workerPromise ??= startWorker().catch((error) => {
+  async function getWorker(language) {
+    if (workerLanguage !== language) {
+      await (await workerPromise?.catch(() => null))?.terminate();
+      workerPromise = null;
+      workerLanguage = language;
+    }
+    workerPromise ??= startWorker(language).catch((error) => {
       workerPromise = null; // let the next request try again
       throw error;
     });
@@ -47,11 +58,11 @@
    * @param {string} imageDataUrl
    * @returns {Promise<{ text: string, confidence: number }>}
    */
-  async function recognize(imageDataUrl) {
+  async function recognize(imageDataUrl, language) {
     clearTimeout(idleTimer);
     activeJobs += 1;
     try {
-      const worker = await getWorker();
+      const worker = await getWorker(language);
       const { data } = await worker.recognize(imageDataUrl);
       return { text: data.text ?? "", confidence: data.confidence ?? 0 };
     } finally {
@@ -63,7 +74,12 @@
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.target !== "offscreen" || message.type !== "OCR_RECOGNIZE") return false;
 
-    recognize(message.dataUrl)
+    clearTimeout(idleTimer);
+    const work = recognitionQueue.then(() =>
+      recognize(message.dataUrl, ["eng", "spa", "fra", "deu"].includes(message.language) ? message.language : "eng")
+    );
+    recognitionQueue = work.catch(() => {});
+    work
       .then((result) => sendResponse({ ok: true, ...result }))
       .catch((error) => sendResponse({ ok: false, error: error?.message ?? String(error) }));
     return true; // keep the channel open for the async response

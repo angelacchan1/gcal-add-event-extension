@@ -15,6 +15,7 @@
 importScripts(
   "lib/date-parser.js",
   "lib/time-zones.js",
+  "lib/scheduling.js",
   "lib/recurrence.js",
   "lib/categories.js",
   "lib/fingerprints.js",
@@ -23,8 +24,13 @@ importScripts(
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js",
+  "lib/event-links.js",
   "lib/reminders.js",
   "lib/calendar-preferences.js",
+  "lib/locale-preferences.js",
+  "lib/recovery-store.js",
+  "lib/ocr-languages.js",
+  "lib/service-health.js",
   "lib/google-calendar.js",
   "lib/calendar-auth.js",
   "lib/travel.js",
@@ -67,6 +73,11 @@ const usage = createUsage();
 const calendarPrefs = calendarPreferences.createPreferencesStore(chrome.storage.local);
 const calendarAccess = calendarAuth.createCalendarAuth(/** @type {any} */ (chrome.identity));
 const calendarClient = googleCalendar.createClient();
+const recovery = globalThis.SnapCal.recoveryStore.createStore(chrome.storage.local);
+const LOCALE_KEY = globalThis.SnapCal.localePreferences.KEY;
+const localeSettings = async () =>
+  globalThis.SnapCal.localePreferences.sanitize((await chrome.storage.local.get(LOCALE_KEY))[LOCALE_KEY]);
+const runningJobs = new Set();
 // The popup's Recent list lives in memory (session storage) and is gone when Chrome closes.
 const recent = recentCaptures.createRecentCaptures(chrome.storage.session);
 
@@ -129,6 +140,7 @@ const CONTENT_SCRIPTS = [
   "src/lib/alternatives.js",
   "src/lib/categories.js",
   "src/lib/calendar-url.js",
+  "src/lib/event-links.js",
   "src/lib/reminders.js",
   "src/lib/google-calendar.js",
   "src/lib/travel.js",
@@ -137,6 +149,7 @@ const CONTENT_SCRIPTS = [
   "vendor/calendar/ical.js",
   "src/lib/calendar-export.js",
   "src/lib/settings.js",
+  "src/lib/locale-preferences.js",
   "src/lib/calendar-actions.js",
   "src/lib/structured-data.js",
   "src/lib/selection-geometry.js",
@@ -267,8 +280,7 @@ function openDashboard() {
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     reportUsage(false);
-    // A first look at what it does and how to start (the Home page's capture walkthrough).
-    chrome.tabs.create({ url: chrome.runtime.getURL("src/personal/personal.html#overview") }).catch(() => {});
+    chrome.tabs.create({ url: chrome.runtime.getURL("src/welcome/welcome.html") }).catch(() => {});
   }
 
   // Older versions kept titles, sites, and times in analytics, and readable words in learned
@@ -373,7 +385,8 @@ async function handleOcr(message) {
     throw new Error("No image to read.");
   }
   await ensureOffscreenDocument();
-  const response = await chrome.runtime.sendMessage({ target: "offscreen", type: "OCR_RECOGNIZE", dataUrl });
+  const language = (await localeSettings()).ocrLanguage;
+  const response = await chrome.runtime.sendMessage({ target: "offscreen", type: "OCR_RECOGNIZE", dataUrl, language });
   if (!response?.ok) throw new Error(response?.error ?? "Couldn't read the text in the image.");
   return { text: response.text, confidence: response.confidence };
 }
@@ -404,14 +417,15 @@ function dayLink(isoDate) {
  * @param {string} link where the event can be seen in Google Calendar
  * @returns {Promise<EventRecord | null>}
  */
-async function logAdded(event, source, suggestedCategory, link, { oneClick = false } = {}) {
+async function logAdded(event, source, suggestedCategory, link, { oneClick = false, recordId = "" } = {}) {
   if (!event || typeof event !== "object") return null;
   // The anonymous count learns only which feature was used ("syllabus", "one-click"), never the event.
   reportUsage(true, [source in INPUT_TYPE_BY_SOURCE && source, "added", oneClick && "oneClick"]);
   // Only the date, event date, category, and capture type are kept (see analytics.js).
   const record = analytics.createRecord(event, { inputType: INPUT_TYPE_BY_SOURCE[source] });
+  if (recordId) record.id = recordId;
   try {
-    await store.addRecord(record);
+    await store.addRecords([record]);
     await addedEvents.remember(event, record.addedOn);
     if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session())) {
       await globalThis.SnapCal.googleAuth.api("/v1/me/events", {
@@ -448,6 +462,15 @@ async function handleOpenCalendar(message, sender) {
   // Logging an added event also counts the day's use (with which feature); a travel block only counts the use.
   if (message.kind === "travel") reportUsage(true);
   else await logAdded(message.event, message.source, message.suggestedCategory, dayLink(message.event?.date));
+  if (message.kind !== "travel" && message.event)
+    await recovery.receipt({
+      mode: "opened",
+      events: [globalThis.SnapCal.recoveryStore.cleanEvent(message.event)],
+      created: [],
+      email: "",
+      calendarId: "",
+      link: message.url,
+    });
 }
 
 // ---------- One-click add (Google Calendar API) ----------
@@ -478,7 +501,9 @@ async function isCalendarConnected() {
 async function handleCalendarStatus() {
   const preferences = await calendarPrefs.get();
   const connected = preferences.addMode === "direct" && (await isCalendarConnected());
-  return { preferences, connected, calendars: connected ? await listCalendars().catch(() => []) : [] };
+  const locale = await localeSettings();
+  const account = connected ? await handleCalendarAccount() : { email: "", calendars: [] };
+  return { preferences, connected, email: account.email, calendars: account.calendars, locale };
 }
 
 /** The connected account and its calendars, for the settings page. */
@@ -527,22 +552,48 @@ async function handleCalendarConflicts(message) {
   return { message: googleCalendar.conflictMessage(conflicts, { timeZone }), count: conflicts.length };
 }
 
-/** @param {Array<{ id: string, calendarId: string }>} created */
-async function rememberUndoable(created) {
+/** @param {Array<{ id: string, calendarId: string }>} created @param {string} email */
+async function rememberUndoable(created, email) {
   const now = Date.now();
-  const stored = (await chrome.storage.session.get(UNDO_KEY))[UNDO_KEY];
+  const stored = (await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY];
   const kept = (Array.isArray(stored) ? stored : []).filter((entry) => now - entry.at < UNDO_WINDOW_MS);
-  await chrome.storage.session.set({
-    [UNDO_KEY]: [...kept, ...created.map(({ id, calendarId }) => ({ id, calendarId, at: now }))].slice(-500),
+  await chrome.storage.local.set({
+    [UNDO_KEY]: [...kept, ...created.map(({ id, calendarId }) => ({ id, calendarId, email, at: now }))].slice(-500),
   });
 }
 
 /**
  * Adds events with one click: each into the chosen calendar, with its category's reminders, its color,
  * and its travel block. Everything is checked before anything is added.
- * @param {{ events?: unknown, source?: string, calendarId?: unknown, colorId?: unknown }} message
+ * @param {{ events?: unknown, source?: string, calendarId?: unknown, colorId?: unknown, jobId?: string, expectedEmail?: string }} message
  */
 async function handleAddEvents(message) {
+  const id = typeof message.jobId === "string" ? message.jobId : crypto.randomUUID();
+  if (runningJobs.has(id)) throw new Error("This batch is already saving. See Saved work for progress.");
+  if (runningJobs.size >= 5) throw new Error("Five batches are already saving. Wait for one to finish.");
+  runningJobs.add(id);
+  try {
+    return await runAddEvents({ ...message, jobId: id });
+  } finally {
+    runningJobs.delete(id);
+  }
+}
+
+async function runAddEvents(message) {
+  if (!(await isCalendarConnected()))
+    throw Object.assign(new Error("Connect Google Calendar in Settings before saving."), { code: "auth" });
+  const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token));
+  if (!email) throw new Error("Couldn't verify the destination account. Reconnect Calendar.");
+  if (message.expectedEmail && message.expectedEmail !== email)
+    throw Object.assign(
+      new Error("The destination Google account changed. Reopen review to confirm it before saving."),
+      { code: "auth" }
+    );
+  const existing = (await recovery.list()).jobs.find((job) => job.id === message.jobId);
+  if (existing && existing.email !== email)
+    throw new Error("Reconnect the account that started this batch before resuming.");
+  if (existing?.state === "saved")
+    return { created: existing.created, recordIds: existing.recordIds, jobId: existing.id };
   const events = Array.isArray(message.events) ? message.events.slice(0, MAX_EVENTS_PER_ADD) : [];
   if (events.length === 0) throw new Error("Nothing to add.");
   const preferences = await calendarPrefs.get();
@@ -553,54 +604,135 @@ async function handleAddEvents(message) {
     ? /** @type {string} */ (message.colorId)
     : preferences.colorId;
 
-  const plans = events.map((event) => {
-    const minutes = Number(event?.travelMinutes);
-    const block = minutes > 0 ? travel.travelEvent(event, Math.min(minutes, 240)) : null;
-    return {
-      event,
-      resource: googleCalendar.eventResource(event, {
-        timeZone,
-        colorId,
-        reminders: reminders.remindersFor(event?.category, preferences.reminders),
-      }),
-      travel: block && googleCalendar.eventResource(block, { timeZone, colorId: TRAVEL_COLOR_ID, reminders: [0] }),
-      created: null,
-      travelCreated: null,
-    };
-  });
+  const plans =
+    existing?.plans ??
+    events.map((raw) => {
+      const event = globalThis.SnapCal.recoveryStore.cleanEvent(raw);
+      if (!calendarUrl.canOpenDirectly(event))
+        throw new Error("Every event needs a title and valid date before saving.");
+      const minutes = Number(event?.travelMinutes);
+      const block = minutes > 0 ? travel.travelEvent(event, Math.min(minutes, 240)) : null;
+      return {
+        event,
+        resource: googleCalendar.eventResource(event, {
+          timeZone,
+          colorId,
+          reminders: reminders.remindersFor(event?.category, preferences.reminders),
+        }),
+        travel: block && googleCalendar.eventResource(block, { timeZone, colorId: TRAVEL_COLOR_ID, reminders: [0] }),
+        created: null,
+        travelCreated: null,
+      };
+    });
 
   // Known IDs let cleanup find even an insert whose response timed out.
   const attempted = [];
   for (const plan of plans) {
-    plan.resource.id = crypto.randomUUID().replaceAll("-", "");
-    if (plan.travel) plan.travel.id = crypto.randomUUID().replaceAll("-", "");
+    if (existing?.state === "failed") {
+      plan.resource.id = crypto.randomUUID().replaceAll("-", "");
+      if (plan.travel) plan.travel.id = crypto.randomUUID().replaceAll("-", "");
+    }
+    plan.resource.id ||= crypto.randomUUID().replaceAll("-", "");
+    plan.resource.extendedProperties = { private: { gcalAddEvent: plan.resource.id } };
+    if (plan.travel) {
+      plan.travel.id ||= crypto.randomUUID().replaceAll("-", "");
+      plan.travel.extendedProperties = { private: { gcalAddEvent: plan.travel.id } };
+    }
   }
+  const job = {
+    id: message.jobId,
+    at: Date.now(),
+    email,
+    calendarId: existing?.calendarId ?? calendarId,
+    source: message.source,
+    plans,
+    state: "saving",
+    completed: 0,
+    total: plans.length,
+    created: [],
+    recordIds: [],
+  };
+  const destination = job.calendarId;
+  const checkpoint = async () => {
+    job.completed = plans.filter((plan) => plan.created && (!plan.travel || plan.travelCreated)).length;
+    await recovery.putJob(job);
+  };
+  await checkpoint();
   try {
     // A retry after an expired token skips whatever was already added.
     await calendarAccess.withToken(async (token) => {
       for (const plan of plans) {
+        if (existing && plan.status !== "checked") {
+          for (const [key, resource] of [
+            ["created", plan.resource],
+            ["travelCreated", plan.travel],
+          ]) {
+            if (!resource) continue;
+            try {
+              const live = await calendarClient.getEvent(token, destination, resource.id);
+              if (live.status === "cancelled" || live.extendedProperties?.private?.gcalAddEvent !== resource.id)
+                throw new Error("An original event was changed or deleted. Check Calendar before retrying.");
+              plan[key] = { id: live.id, calendarId: destination, htmlLink: live.htmlLink || "" };
+            } catch (error) {
+              if (error.code !== "not-found") throw error;
+              plan[key] = null;
+            }
+          }
+          plan.status = "checked";
+          await checkpoint();
+        }
         if (!plan.created) {
-          attempted.push({ id: plan.resource.id, calendarId });
-          plan.created = await calendarClient.insertEvent(token, calendarId, plan.resource);
+          attempted.push({ id: plan.resource.id, calendarId: destination });
+          plan.status = "saving";
+          await checkpoint();
+          plan.created = await calendarClient.insertEvent(token, destination, plan.resource);
+          await checkpoint();
         }
         if (plan.travel && !plan.travelCreated) {
-          attempted.push({ id: plan.travel.id, calendarId });
-          plan.travelCreated = await calendarClient.insertEvent(token, calendarId, plan.travel);
+          attempted.push({ id: plan.travel.id, calendarId: destination });
+          plan.travelCreated = await calendarClient.insertEvent(token, destination, plan.travel);
         }
+        plan.status = "saved";
+        await checkpoint();
       }
     });
   } catch (error) {
     if (!attempted.length) throw error;
     let cleanupFailed = false;
-    for (const item of attempted) {
+    const cleanup = [
+      ...new Map(
+        plans
+          .flatMap((plan) =>
+            [
+              plan.created,
+              plan.travelCreated,
+              ...attempted.filter((item) => item.id === plan.resource.id || item.id === plan.travel?.id),
+            ].filter(Boolean)
+          )
+          .map((item) => [item.id, item])
+      ).values(),
+    ];
+    for (const item of cleanup) {
       try {
         await calendarAccess.withToken((token) => calendarClient.deleteEvent(token, item.calendarId, item.id));
       } catch {
         cleanupFailed = true;
       }
     }
+    for (const plan of plans) {
+      plan.status = cleanupFailed ? "uncertain" : "not-saved";
+      if (!cleanupFailed) {
+        plan.created = null;
+        plan.travelCreated = null;
+      }
+    }
+    job.state = cleanupFailed ? "needs-check" : "failed";
+    job.error = cleanupFailed
+      ? "Cleanup could not be confirmed. Resume checks the original IDs; it does not create new copies."
+      : "Partial saves were removed. You can retry this batch.";
+    await checkpoint();
     if (cleanupFailed) {
-      await rememberUndoable(attempted);
+      await rememberUndoable(attempted, email);
       throw Object.assign(
         new Error(
           "Some events may have been saved. Check Google Calendar and remove partial saves before retrying. " +
@@ -614,18 +746,36 @@ async function handleAddEvents(message) {
     });
   }
   const created = plans.flatMap((plan) => [plan.created, plan.travelCreated].filter(Boolean));
-  await rememberUndoable(created);
+  await rememberUndoable(created, email);
 
   const records = [];
   for (const plan of plans) {
     const record = await logAdded(plan.event, message.source, plan.event?.suggestedCategory, plan.created.htmlLink, {
       oneClick: true,
+      recordId: plan.resource.id,
     });
     if (record) records.push(record.id);
   }
+  job.state = "saved";
+  job.created = created;
+  job.recordIds = records;
+  await recovery.receipt({
+    id: job.id,
+    mode: "saved",
+    email,
+    calendarId: destination,
+    created: plans.flatMap((plan) => [
+      { ...plan.created, label: plan.event.title },
+      ...(plan.travelCreated ? [{ ...plan.travelCreated, label: plan.travel.summary }] : []),
+    ]),
+    recordIds: records,
+    events: plans.map((plan) => globalThis.SnapCal.recoveryStore.cleanEvent(plan.event)),
+  });
+  await checkpoint();
   return {
     created: created.map(({ id, calendarId: calendar, htmlLink }) => ({ id, calendarId: calendar, htmlLink })),
     recordIds: records,
+    jobId: job.id,
   };
 }
 
@@ -634,7 +784,21 @@ async function handleAddEvents(message) {
  * @param {{ created?: unknown, recordIds?: unknown, events?: unknown }} message
  */
 async function handleUndoAdd(message) {
-  const stored = (await chrome.storage.session.get(UNDO_KEY))[UNDO_KEY];
+  if (!(await isCalendarConnected())) throw new Error("Reconnect Calendar before Undo.");
+  const receipts = (await recovery.list()).receipts;
+  const owningReceipts = receipts.filter(
+    (receipt) =>
+      receipt.mode === "saved" &&
+      receipt.created?.some(
+        (item) => Array.isArray(message.created) && message.created.some((entry) => entry.id === item.id)
+      )
+  );
+  if (owningReceipts.length) {
+    const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token));
+    if (owningReceipts.some((receipt) => email !== receipt.email))
+      throw new Error("Reconnect the account shown on this receipt before Undo.");
+  }
+  const stored = (await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY];
   const undoable = (Array.isArray(stored) ? stored : []).filter((entry) => Date.now() - entry.at < UNDO_WINDOW_MS);
   const requested = Array.isArray(message.created) ? message.created : [];
   const toDelete = requested.filter((item) =>
@@ -642,19 +806,32 @@ async function handleUndoAdd(message) {
   );
   if (toDelete.length !== requested.length)
     throw new Error("This can no longer be undone. Delete it in Google Calendar.");
+  const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token));
+  if (
+    toDelete.some((item) => {
+      const proof = undoable.find((entry) => entry.id === item.id && entry.calendarId === item.calendarId);
+      return proof.email
+        ? proof.email !== email
+        : !owningReceipts.some(
+            (receipt) =>
+              receipt.email === email &&
+              receipt.created.some((entry) => entry.id === item.id && entry.calendarId === item.calendarId)
+          );
+    })
+  )
+    throw new Error("Reconnect the original destination account before Undo.");
   await calendarAccess.withToken(async (token) => {
     for (const item of toDelete) await calendarClient.deleteEvent(token, item.calendarId, item.id);
   });
-  await chrome.storage.session.set({
+  await chrome.storage.local.set({
     [UNDO_KEY]: undoable.filter((entry) => !toDelete.some((item) => item.id === entry.id)),
   });
+  await recovery.undo(toDelete);
 
-  const recordIds = new Set(
-    (Array.isArray(message.recordIds) ? message.recordIds : []).filter((id) => typeof id === "string")
-  );
+  const recordIds = new Set(owningReceipts.flatMap((receipt) => receipt.recordIds || []));
   try {
     await store.removeWhere((record) => recordIds.has(record.id));
-    for (const event of Array.isArray(message.events) ? message.events.slice(0, MAX_EVENTS_PER_ADD) : []) {
+    for (const event of owningReceipts.flatMap((receipt) => receipt.events || [])) {
       await addedEvents.forget(event);
       await recent.forget(event);
     }
@@ -683,11 +860,81 @@ async function handleSuggestCategories(message) {
 
 /**
  * When the same event (title and date) was added before, if it was.
- * @param {{ title?: unknown, date?: unknown }} message
+ * @param {{ title?: unknown, date?: unknown, calendarId?: string }} message
  */
 async function handleCheckDuplicate(message) {
   const match = await addedEvents.find({ title: asTitle(message.title), date: message.date });
+  const preferences = await calendarPrefs.get();
+  if (preferences.liveDuplicates && message.date && message.title && (await isCalendarConnected())) {
+    const copies = await calendarAccess.withToken((token) =>
+      calendarClient.findDuplicates(
+        token,
+        typeof message.calendarId === "string" ? message.calendarId : preferences.calendarId,
+        { title: asTitle(message.title), date: message.date, allDay: true },
+        timeZones.browserTimeZone()
+      )
+    );
+    if (copies.length) return { addedOn: match?.addedOn ?? "calendar", inCalendar: true };
+  }
   return { addedOn: match?.addedOn ?? null };
+}
+
+async function recoveryMessage(message, sender) {
+  if (!isExtensionPage(sender)) throw new Error("Open Saved work in the extension to manage stored data.");
+  if (message.type === "RECOVERY_LIST") {
+    const state = await recovery.list();
+    return { ...state, jobs: state.jobs.map((job) => ({ ...job, running: runningJobs.has(job.id) })) };
+  }
+  if (message.type === "RECOVERY_CLEAR") {
+    if (runningJobs.size) throw new Error("Wait for the active Calendar saves to finish before deleting local data.");
+    await recovery.clear();
+    return {};
+  }
+  if (message.type === "DRAFT_DELETE") {
+    await recovery.deleteDraft(message.id);
+    return {};
+  }
+  if (message.type === "BATCH_DELETE") {
+    if (runningJobs.has(message.id)) throw new Error("This batch is still saving.");
+    await recovery.deleteJob(message.id);
+    return {};
+  }
+  if (message.type === "BATCH_RESUME") {
+    const job = (await recovery.list()).jobs.find((entry) => entry.id === message.id);
+    if (!job) throw new Error("This batch has expired.");
+    return handleAddEvents({
+      jobId: job.id,
+      events: job.plans.map((plan) => plan.event),
+      source: job.source,
+      calendarId: job.calendarId,
+    });
+  }
+  if (message.type === "EVENT_LOAD" || message.type === "EVENT_UPDATE") {
+    if (!(await isCalendarConnected())) throw new Error("Reconnect Calendar before updating an event.");
+    const receipt = (await recovery.list()).receipts.find((entry) => entry.id === message.receiptId && !entry.undone);
+    const event = receipt?.created?.find((entry) => entry.id === message.id);
+    if (!event) throw new Error("Only extension-created events in save history can be edited here.");
+    const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token));
+    if (receipt.email !== email) throw new Error("Reconnect the account shown on this receipt.");
+    const live = await calendarAccess.withToken((token) => calendarClient.getEvent(token, event.calendarId, event.id));
+    if (live.extendedProperties?.private?.gcalAddEvent !== event.id || live.status === "cancelled")
+      throw new Error("This event was deleted or is not an extension-created event.");
+    if (message.type === "EVENT_LOAD") return { event: live };
+    if (live.recurrence?.length || live.recurringEventId)
+      throw new Error("Edit recurring series directly in Google Calendar.");
+    if (!calendarUrl.canOpenDirectly(message.event) || calendarUrl.checkEvent(message.event).length)
+      throw new Error("Correct the event title, date and time before updating.");
+    const changes = googleCalendar.eventResource(message.event, { timeZone: timeZones.browserTimeZone() });
+    delete changes.reminders; // Preserve notifications and other settings changed in Calendar.
+    changes.description = message.event.details || "";
+    changes.location = message.event.location || "";
+    delete changes.recurrence; // Recurring series must be edited in Calendar, not overwritten by the simple editor.
+    await calendarAccess.withToken((token) =>
+      calendarClient.updateEvent(token, event.calendarId, event.id, changes, message.etag)
+    );
+    return {};
+  }
+  return {};
 }
 
 /**
@@ -745,6 +992,66 @@ async function handleCapture(sender) {
 }
 
 const MESSAGE_HANDLERS = {
+  LOCAL_HEALTH: async (message, sender) => {
+    if (isExtensionPage(sender)) globalThis.SnapCal.serviceHealth.report(message.service, message.status);
+    return {};
+  },
+  CALENDAR_ALTERNATIVES: async (message) => {
+    if (!(await isCalendarConnected())) throw new Error("Connect Calendar to check free times.");
+    const preferences = await calendarPrefs.get();
+    const zone = message.event?.timeZone || timeZones.browserTimeZone();
+    const window = googleCalendar.eventWindow(message.event, zone);
+    if (!window || message.event.repeat || message.event.recurrenceRules?.length)
+      throw new Error("Free-time suggestions are for individual timed events. Review recurring series in Calendar.");
+    const busy = await calendarAccess.withToken((token) =>
+      calendarClient.busyWindow(
+        token,
+        [typeof message.calendarId === "string" ? message.calendarId : preferences.calendarId, "primary"],
+        { start: window.start, end: new Date(window.end.getTime() + 8 * 3600000) },
+        zone
+      )
+    );
+    return { alternatives: globalThis.SnapCal.scheduling.alternatives(message.event, busy, window, zone) };
+  },
+  OCR_LANGUAGES: async (_message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage languages in Settings.");
+    return { installed: await globalThis.SnapCal.ocrLanguages.installed() };
+  },
+  OCR_DOWNLOAD: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage languages in Settings.");
+    await globalThis.SnapCal.ocrLanguages.download(message.language);
+    return {};
+  },
+  OCR_REMOVE: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage languages in Settings.");
+    await globalThis.SnapCal.ocrLanguages.remove(message.language);
+    const prefs = await localeSettings();
+    if (prefs.ocrLanguage === message.language)
+      await chrome.storage.local.set({ [LOCALE_KEY]: { ...prefs, ocrLanguage: "eng" } });
+    await closeOffscreenDocument();
+    return {};
+  },
+  RECOVERY_LIST: recoveryMessage,
+  RECOVERY_CLEAR: recoveryMessage,
+  BATCH_DELETE: recoveryMessage,
+  DRAFT_DELETE: recoveryMessage,
+  BATCH_RESUME: recoveryMessage,
+  EVENT_LOAD: recoveryMessage,
+  EVENT_UPDATE: recoveryMessage,
+  JOB_PROGRESS: async (message) => {
+    const job = (await recovery.list()).jobs.find((entry) => entry.id === message.id);
+    return { progress: job ? { completed: job.completed, total: job.total, state: job.state } : null };
+  },
+  DRAFT_SAVE: async (message) => {
+    if (!(await localeSettings()).saveDrafts) return { draft: null };
+    return {
+      draft: await recovery.saveDraft(message.id, Array.isArray(message.events) ? message.events : [], message.source),
+    };
+  },
+  DRAFT_COMPLETE: async (message) => {
+    await recovery.deleteDraft(message.id);
+    return {};
+  },
   GET_DIRECT_PREFERENCES: async () => ({
     preferences: (await chrome.storage.local.get("directPreferences")).directPreferences ?? {},
   }),
@@ -775,6 +1082,24 @@ const MESSAGE_HANDLERS = {
   },
   OPEN_DASHBOARD: async () => {
     await openDashboard();
+    return {};
+  },
+  // The top bar's Sign in and Sign out, on pages without their own account controls (src/ui/app-nav.js).
+  AUTH_SIGN_IN: async (_message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Sign in from one of the extension's pages.");
+    return { user: await globalThis.SnapCal.googleAuth.signIn() };
+  },
+  AUTH_SIGN_OUT: async (_message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Sign out from one of the extension's pages.");
+    await globalThis.SnapCal.googleAuth.signOut();
+    return {};
+  },
+  // The card on a website can't link to an extension page (Chrome blocks it), so it asks for one here.
+  OPEN_SAVED_WORK: async (_message, sender) => {
+    await chrome.tabs.create({
+      url: chrome.runtime.getURL("src/workspace/workspace.html"),
+      index: sender.tab?.index === undefined ? undefined : sender.tab.index + 1,
+    });
     return {};
   },
 };

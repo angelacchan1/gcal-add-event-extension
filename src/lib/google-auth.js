@@ -24,14 +24,21 @@
     }
   }
   async function request(path, token, init = {}) {
+    const service = path === "/v1/auth/me" ? "login" : "worker";
+    const report = (status) =>
+      chrome.runtime?.sendMessage?.({ type: "LOCAL_HEALTH", service, status })?.catch(() => {});
     const response = await fetch(`${server()}${path}`, {
       ...init,
       headers: { ...init.headers, Authorization: `Bearer ${token}` },
       credentials: "omit",
       cache: "no-store",
       signal: AbortSignal.timeout(15000),
+    }).catch((error) => {
+      report(0);
+      throw error;
     });
     if (!response.ok) {
+      report(response.status);
       const body = await response.json().catch(() => ({}));
       if (response.status === 401 && (await session())?.token === token) {
         await chrome.storage.session.remove(SESSION_KEY);

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Service status · GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <script src="../lib/settings.js"></script>
+    <script src="../ui/theme.js"></script>
+    <script src="../ui/apply-theme.js"></script>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="../ui/app-nav.css" />
+    <link rel="stylesheet" href="../ui/login-gate.css" />
+    <link rel="stylesheet" href="../workspace/workspace.css" />
+  </head>
+  <body>
+    <script src="../ui/app-nav.js"></script>
+    <main id="operations" hidden>
+      <header>
+        <p class="muted">Admin · operations</p>
+        <h1>Service status</h1>
+        <div class="actions">
+          <button id="refresh" class="button primary" type="button">Refresh status</button
+          ><a href="dashboard.html">Back to admin dashboard</a>
+        </div>
+      </header>
+      <p id="ops-status" role="status" aria-live="polite"></p>
+      <p id="ops-error" role="alert" hidden></p>
+      <section>
+        <h2>Alerts</h2>
+        <ul id="alerts"></ul>
+      </section>
+      <section>
+        <h2>Observed service requests</h2>
+        <p id="coverage" class="muted"></p>
+        <div id="service-rows"></div>
+      </section>
+      <section>
+        <h2>This browser</h2>
+        <p class="muted">
+          Local failures retained for 7 days. No captured text, tokens, account names, or URLs are logged.
+        </p>
+        <div id="local-health"></div>
+      </section>
+      <section>
+        <h2>Usage, costs & quotas</h2>
+        <p>Provider dashboards remain the source of truth for billable usage. No billing feed is configured.</p>
+        <div class="actions">
+          <a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare usage & billing</a
+          ><a
+            href="https://console.cloud.google.com/apis/api/calendar-json.googleapis.com/quotas"
+            target="_blank"
+            rel="noopener"
+            >Calendar API quotas</a
+          ><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">OAuth status</a>
+        </div>
+      </section>
+      <section>
+        <h2>Recovery & releases</h2>
+        <p>
+          Run <code>npm run backup</code> before server migrations. Restore verification runs against isolated SQLite
+          databases, never the production database.
+        </p>
+        <a
+          href="https://github.com/angelacchan1/gcal-add-event-extension/blob/main/OPERATIONS.md"
+          target="_blank"
+          rel="noopener"
+          >Operations & emergency release procedure</a
+        >
+      </section>
+    </main>
+    <script src="../lib/dom.js"></script>
+    <script src="../lib/auth-config.js"></script>
+    <script src="../lib/google-auth.js"></script>
+    <script src="../ui/login-gate.js"></script>
+    <script src="operations.js"></script>
+  </body>
+</html>

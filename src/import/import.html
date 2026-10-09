@@ -3,30 +3,31 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Add from an image, text, or syllabus · GCal Add Event</title>
+    <title>Add event · GCal Add Event</title>
     <link rel="icon" href="../../icons/icon-32.png" />
     <script src="../lib/settings.js"></script>
     <script src="../ui/theme.js"></script>
     <script src="../ui/apply-theme.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="../ui/components.css" />
     <link rel="stylesheet" href="import.css" />
     <link rel="stylesheet" href="syllabus.css" />
     <link rel="stylesheet" href="../ui/workspace-polish.css" />
     <link rel="stylesheet" href="../ui/interface-polish.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
   </head>
-  <body>
+  <body class="ui">
     <script src="../ui/app-nav.js"></script>
 
     <main class="page">
-      <section class="intro">
-        <p class="eyebrow">Image, text, or syllabus → Google Calendar</p>
-        <h1>Add from an image, text, or syllabus</h1>
-        <p class="muted">
-          A flyer from your camera roll, a screenshot from another app, an email, or a whole course syllabus: drop it
-          here and get Google Calendar events. Images and PDFs are read on this computer and never uploaded.
+      <header class="hero add-hero">
+        <p class="kicker">Add event</p>
+        <h1>Turn anything<br /><span class="accent">into an event.</span></h1>
+        <p class="lead">
+          Drop a flyer or screenshot, paste an email, or bring a whole syllabus. Images and PDFs are read on this
+          computer and never uploaded.
         </p>
-      </section>
+      </header>
 
       <div class="workspace">
         <section class="input-panel" aria-label="What to read">
@@ -37,6 +38,9 @@
             <button id="tab-text" role="tab" type="button" aria-selected="false" aria-controls="text-pane">Text</button>
             <button id="tab-syllabus" role="tab" type="button" aria-selected="false" aria-controls="syllabus-pane">
               Syllabus
+            </button>
+            <button id="tab-ics" role="tab" type="button" aria-selected="false" aria-controls="ics-pane">
+              Calendar file
             </button>
           </div>
 
@@ -55,20 +59,49 @@
               <img id="preview-image" alt="The image being read" />
               <figcaption id="preview-status" class="status" role="status"></figcaption>
             </figure>
+            <details id="image-tools" hidden>
+              <summary>Prepare image</summary>
+              <div class="template-tools">
+                <button id="rotate-left" class="button ghost" type="button" title="Rotate left">Rotate left</button
+                ><button id="rotate-right" class="button ghost" type="button" title="Rotate right">Rotate right</button
+                ><button id="image-reset" class="button ghost" type="button">Reset</button>
+              </div>
+              <label
+                >Contrast<input id="image-contrast" type="range" min="50" max="200" value="100" /><output
+                  id="contrast-value"
+                  >100%</output
+                ></label
+              >
+              <fieldset>
+                <legend>Crop edges (%)</legend>
+                <label>Top<input id="crop-top" type="number" min="0" max="45" value="0" /></label
+                ><label>Right<input id="crop-right" type="number" min="0" max="45" value="0" /></label
+                ><label>Bottom<input id="crop-bottom" type="number" min="0" max="45" value="0" /></label
+                ><label>Left<input id="crop-left" type="number" min="0" max="45" value="0" /></label>
+              </fieldset>
+            </details>
+            <button id="read-prepared" type="button" class="button primary" hidden>Read image</button>
           </div>
 
           <div id="text-pane" role="tabpanel" aria-labelledby="tab-text" hidden>
-            <div class="template-tools">
-              <select id="event-template" aria-label="Event template">
-                <option value="">Choose a template</option>
-              </select>
-              <button id="save-template" class="button ghost" type="button">Save template</button>
-              <button id="delete-template" class="button ghost" type="button" disabled>Delete template</button>
-            </div>
-            <p class="muted small">Saved templates stay on this device.</p>
-            <p id="template-status" class="muted" role="status"></p>
             <form id="text-form" class="text-form" novalidate>
-              <label for="text-input">Event details</label>
+              <div class="field-head">
+                <label for="text-input">Event details</label>
+                <details id="templates" class="templates">
+                  <summary>Templates</summary>
+                  <div class="templates-menu">
+                    <div id="template-tools" class="template-tools">
+                      <select id="event-template" aria-label="Event template">
+                        <option value="">Choose a template</option>
+                      </select>
+                      <button id="save-template" class="button ghost" type="button">Save as template</button>
+                      <button id="delete-template" class="button ghost" type="button" disabled>Delete</button>
+                    </div>
+                    <p id="template-status" class="muted small" role="status"></p>
+                    <p class="muted small">Saved templates stay on this device.</p>
+                  </div>
+                </details>
+              </div>
               <textarea
                 id="text-input"
                 rows="9"
@@ -76,6 +109,21 @@
               ></textarea>
               <button class="button primary" type="submit">Find the event</button>
             </form>
+          </div>
+
+          <div id="ics-pane" role="tabpanel" aria-labelledby="tab-ics" hidden>
+            <label id="ics-drop" class="drop-zone" tabindex="0">
+              <input id="ics-input" type="file" accept=".ics,text/calendar" hidden />
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="17" rx="4" />
+                <path d="M16 2v4M8 2v4M3 10h18" />
+                <path d="M12 13v5m-2.5-2.5L12 18l2.5-2.5" />
+              </svg>
+              <strong>Import a calendar file</strong>
+              <span class="muted"
+                >An .ics file from Outlook, Apple Calendar, or an event site. Or <u>choose a file</u>.</span
+              >
+            </label>
           </div>
 
           <div id="syllabus-pane" role="tabpanel" aria-labelledby="tab-syllabus" hidden>
@@ -108,7 +156,7 @@
           <section id="syllabus-review" class="syllabus-review" aria-labelledby="syllabus-title" hidden>
             <header class="review-head">
               <div>
-                <p class="eyebrow">Syllabus</p>
+                <p class="kicker">Syllabus</p>
                 <h2 id="syllabus-title">Every date, on one timeline.</h2>
                 <p id="syllabus-count" class="muted"></p>
               </div>
@@ -117,6 +165,33 @@
               /></label>
             </header>
             <div id="kind-filter" class="kind-filter" role="group" aria-label="Show"></div>
+            <details>
+              <summary>Class schedules & holiday exclusions</summary>
+              <label
+                >Time zone for all selected events<select
+                  id="syllabus-zone"
+                  aria-label="Syllabus time zone"
+                ></select></label
+              ><label
+                >Exclude dates (YYYY-MM-DD, separated by commas)<textarea
+                  id="holiday-dates"
+                  rows="2"
+                  placeholder="2026-11-26, 2026-11-27"
+                ></textarea></label
+              ><button id="exclude-holidays" class="button ghost" type="button">Apply exclusions</button>
+              <p id="holiday-status" role="status"></p>
+              <label
+                >Repeating class schedule<textarea
+                  id="class-schedule"
+                  rows="3"
+                  placeholder="CS 2110 Lecture&#10;Every Tuesday and Thursday 2pm to 3pm starting October 22, 2026 until December 10, 2026"
+                ></textarea></label
+              ><button id="review-class" class="button ghost" type="button">Review repeating class</button>
+              <p class="muted">
+                Review the repeating days, time zone and term dates before saving. Holiday dates above become excluded
+                occurrences.
+              </p>
+            </details>
             <ol id="timeline" class="timeline"></ol>
             <footer class="review-foot">
               <p id="review-note" class="muted small"></p>
@@ -144,6 +219,7 @@
             <h2 id="done-title">Opened in Google Calendar</h2>
             <p id="done-note" class="muted">Check the details there and press Save.</p>
             <div class="done-actions">
+              <a href="../workspace/workspace.html#receipts">Save history & Undo</a>
               <button id="undo-button" class="button ghost" type="button" hidden>Undo</button>
               <a id="open-added" class="button ghost" href="#" target="_blank" rel="noopener" hidden
                 >Open in Calendar</a
@@ -156,6 +232,7 @@
     </main>
 
     <script src="../lib/date-parser.js"></script>
+    <script src="../lib/locale-preferences.js"></script>
     <script src="../lib/time-zones.js"></script>
     <script src="../lib/recurrence.js"></script>
     <script src="../lib/event-text.js"></script>
@@ -163,6 +240,7 @@
     <script src="../lib/alternatives.js"></script>
     <script src="../lib/categories.js"></script>
     <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/event-links.js"></script>
     <script src="../lib/reminders.js"></script>
     <script src="../lib/google-calendar.js"></script>
     <script src="../lib/travel.js"></script>
@@ -170,6 +248,7 @@
     <script src="../lib/share.js"></script>
     <script src="../../vendor/calendar/ical.js"></script>
     <script src="../lib/calendar-export.js"></script>
+    <script src="../lib/calendar-import.js"></script>
     <script src="../lib/calendar-actions.js"></script>
     <script src="../lib/event-summary.js"></script>
     <script src="../lib/image-input.js"></script>
@@ -179,6 +258,7 @@
     <script src="../content/card-widgets.js"></script>
     <script src="../content/event-panel.js"></script>
     <script src="syllabus-mode.js"></script>
+    <script src="../lib/practice-event.js"></script>
     <script src="import.js"></script>
   </body>
 </html>

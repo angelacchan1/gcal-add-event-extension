@@ -1,0 +1,145 @@
+/*
+ * Saved work & privacy. Cards, rows, buttons, switches, the section switcher, and empty states come from
+ * src/ui/components.css; this file only adds what's particular to this page.
+ */
+.entry {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.entry + .entry {
+  border-top: 1px solid var(--hairline);
+}
+.entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.entry h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.entry-meta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.entry details {
+  font-size: 13.5px;
+}
+.entry summary,
+.delete-local summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.entry summary {
+  color: var(--text-secondary);
+}
+.entry details p {
+  margin: 8px 0 0;
+}
+.entry .sub-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--hairline);
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  accent-color: var(--accent);
+}
+progress::-webkit-progress-bar {
+  background: var(--surface-sunken);
+}
+progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* Delete local data */
+.danger-note {
+  margin-top: 16px;
+}
+.delete-local summary {
+  min-height: 24px;
+  color: var(--error-text);
+}
+.delete-local .consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13.5px;
+}
+.delete-local input[type="checkbox"],
+#editor input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+/* The "Update saved event" sheet */
+#editor h2 {
+  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+#editor label {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+#editor label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#editor textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+#editor .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+#edit-error {
+  color: var(--error-text);
+  font-size: 13.5px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .entry {
+    animation: appear 220ms ease-out;
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+}

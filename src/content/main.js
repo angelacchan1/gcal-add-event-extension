@@ -22,7 +22,6 @@
     textExtractor,
     screenshot,
     progress,
-    eventParser,
     pageEvents,
     structuredData,
     calendarActions,
@@ -80,18 +79,36 @@
   async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null }) {
     if (!isLatestRun()) return;
     const page = readPageEvents(box);
-    const { drafts: found, usedPageData } = structuredData.applyPageEvents(eventParser.parseEvents(text), page.all, {
-      capturedText: text,
-      inBox: page.inBox,
-    });
+    const { drafts: found, usedPageData } = structuredData.applyPageEvents(
+      await calendarActions.parseText(text),
+      page.all,
+      {
+        capturedText: text,
+        inBox: page.inBox,
+      }
+    );
     const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
       found.length > 1 && !usedPageData
-        ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft)
+        ? calendarActions
+            .parseText(text, { single: true })
+            .then(calendarActions.withCategories)
+            .then(([draft]) => draft)
         : Promise.resolve(null),
       themeChoice,
       calendarActions.calendarStatus(),
     ]);
+    if (calendar.locale?.retainSource && /^https?:$/.test(location.protocol)) {
+      const sourceUrl = new URL(location.href);
+      sourceUrl.search = "";
+      sourceUrl.hash = "";
+      sourceUrl.username = "";
+      sourceUrl.password = "";
+      for (const draft of drafts) {
+        draft.url = sourceUrl.href;
+        draft.details = `${draft.details || ""}\n\nSource: ${sourceUrl.href}`;
+      }
+    }
 
     if (!isLatestRun()) return;
     if (request.direct) {
@@ -112,14 +129,14 @@
                 label: "Open again",
                 run: () => {
                   calendarActions
-                    .sendToCalendar(directDrafts, source)
+                    .sendToCalendar(directDrafts, source, { openOnly: true })
                     .catch((error) => progress.showProgress(error.message, { theme, loading: false }));
                 },
               },
             });
             return;
           }
-          const result = await calendarActions.sendToCalendar(directDrafts, source);
+          const result = await calendarActions.sendToCalendar(directDrafts, source, { openOnly: true });
           const guesses = drafts.flatMap((draft) => draft.checks ?? []).map((check) => check.message);
           if (result.mode === "direct") return showAdded(result, theme);
           if (result.fallbackReason) message = result.fallbackReason;
@@ -137,6 +154,7 @@
     await SnapCal.eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0 || usedPageData,
+      capturedText: text,
       readFromImage,
       imageDataUrl,
       combinedDraft: combined,

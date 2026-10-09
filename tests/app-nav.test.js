@@ -2,7 +2,7 @@ const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { currentPage, PAGES } = require("../src/ui/app-nav.js");
+const { currentPage, matchCommands, PAGES, COMMANDS } = require("../src/ui/app-nav.js");
 
 const ROOT = path.join(__dirname, "..");
 /** Every full page the extension opens in a tab (the popup is its own small window). */
@@ -11,6 +11,8 @@ const EXTENSION_PAGES = [
   "src/import/import.html",
   "src/settings/settings.html",
   "src/dashboard/dashboard.html",
+  "src/welcome/welcome.html",
+  "src/workspace/workspace.html",
 ];
 
 describe("app navigation", () => {
@@ -18,20 +20,21 @@ describe("app navigation", () => {
     assert.equal(currentPage("/src/personal/personal.html", ""), "home");
     assert.equal(currentPage("/src/personal/personal.html", "#overview"), "home");
     assert.equal(currentPage("/src/personal/personal.html", "#about"), "home");
-    assert.equal(currentPage("/src/personal/personal.html", "#support"), "home");
+    assert.equal(currentPage("/src/personal/personal.html", "#support"), "support");
     assert.equal(currentPage("/src/personal/personal.html", "#planner"), "dashboard");
     assert.equal(currentPage("/src/personal/personal.html", "#activity"), "dashboard");
     assert.equal(currentPage("/src/import/import.html", ""), "add");
     assert.equal(currentPage("/src/settings/settings.html", ""), "settings");
+    assert.equal(currentPage("/src/workspace/workspace.html", "#drafts"), "saved");
     assert.equal(currentPage("/src/dashboard/dashboard.html", "#users"), "admin");
     assert.equal(currentPage("/site/privacy.html", ""), "");
   });
 
-  test("starts with Home and links only to pages that exist", () => {
-    assert.equal(PAGES[0].id, "home");
+  test("lists each place once (the logo is Home) and links only to pages that exist", () => {
+    assert.ok(!PAGES.some((page) => page.id === "home" || page.label === "Home"), "Home isn't repeated as a link");
     assert.deepEqual(
       PAGES.map((page) => page.label),
-      ["Home", "Add event", "My dashboard", "Settings", "Admin"]
+      ["Add event", "My dashboard", "Saved work", "Settings", "Support", "Admin"]
     );
     for (const page of PAGES) {
       const file = page.href.replace(/^\//, "").replace(/#.*$/, "");
@@ -47,7 +50,7 @@ describe("app navigation", () => {
     for (const page of EXTENSION_PAGES) {
       const html = fs.readFileSync(path.join(ROOT, page), "utf8");
       assert.match(html, /<link rel="stylesheet" href="\.\.\/ui\/app-nav\.css" \/>/, page);
-      assert.match(html, /<body>\s*<script src="\.\.\/ui\/app-nav\.js"><\/script>/, page);
+      assert.match(html, /<body[^>]*>\s*<script src="\.\.\/ui\/app-nav\.js"><\/script>/, page);
     }
     const privacy = fs.readFileSync(path.join(ROOT, "site/privacy.html"), "utf8");
     assert.match(privacy, /<script src="extension-nav\.js"><\/script>\s*<\/head>/);
@@ -77,4 +80,42 @@ describe("links between pages", () => {
       }
     });
   }
+});
+
+describe("search (⌘K)", () => {
+  test("every place it offers is a real page", () => {
+    for (const command of COMMANDS) {
+      const file = command.path.replace(/[#?].*$/, "");
+      assert.ok(fs.existsSync(path.join(ROOT, file)), `${command.label} → ${file}`);
+    }
+  });
+
+  test("finds things by name or by the words people use", () => {
+    const first = (query) => matchCommands(query, COMMANDS)[0]?.label;
+    assert.equal(first("settings"), "Settings");
+    assert.equal(first("drafts"), "Unfinished drafts");
+    assert.equal(first("ics"), "Import an .ics file");
+    assert.equal(first("photo"), "Add an event from an image");
+    assert.equal(first("dark"), "Settings", "keywords count too");
+    assert.equal(first("add syllabus"), "Add a syllabus", "every word must match");
+    assert.deepEqual(matchCommands("zzz", COMMANDS), []);
+    assert.equal(matchCommands("  ", COMMANDS).length, COMMANDS.length, "an empty search lists everything");
+  });
+
+  test("a label starting with the words comes before one that only mentions them", () => {
+    const labels = matchCommands("my", [
+      { label: "Settings", keywords: "my preferences" },
+      { label: "My dashboard" },
+    ]).map((command) => command.label);
+    assert.deepEqual(labels, ["My dashboard", "Settings"]);
+  });
+});
+
+describe("shared components", () => {
+  test("pages built on the shared components load them", () => {
+    for (const page of EXTENSION_PAGES) {
+      const html = fs.readFileSync(path.join(ROOT, page), "utf8");
+      if (/<body class="ui">/.test(html)) assert.match(html, /href="\.\.\/ui\/components\.css"/, page);
+    }
+  });
 });

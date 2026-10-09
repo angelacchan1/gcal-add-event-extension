@@ -1,0 +1,22 @@
+(function () {
+  "use strict";
+  const text = globalThis.SnapCal.practiceEvent.practiceText();
+  document.getElementById("practice-text").textContent = text;
+  document.getElementById("copy-practice").addEventListener("click", async () => {
+    const status = document.getElementById("copy-status");
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = "Copied. Paste it into text import, or highlight it here and right-click.";
+    } catch {
+      status.textContent = "Copy wasn't available. Select the event text above and copy it manually.";
+    }
+  });
+  chrome.commands
+    .getAll()
+    .then((commands) => {
+      const shortcut = commands.find((command) => command.name === "start-snap")?.shortcut;
+      document.getElementById("capture-shortcut").textContent =
+        shortcut || "Not set — choose one at chrome://extensions/shortcuts";
+    })
+    .catch(() => {});
+})();

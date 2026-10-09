@@ -24,7 +24,7 @@
   padding: 2px;
   border: 0;
   border-radius: 50%;
-  background: conic-gradient(#4285f4 0 25%, #ea4335 0 50%, #fbbc04 0 75%, #34a853 0);
+  background: #1a73e8;
   cursor: pointer;
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -216,32 +216,141 @@
   color: var(--text);
   font-weight: 600;
 }
-/* "My dashboard" while signed out: a clear next step instead of a silent switch to Home. */
-.signin-prompt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px 24px;
-  width: min(1120px, calc(100% - 32px));
-  margin: 24px auto 0;
-  padding: 20px 24px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--text);
-  animation: panel-in 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.signin-prompt[hidden] {
+/* No second bar under the top bar. Home has no header of its own; My dashboard, signed in, has a small
+   Planner / Activity switch at the top of the page (see the end of this file). */
+body[data-section="home"] > .topbar {
   display: none;
 }
-.signin-prompt strong {
-  font-size: 17px;
+/* My dashboard's two tabs always fit, so they show on phones too, with no Menu button. */
+.topbar:has(> .product-tabs) .mobile-menu {
+  display: none;
 }
-.signin-prompt p {
-  margin: 4px 0 0;
+@media (max-width: 700px) {
+  .topbar:has(> .product-tabs) .product-tabs {
+    display: flex;
+    gap: 20px;
+  }
+}
+
+/* ---------- My dashboard, signed out: its own page about what signing in gives you ---------- */
+.dashboard-signin {
+  width: min(1040px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 72px 0 96px;
+}
+.dashboard-signin[hidden] {
+  display: none;
+}
+.signin-hero {
+  max-width: 680px;
+}
+.dashboard-signin h1 {
+  margin: 0 0 16px;
+  font-size: clamp(44px, 8vw, 80px);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+}
+.signin-lead {
+  max-width: 34em;
+  margin: 0;
+  color: var(--text-secondary, var(--text-muted));
+  font-size: 19px;
+  line-height: 1.5;
+}
+.signin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.signin-actions .button {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-weight: 650;
+}
+.signin-skip {
+  display: inline-block;
+  margin-top: 16px;
+  color: var(--text-secondary, var(--text-muted));
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.signin-skip:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.signin-status {
+  min-height: 20px;
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.signin-features {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 56px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.signin-features li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 24px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: var(--surface);
+}
+.signin-features strong {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.signin-features li > span:last-child {
   color: var(--text-muted);
   font-size: 14px;
+  line-height: 1.5;
+}
+.signin-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--surface-muted, var(--surface-sunken));
+  color: var(--text);
+}
+.signin-icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.signin-privacy {
+  margin: 32px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.signin-privacy a {
+  color: inherit;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .dashboard-signin {
+    width: calc(100% - 32px);
+    padding: 40px 0 72px;
+  }
+  .signin-features {
+    grid-template-columns: 1fr;
+  }
 }
 @media (max-width: 800px) {
   /* One row: brand, then Menu, search, and the account button or Sign in. */
@@ -385,9 +494,88 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .account-button,
-  .nav-panel,
-  .signin-prompt {
+  .nav-panel {
     transition: none;
     animation: none;
   }
+}
+
+/* The admin dashboard's options button (your account itself is in the top bar): a gear, not an avatar. */
+.account-button.options-button {
+  background: var(--rim, var(--hairline-strong));
+}
+.options-button .avatar svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- My dashboard: Planner / Activity, a switch on the page, not a second bar ----------
+   The bar at the top already says where you are, so this is only the two choices, centered over the page.
+   It isn't drawn at all until there's something to switch (signed in), even before the page's script runs,
+   so moving to and from My dashboard never flashes a different header. */
+body > .topbar:has(> .product-tabs),
+body > .topbar.is-scrolled:has(> .product-tabs) {
+  position: static;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  width: auto;
+  min-height: 0;
+  height: auto;
+  margin: 24px 16px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+body > .topbar:has(> .product-tabs):not(:has(#tab-planner:not([hidden]))),
+body[data-section="home"] > .topbar:has(> .product-tabs) {
+  display: none;
+}
+body > .topbar:has(> .product-tabs) > #section-title,
+body > .topbar:has(> .product-tabs) > .mobile-menu,
+body > .topbar #nav-indicator {
+  display: none;
+}
+body > .topbar:has(> .product-tabs) .product-tabs {
+  position: static;
+  display: inline-flex;
+  gap: 2px;
+  width: auto;
+  padding: 3px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface-muted);
+}
+body > .topbar .product-tabs button {
+  min-height: 34px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 600 13.5px/1 var(--font);
+  box-shadow: none;
+  transition:
+    background 180ms,
+    color 180ms;
+}
+body > .topbar .product-tabs button:hover {
+  color: var(--text);
+}
+body > .topbar .product-tabs button[aria-selected="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+}
+body > .topbar .product-tabs button::after {
+  display: none;
 }

@@ -1,0 +1,76 @@
+/*
+ * Welcome (first install). Colors follow the extension's theme, light or dark; cards, buttons, and the
+ * headline come from src/ui/components.css.
+ */
+.welcome .hero img {
+  display: block;
+  margin-bottom: 24px;
+  border-radius: 16px;
+}
+.welcome .note {
+  margin-top: 16px;
+  font-size: 13.5px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 24px;
+}
+.step-number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 750;
+}
+.steps h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.steps p {
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.shortcut {
+  margin-top: 4px;
+}
+.practice {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+.practice pre {
+  margin: 0;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+  color: var(--text);
+  font: 500 15px/1.7 var(--font-mono);
+  white-space: pre-wrap;
+}
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .steps {
+    grid-template-columns: 1fr;
+  }
+}

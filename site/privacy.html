@@ -24,7 +24,7 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 8, 2026 · applies to version 0.9</p>
+      <p class="updated">Last updated October 8, 2026 · applies to version 0.10</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
@@ -33,7 +33,9 @@
           your computer. While signed in, event dates, categories, and capture methods are stored on the dashboard
           server under your Google account ID. Event titles, text, locations, and images are not sent to that server. If
           you turn on one-click add, the extension talks to Google Calendar directly, from your browser. The separate
-          anonymous usage count can be turned off.
+          anonymous usage count can be turned off. Parsed drafts, save receipts and batch recovery now stay locally in
+          this Chrome profile for recovery; they can be deleted in Saved work & privacy. Images are not stored in
+          recovery.
         </p>
       </div>
 
@@ -48,8 +50,8 @@
 
       <h2 id="one-click">One-click add (optional)</h2>
       <p>
-        If you connect Google Calendar on the extension's Settings page, pressing Add puts the event straight into your
-        calendar. Chrome asks Google for permission to <strong>see and edit events</strong> and to
+        If you connect Google Calendar on the extension's Settings page, pressing Save to Calendar puts the event
+        straight into your calendar. Chrome asks Google for permission to <strong>see and edit events</strong> and to
         <strong>see the list of your calendars</strong>, and keeps the access token itself. The extension uses that
         access only to:
       </p>
@@ -61,11 +63,31 @@
           titles are shown in the card and never stored or sent anywhere else;
         </li>
         <li>delete an event you just added, when you press Undo (only events it added in the last 30 minutes).</li>
+        <li>optionally compare titles against events on the selected date to identify duplicates;</li>
+        <li>
+          check up to 8 hours ahead on the same date for alternative free times in the destination and primary
+          calendars;
+        </li>
+        <li>
+          load and update an extension-created event from its local receipt, checking its version before updating.
+        </li>
       </ul>
       <p>
         These requests go directly from your browser to Google. Nothing passes through our server, which never sees your
         calendar. To stop, choose <strong>Disconnect</strong> in Settings; to remove the access from your Google account
         too, use <a href="https://myaccount.google.com/connections">Google's connections page</a>.
+      </p>
+
+      <h2>Reporting a wrong read (optional)</h2>
+      <p>
+        The review card lets you report an incorrect result. Report text stays in memory; parsed draft notes may also be
+        retained by local draft recovery. You can edit or remove it and describe the correction. No report opens without
+        your explicit consent. Choosing
+        <strong>Open GitHub report</strong> sends only the text and correction shown in that report, plus the capture
+        method, to GitHub in a prefilled issue URL. GitHub receives these details when the page opens; the extension
+        owner sees a public issue only after you submit it there. This requires a GitHub account. Remove personal or
+        confidential information before sharing. No image, Google token, or dashboard history is included. The prefilled
+        URL may remain in your browser history.
       </p>
 
       <h2>Sharing, Semester Wrapped, and travel time</h2>
@@ -108,6 +130,12 @@
         Text inside pictures is read with an OCR engine (Tesseract), and PDFs with PDF.js; both are built into the
         extension and run on your computer. Pictures and PDFs are never uploaded and never saved.
       </p>
+      <p>
+        Optional Spanish, French and German OCR data downloads from Tesseract's official GitHub repository only when
+        requested. The provider sees a model download request, not your image or text. Model files are integrity checked
+        and stored in this device's caches until removed in Settings. The engine's executable code is bundled. Models
+        are available under <a href="https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/LICENSE">Apache-2.0</a>.
+      </p>
 
       <h2>What it stores, in your browser only</h2>
       <table>
@@ -118,6 +146,43 @@
           </tr>
         </thead>
         <tbody>
+          <tr>
+            <td>
+              Unfinished parsed event drafts and batch journals: titles, dates, times, notes, destination account and
+              original API event IDs
+            </td>
+            <td>
+              Local recovery for up to 7 days, removed on next extension use after expiry. No screenshots or access
+              tokens are included. Disable draft recovery or delete local data in Saved work & privacy.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              Save receipts: parsed event details, destination account/calendar, event IDs, links and save/open status
+            </td>
+            <td>
+              Local save history for up to 30 days, removed on next use after expiry. Undo is limited to 30 minutes;
+              Google events remain unless explicitly undone.
+            </td>
+          </tr>
+          <tr>
+            <td>Service name, HTTP status, day and count</td>
+            <td>
+              Local failure diagnostics for 7 days. No text, tokens, URLs or account identity. Aggregate server counters
+              expire after 30 days. Calendar counters are sent only with analytics enabled and a signed-in dashboard
+              session.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              Numeric date order, time display, duration, default time zone, draft-recovery and source-link choices, OCR
+              language
+            </td>
+            <td>
+              Capture preferences. Source attribution is opt-in and strips the page URL's query, fragment and
+              credentials before adding it to notes.
+            </td>
+          </tr>
           <tr>
             <td>
               For each event you add: the day it was added, the event's date, its category, and how it was captured
@@ -209,8 +274,9 @@
         <li>
           <strong>Where:</strong> a small server we run on Cloudflare. It doesn't store IP addresses or keep request
           logs, and it deletes the day-by-day rows after 90 days. To stop someone from flooding it with fake counts, it
-          counts requests from each connection for one minute, in memory only, and then forgets them. Only the admin can
-          see the totals.
+          counts requests for one minute using a scrambled code made from your connection's address (the code changes
+          every minute and the address itself is never stored), with Cloudflare's rate limiter. Signed-in requests are
+          also counted per account for one minute. Only the admin can see the totals.
         </li>
         <li>
           <strong>Turning it off:</strong> switch off <strong>Share anonymous usage count</strong> in the extension's
@@ -224,8 +290,9 @@
         <li>No tracking, ads, or selling data.</li>
         <li>No event text or images sent to the dashboard server.</li>
         <li>
-          No access to your Google Calendar unless you connect it for one-click add, and even then, no reading beyond
-          the time you're adding. No access to your email.
+          No access to your Google Calendar unless you connect it. Connected access is used only for chosen events,
+          duplicate/conflict checks, nearby scheduling suggestions and updating extension-created events. No access to
+          your email.
         </li>
         <li>No reading of pages you haven't asked it to read.</li>
       </ul>
@@ -244,6 +311,10 @@
         <li><code>contextMenus</code>: add the right-click menu items.</li>
         <li><code>storage</code>: keep the small amount of data listed above.</li>
         <li><code>offscreen</code>: run the OCR engine in a hidden extension page.</li>
+        <li>
+          Optional raw GitHub host access: requested only to download selected OCR language data. Removing a pack clears
+          both model caches; no remote executable code is loaded.
+        </li>
       </ul>
 
       <h2>Deleting your data</h2>
@@ -257,6 +328,15 @@
           <strong>Disconnect</strong> in Settings stops one-click add; Google's connections page removes the access.
         </li>
         <li>Removing the extension from Chrome deletes everything it stored.</li>
+        <li>
+          Saved work & privacy brings together local data deletion, draft-recovery and analytics controls, Calendar
+          disconnection and links to account-data deletion. Local deletion does not remove Google events or signed-in
+          dashboard metadata.
+        </li>
+        <li>
+          Turning off unfinished-draft recovery does not disable save journals or receipts needed for safe recovery and
+          Undo. Those expire as described above or can be deleted locally.
+        </li>
       </ul>
     </main>
 

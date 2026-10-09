@@ -12,15 +12,22 @@ GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleuse
 [observability]
 enabled = false
 
-# Optional extra abuse protection for the usage count, shared across each Cloudflare location (the worker
-# already limits each connection to 60 pings a minute on its own). To turn it on, remove the # signs below and
-# deploy again; it needs Wrangler 4.36 or later and a plan with Workers rate limiting.
-# [[ratelimits]]
-# name = "PING_LIMITER"
-# namespace_id = "1001"
-#   [ratelimits.simple]
-#   limit = 60
-#   period = 60
+# Deploy these bindings with a current Wrangler release. Limits are per Cloudflare location,
+# not globally exact quotas. The code also has a bounded local fallback.
+[[ratelimits]]
+name = "PING_LIMITER"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "REQUEST_LIMITER"
+namespace_id = "1002"
+simple = { limit = 600, period = 60 }
+
+[[ratelimits]]
+name = "ACCOUNT_LIMITER"
+namespace_id = "1003"
+simple = { limit = 600, period = 60 }
 
 # Every night, delete daily rows older than 90 days.
 [triggers]

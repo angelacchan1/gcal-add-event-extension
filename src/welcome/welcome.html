@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Welcome · GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <script src="../lib/settings.js"></script>
+    <script src="../ui/theme.js"></script>
+    <script src="../ui/apply-theme.js"></script>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="../ui/components.css" />
+    <link rel="stylesheet" href="../ui/app-nav.css" />
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body class="ui">
+    <script src="../ui/app-nav.js"></script>
+    <main class="ui-main welcome">
+      <header class="hero">
+        <img src="../../icons/icon-128.png" alt="" width="64" height="64" />
+        <p class="kicker">Chrome extension</p>
+        <h1>Welcome to<br /><span class="accent">GCal Add Event.</span></h1>
+        <p class="lead">Capture an event. Review the details. Open Google Calendar.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="../import/import.html?practice=1">Try a practice event</a>
+        </div>
+        <p class="note muted">No sign-in needed to capture events. Nothing is saved until you choose to.</p>
+      </header>
+
+      <section class="group" aria-labelledby="setup-title">
+        <h2 id="setup-title">Get started</h2>
+        <ol class="steps">
+          <li class="card">
+            <span class="step-number" aria-hidden="true">1</span>
+            <h3>Pin the extension</h3>
+            <p>
+              Open Chrome's Extensions menu (the puzzle piece beside the address bar), then click the pin next to GCal
+              Add Event.
+            </p>
+          </li>
+          <li class="card">
+            <span class="step-number" aria-hidden="true">2</span>
+            <h3>Choose a capture</h3>
+            <p>
+              Highlight event text and right-click it, or right-click a page and choose Screenshot. You can also import
+              an image or text from the toolbar.
+            </p>
+            <p class="shortcut">Shortcut: <kbd id="capture-shortcut">Ctrl+Shift+4</kbd></p>
+          </li>
+          <li class="card">
+            <span class="step-number" aria-hidden="true">3</span>
+            <h3>Review and add</h3>
+            <p>
+              Check the title, date, and time in the draft. By default, Add opens Google Calendar; press Save there.
+              Optional one-click saving is in Settings.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="group" aria-labelledby="practice-title">
+        <h2 id="practice-title">Your practice event</h2>
+        <div class="card practice">
+          <pre id="practice-text"></pre>
+          <div class="practice-actions">
+            <a class="button primary" href="../import/import.html?practice=1">Open the editable draft</a>
+            <button id="copy-practice" class="button ghost" type="button">Copy event text</button>
+          </div>
+          <p id="copy-status" class="muted" role="status"></p>
+        </div>
+      </section>
+
+      <p class="links-line">
+        <a class="text-link" href="../personal/personal.html#support">Support</a
+        ><a class="text-link" href="../../site/privacy.html">Privacy</a
+        ><a class="text-link" href="../personal/personal.html#overview">Explore the product</a>
+      </p>
+    </main>
+    <script src="../lib/practice-event.js"></script>
+    <script src="welcome.js"></script>
+  </body>
+</html>

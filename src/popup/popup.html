@@ -20,11 +20,12 @@
         </button>
       </h1>
       <span class="google-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span id="mode-chip" class="mode-chip" hidden>One-click</span>
+      <span id="mode-chip" class="mode-chip" hidden>Save to Calendar</span>
     </header>
 
     <main class="actions">
       <form id="quick-form" class="quick" novalidate>
+        <p id="destination-account" class="quick-hint" role="status" hidden></p>
         <label for="quick-input" class="quick-label">What's happening?</label>
         <div class="quick-row">
           <input
@@ -51,8 +52,7 @@
       </div>
 
       <p id="page-note" class="page-note" role="status" hidden>
-        Chrome doesn't let extensions work on its own pages (like this one). Switch to a regular web page, or add from
-        an image or text below.
+        Chrome doesn't allow extensions on its own pages, like this one. Add from an image or text instead.
       </p>
       <div class="tiles">
         <button id="pick-button" class="action primary-action" type="button">
@@ -62,6 +62,7 @@
           </svg>
           <span>
             <strong>Pick on this page</strong>
+            <span class="tile-note">Not available on this page</span>
           </span>
           <kbd id="shortcut-hint"></kbd>
         </button>
@@ -84,6 +85,9 @@
       </section>
 
       <p id="popup-message" class="message error" role="alert" hidden></p>
+      <a id="quick-recovery" href="../workspace/workspace.html#batches" target="_blank" hidden
+        >Check or resume this save in Saved work</a
+      >
       <span id="paste-key" hidden></span>
     </main>
 
@@ -96,20 +100,44 @@
       <button id="usage-info" class="link-button" type="button">What's sent?</button>
     </div>
 
-    <footer class="footer">
-      <button id="home-button" class="link-button" type="button">Home</button>
-      <button id="dashboard-button" class="link-button" type="button">My dashboard</button>
-      <button id="settings-button" class="link-button" type="button">Settings</button>
-      <button id="privacy-button" class="link-button" type="button">Privacy</button>
-    </footer>
+    <nav class="footer" aria-label="Extension pages">
+      <button id="home-button" class="footer-item" type="button" aria-label="Home">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z" /></svg
+        ><span>Home</span>
+      </button>
+      <button id="dashboard-button" class="footer-item" type="button" aria-label="My dashboard">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="7" height="7" rx="2" />
+          <rect x="13" y="4" width="7" height="7" rx="2" />
+          <rect x="4" y="13" width="7" height="7" rx="2" />
+          <rect x="13" y="13" width="7" height="7" rx="2" /></svg
+        ><span>Dashboard</span>
+      </button>
+      <button id="settings-button" class="footer-item" type="button" aria-label="Settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" /></svg
+        ><span>Settings</span>
+      </button>
+      <button id="privacy-button" class="footer-item" type="button" aria-label="Saved work & privacy">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z" />
+          <path d="m9 12 2 2 4-4" /></svg
+        ><span>Saved work</span>
+      </button>
+    </nav>
 
     <script src="../lib/date-parser.js"></script>
+    <script src="../lib/locale-preferences.js"></script>
     <script src="../lib/time-zones.js"></script>
     <script src="../lib/recurrence.js"></script>
     <script src="../lib/event-text.js"></script>
     <script src="../lib/event-parser.js"></script>
     <script src="../lib/categories.js"></script>
     <script src="../lib/calendar-url.js"></script>
+    <script src="../lib/event-links.js"></script>
     <script src="../lib/travel.js"></script>
     <script src="../lib/calendar-actions.js"></script>
     <script src="../lib/recent-captures.js"></script>

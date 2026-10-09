@@ -1,121 +1,151 @@
-/* "Add from an image or text" page: a calm two-column workspace (see DESIGN.md). */
-body .intro h1 {
-  font-weight: 700;
-  letter-spacing: 0;
-}
-body .workspace {
-  gap: 28px;
-}
-.template-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0;
-}
-.template-tools select {
-  min-height: 44px;
-  max-width: 100%;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
-  padding: 8px;
-}
-body {
-  min-height: 100vh;
-}
+/* Add event: the shared headline, then a two-column workspace (see DESIGN.md). Built on src/ui/components.css. */
 .page {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 48px 32px 64px;
+  padding: 56px 32px 80px;
 }
-.intro {
-  display: grid;
-  gap: 12px;
-  max-width: 680px;
-  margin-bottom: 32px;
+/* A tool page: the headline is a little smaller than the other pages', so the drop zone stays in view. */
+.add-hero h1 {
+  font-size: clamp(40px, 7vw, 64px);
 }
-.intro .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-muted);
-  font-size: 11px;
-  line-height: 1.3;
-}
-.intro .eyebrow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.intro h1 {
-  font-size: 40px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
-}
-.intro p {
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1.6;
+.add-hero .lead {
+  font-size: 17px;
 }
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
-  gap: 20px;
+  gap: 24px;
   align-items: start;
 }
 .input-panel,
 .result-panel {
   display: grid;
-  gap: 14px;
-  padding: 16px;
+  gap: 16px;
+  padding: 20px;
   border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border-radius: 22px;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    0 1px 2px var(--hairline),
+    0 24px 60px -40px var(--shadow);
 }
-.segmented {
-  display: inline-flex;
+
+/* The input types: the shared segmented control (components.css), with the chosen one filled. */
+.input-panel .segmented {
   justify-self: start;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--surface-muted);
-}
-.segmented button {
-  min-height: 30px;
-  padding: 4px 16px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-}
-.segmented button:hover {
-  color: var(--text);
 }
 .segmented button[aria-selected="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.segmented button:not([aria-selected="true"]):hover {
+  color: var(--text);
+}
+.segmented button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* The text box leads; Templates is a small menu on the label's line. */
+.field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.field-head label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.templates {
+  position: relative;
+}
+.templates > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.templates > summary::-webkit-details-marker {
+  display: none;
+}
+.templates > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 160ms;
+}
+.templates[open] > summary::after {
+  margin-top: 3px;
+  transform: rotate(-135deg);
+}
+.templates > summary:hover,
+.templates[open] > summary {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.templates-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
+  width: min(340px, calc(100vw - 64px));
+  padding: 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: rise 160ms ease-out;
+}
+.template-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.template-tools select {
+  flex: 1 1 100%;
+  min-height: 40px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  box-shadow:
-    var(--shadow-sm),
-    0 0 0 1px var(--hairline-strong);
+  font: inherit;
 }
+.templates-menu .small {
+  margin: 0;
+  font-size: 12.5px;
+}
+.templates-menu .small:empty {
+  display: none;
+}
+
 .drop-zone {
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 52px 20px;
+  padding: 56px 20px;
   border: 1.5px dashed var(--field-border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-muted);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--surface-muted) 70%, transparent);
   text-align: center;
   cursor: pointer;
   transition:
@@ -139,6 +169,7 @@ body {
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-sm);
   stroke: var(--text);
   stroke-width: 1.7;
   fill: none;
@@ -156,6 +187,7 @@ body {
 .drop-zone u {
   color: var(--accent-strong);
   text-underline-offset: 3px;
+  white-space: nowrap;
 }
 /* Once an image is loaded, the drop zone shrinks to a one-line "drop another" bar. */
 .drop-zone.compact {
@@ -201,16 +233,29 @@ body {
 .text-form textarea {
   resize: vertical;
   min-height: 210px;
+  padding: 14px 16px;
+  border-radius: 16px;
   line-height: 1.55;
 }
 .text-form .button {
   justify-self: start;
 }
+/* The result stays in view under the top bar while the input scrolls. */
 .result-panel {
   position: sticky;
-  top: 20px;
+  top: calc(var(--app-nav-height, 48px) + 16px);
   min-height: 280px;
   align-content: start;
+}
+/* The event card is its own panel: no box around it. */
+.result-panel:has(> .card-slot:not(:empty)) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 .card-slot:empty {
   display: none;
@@ -269,16 +314,68 @@ body {
   .result-panel {
     position: static;
   }
+  /* Stacked, an empty "your event shows up here" box is just a gap under the input: leave it out. */
+  .result-panel:has(> .placeholder:not([hidden])):not(:has(> .syllabus-review:not([hidden]))):has(> .card-slot:empty) {
+    display: none;
+  }
 }
 @media (max-width: 600px) {
   .page {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding: 32px 16px 64px;
   }
-  .page {
-    padding-top: 32px;
+  .add-hero .lead {
+    font-size: 16px;
   }
-  .intro h1 {
-    font-size: 30px;
+}
+/* Image adjustments stay secondary to the reading action. */
+#image-tools {
+  margin: 16px 0;
+}
+#image-tools summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 650;
+}
+#image-tools > label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+}
+#image-tools input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+#image-tools fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+  border: 1px solid var(--hairline);
+  border-radius: 8px;
+}
+#image-tools fieldset label {
+  display: grid;
+  gap: 6px;
+}
+#image-tools input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  font: inherit;
+}
+
+/* Phones: the four input types share the row instead of running off the side. (A flexible row, not
+   grid columns: equal grid columns would each grow to the widest label when the page sizes itself.) */
+@media (max-width: 600px) {
+  .input-panel .segmented {
+    display: flex;
+    justify-self: stretch;
+  }
+  .segmented button {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 4px 6px;
   }
 }

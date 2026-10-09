@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GCal Add Event Extension",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Add events to Google Calendar from text, images, or a whole syllabus. One-click add is optional; capture needs no sign-in.",
   "minimum_chrome_version": "123",
   "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen", "identity"],
@@ -42,5 +42,6 @@
     }
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA79DGUOoD55d5bB1KOdg9VWbWX8nlWX2MxiwWmslWJHA07oxEpBIwq+lplUCQrc9uoGYch6uRfnJBoDcKtB/cfkVXVNcgFJmL8a9DKA2sNYRWpkFVDR59XiwU6L+LJN9Vg4C/rz7iblRWYKdhclbNtu4IpDgBdI84tiX5W3ZPn8zeoB74ALtGtxurpgoyDA9aSlwhdgvMoYk8BD/gV9JDuCimvY2S+xZttACcimPNsToWSFqQdVC7RIpsGk0mSHS7uw50YaiF9XHljTs7UcLjauZKoPtgbdhWG7GvF8SGDtMAMkLchlHdMRBLm/UvmTd1vdm25bUAlie37na/fkYkyQIDAQAB",
-  "host_permissions": ["https://gcal-add-event-usage.gcal-add-event-extension.workers.dev/*"]
+  "host_permissions": ["https://gcal-add-event-usage.gcal-add-event-extension.workers.dev/*"],
+  "optional_host_permissions": ["https://raw.githubusercontent.com/*"]
 }

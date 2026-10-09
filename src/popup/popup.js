@@ -11,6 +11,7 @@
 
   const { imageInput, settings, usageConfig, eventParser, calendarActions, calendarUrl, recentCaptures, recurrence } =
     globalThis.SnapCal;
+  const { localePreferences, dateParser } = globalThis.SnapCal;
   const IMPORT_PAGE = "src/import/import.html";
   const PRIVACY_PAGE = "site/privacy.html";
   const SETTINGS_PAGE = "src/settings/settings.html";
@@ -20,6 +21,8 @@
   const PREVIEW_DELAY_MS = 120;
   const recent = recentCaptures.createRecentCaptures(chrome.storage.session);
   let oneClick = false;
+  let calendarState = null;
+  let recoveryRequired = false;
   const settingsStore = settings.createSettingsStore(chrome.storage.local);
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
@@ -66,6 +69,8 @@
       const isProtected = !tab?.url || PROTECTED_PAGE.test(tab.url);
       $("page-note").hidden = !isProtected;
       $("pick-button").disabled = isProtected;
+      // The tile says it's unavailable here, and "Image, text, or syllabus" takes the lead instead.
+      document.body.classList.toggle("pick-unavailable", isProtected);
     } catch {
       // If the tab can't be checked, the button still reports problems when clicked.
     }
@@ -139,7 +144,14 @@
     return dayFormat.format(new Date(year, month - 1, day));
   };
   /** @param {string} time HH:MM */
-  const timeLabel = (time) => timeFormat.format(new Date(`2000-01-01T${time}:00`));
+  const timeLabel = (time) => {
+    const clock = calendarState?.locale?.clock;
+    const formatter =
+      clock && clock !== "auto"
+        ? new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", hour12: clock === "12" })
+        : timeFormat;
+    return formatter.format(new Date(`2000-01-01T${time}:00`));
+  };
 
   /** @param {string} className @param {string} text @param {number} index */
   function chip(className, text, index) {
@@ -155,7 +167,11 @@
   /** The draft the quick-add text gives, or null when it's empty. */
   function quickDraft() {
     const text = $("quick-input").value.trim();
-    return text ? eventParser.parseEvent(text) : null;
+    if (!text) return null;
+    const prefs = localePreferences.sanitize(calendarState?.locale);
+    const normalized = localePreferences.normalizeDates(text, prefs.dateOrder);
+    const event = dateParser.withDateOrder(prefs.dateOrder, () => eventParser.parseEvent(normalized));
+    return localePreferences.apply([event], prefs, text)[0];
   }
 
   /** Shows what was understood: title, day, time, place, and repeat, as chips. */
@@ -174,7 +190,7 @@
     $("quick-hint").textContent = !draft
       ? "Type an event. Press Enter to review it."
       : oneClick && ready
-        ? "Enter adds it to Google Calendar. Shift+Enter to review first."
+        ? "Enter saves to the account above. Shift+Enter reviews first."
         : ready
           ? "Enter opens it to check and add."
           : "Add a name and a day, or press Enter to fill in the rest.";
@@ -193,10 +209,14 @@
 
   /** One-click add straight from the popup; false when it should open for review instead. */
   async function addDirectly(text) {
-    const draft = eventParser.parseEvent(text);
+    const [draft] = await calendarActions.parseText(text);
     if (!oneClick || !calendarUrl.canOpenDirectly(draft)) return false;
     const [withCategory] = await calendarActions.withCategories([draft]);
-    const result = await calendarActions.sendToCalendar([withCategory], "text");
+    const result = await calendarActions.sendToCalendar([withCategory], "text", {
+      saveOnly: true,
+      expectedEmail: calendarState?.email || "",
+      calendarId: calendarState?.preferences?.calendarId,
+    });
     if (result.mode !== "direct") return true; // it opened in a Calendar tab instead
     lastAdded = result;
     $("quick-done-text").textContent = "Added to Google Calendar";
@@ -213,6 +233,7 @@
 
   $("quick-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (recoveryRequired) return;
     const text = $("quick-input").value.trim();
     if (!text) return $("quick-input").focus();
     const review = reviewNext;
@@ -221,9 +242,13 @@
     try {
       if (review || !(await addDirectly(text))) await openImportPage({ kind: "text", text });
     } catch (error) {
+      if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code)) {
+        recoveryRequired = true;
+        $("quick-recovery").hidden = false;
+      }
       showError(error.message);
     } finally {
-      $("quick-submit").disabled = false;
+      $("quick-submit").disabled = recoveryRequired;
     }
   });
   // Shift+Enter always opens the card to review first.
@@ -296,8 +321,15 @@
 
   async function showMode() {
     const status = await calendarActions.calendarStatus();
+    calendarState = status;
     oneClick = status.connected;
     $("mode-chip").hidden = !oneClick;
+    $("quick-submit").setAttribute("aria-label", oneClick ? "Save to Calendar" : "Review and edit");
+    $("quick-submit").title = oneClick ? "Save to Calendar" : "Review and edit";
+    $("destination-account").hidden = !oneClick;
+    if (oneClick)
+      $("destination-account").textContent =
+        `${status.email || "Connected account"} · ${status.calendars.find((entry) => entry.id === status.preferences.calendarId || (status.preferences.calendarId === "primary" && entry.primary))?.name || status.preferences.calendarId}`;
     updatePreview();
   }
   document.addEventListener("paste", async (event) => {
@@ -319,7 +351,7 @@
   $("home-button").addEventListener("click", () => openPage(HOME_PAGE));
   $("dashboard-button").addEventListener("click", () => openPage(DASHBOARD_PAGE));
   $("settings-button").addEventListener("click", () => openPage(SETTINGS_PAGE));
-  $("privacy-button").addEventListener("click", () => openPage(PRIVACY_PAGE));
+  $("privacy-button").addEventListener("click", () => openPage("src/workspace/workspace.html"));
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
   showShortcut();

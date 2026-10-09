@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const { eventParser, calendarActions, imageInput, eventPanel } = globalThis.SnapCal;
+  const { calendarActions, imageInput, eventPanel } = globalThis.SnapCal;
   /** @type {(id: string) => any} element types vary by id */
   const $ = (id) => document.getElementById(id);
   const isMac = /mac/i.test(/** @type {any} */ (navigator).userAgentData?.platform ?? navigator.platform);
@@ -23,7 +23,7 @@
     $("event-template").disabled = busy;
     $("save-template").disabled = busy;
     $("delete-template").disabled = busy || !Object.hasOwn(templates, $("event-template").value);
-    document.querySelector(".template-tools").setAttribute("aria-busy", String(busy));
+    $("template-tools").setAttribute("aria-busy", String(busy));
   }
   templateBusy(true, "Loading templates...");
   function renderTemplates() {
@@ -98,15 +98,16 @@
     if (retryImage) readImage(retryImage);
   });
 
-  const TABS = ["image", "text", "syllabus"];
+  const TABS = ["image", "text", "syllabus", "ics"];
 
-  /** @param {"image"|"text"|"syllabus"} name */
+  /** @param {"image"|"text"|"syllabus"|"ics"} name */
   function selectTab(name) {
     for (const tab of TABS) {
       $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
       $(`${tab}-pane`).hidden = tab !== name;
     }
-    if (name === "text") $("text-input").focus();
+    // The box is right under the tabs; focusing it mustn't scroll the page (a link to #text opens at the top).
+    if (name === "text") $("text-input").focus({ preventScroll: true });
   }
   const activeTab = () => TABS.find((tab) => $(`tab-${tab}`).getAttribute("aria-selected") === "true");
 
@@ -116,8 +117,9 @@
     $("input-error").hidden = !message;
   }
 
+  // The result panel shows one thing at a time: the syllabus dates, an event card, "done", or the placeholder.
   function showPlaceholder() {
-    $("placeholder").hidden = false;
+    $("placeholder").hidden = !$("syllabus-review").hidden;
     $("done").hidden = true;
   }
 
@@ -181,14 +183,23 @@
    * @param {{ source: "image"|"text", readFromImage?: boolean }} options
    */
   async function showCard(text, { source, readFromImage = false }) {
-    const found = eventParser.parseEvents(text);
+    const found = await calendarActions.parseText(text);
     const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
-      found.length > 1 ? calendarActions.withCategories([eventParser.parseEvent(text)]).then(([draft]) => draft) : null,
+      found.length > 1
+        ? calendarActions
+            .parseText(text, { single: true })
+            .then(calendarActions.withCategories)
+            .then(([draft]) => draft)
+        : null,
       calendarActions.loadTheme(),
       calendarActions.calendarStatus(),
     ]);
 
+    // A card for a new event replaces an open syllabus list for now (the list is kept as a draft); cancelling
+    // the card brings the list back.
+    const syllabusOpen = !$("syllabus-review").hidden;
+    $("syllabus-review").hidden = true;
     $("placeholder").hidden = true;
     $("done").hidden = true;
     /** @type {any} */
@@ -196,6 +207,7 @@
     await eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0,
+      capturedText: text,
       readFromImage,
       combinedDraft: combined,
       theme,
@@ -220,7 +232,10 @@
     });
     // The card closed: either everything was added or the user cancelled.
     if (added) showDone(added);
-    else showPlaceholder();
+    else {
+      if (syllabusOpen && globalThis.SnapCal.syllabusMode.hasItems()) $("syllabus-review").hidden = false;
+      showPlaceholder();
+    }
   }
 
   /** @param {string} dataUrl */
@@ -249,10 +264,102 @@
   /** @param {Blob} file */
   async function readImageFile(file) {
     try {
-      await readImage(await imageInput.toDataUrl(file));
+      originalImage = await imageInput.toDataUrl(file);
+      resetPreparation();
+      selectTab("image");
+      $("preview").hidden = false;
+      $("image-tools").hidden = false;
+      $("read-prepared").hidden = false;
+      await updatePreparation();
+      setStatus("Image ready. Adjust it if needed, then read the image.");
     } catch (error) {
       showError(error.message);
     }
+  }
+  let originalImage = "";
+  let preparedImage = "";
+  $("ics-drop").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      $("ics-input").click();
+    }
+  });
+  let rotation = 0;
+  let preparationVersion = 0;
+  function resetPreparation() {
+    rotation = 0;
+    $("image-contrast").value = "100";
+    for (const edge of ["top", "right", "bottom", "left"]) $("crop-" + edge).value = "0";
+  }
+  async function updatePreparation() {
+    const version = ++preparationVersion;
+    $("read-prepared").disabled = true;
+    preparedImage = "";
+    try {
+      const contrast = Number($("image-contrast").value);
+      $("contrast-value").textContent = `${contrast}%`;
+      const crop = Object.fromEntries(
+        ["top", "right", "bottom", "left"].map((edge) => [edge, Number($("crop-" + edge).value)])
+      );
+      const result = await imageInput.prepare(originalImage, { rotation, contrast, crop: /** @type {any} */ (crop) });
+      if (version !== preparationVersion) return;
+      preparedImage = result;
+      $("preview-image").src = result;
+      showError("");
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      if (version === preparationVersion) $("read-prepared").disabled = !preparedImage;
+    }
+  }
+  for (const id of ["image-contrast", "crop-top", "crop-right", "crop-bottom", "crop-left"])
+    $(id).addEventListener("change", updatePreparation);
+  $("rotate-left").addEventListener("click", () => {
+    rotation = (rotation + 270) % 360;
+    updatePreparation();
+  });
+  $("rotate-right").addEventListener("click", () => {
+    rotation = (rotation + 90) % 360;
+    updatePreparation();
+  });
+  $("image-reset").addEventListener("click", () => {
+    resetPreparation();
+    updatePreparation();
+  });
+  $("read-prepared").addEventListener("click", () => readImage(preparedImage));
+  /** An .ics calendar file (chosen or dropped) as editable drafts. */
+  async function importIcs(file) {
+    selectTab("ics");
+    try {
+      if (file.size > 2000000) throw new Error("Choose an .ics file smaller than 2 MB.");
+      const imported = globalThis.SnapCal.calendarImport.parse(await file.text());
+      showError(imported.warnings.join(" "));
+      await showRecovered(imported.events, null);
+    } catch (failure) {
+      showError(failure.message);
+    }
+  }
+  const isIcs = (file) => file.type === "text/calendar" || /\.ics$/i.test(file.name);
+  $("ics-input").addEventListener("change", (event) => {
+    const [file] = event.target.files || [];
+    event.target.value = "";
+    if (file) importIcs(file);
+  });
+  async function showRecovered(events, recoveryId) {
+    const calendar = await calendarActions.calendarStatus();
+    $("placeholder").hidden = true;
+    $("done").hidden = true;
+    await eventPanel.openEventPanel(await calendarActions.withCategories(events), {
+      source: "text",
+      foundText: true,
+      container: $("card-slot"),
+      calendar,
+      recoveryId,
+      theme: await calendarActions.loadTheme(),
+      findEarlierCopy: calendarActions.findEarlierCopy,
+      findConflicts: calendarActions.findConflicts,
+      onSubmit: async (drafts, options) => showDone(await calendarActions.sendToCalendar(drafts, "text", options)),
+    });
   }
 
   /** @param {string} text */
@@ -321,6 +428,11 @@
       globalThis.SnapCal.syllabusMode.readFile(pdf);
       return;
     }
+    const calendarFile = Array.from(event.dataTransfer?.files ?? []).find(isIcs);
+    if (calendarFile) {
+      importIcs(calendarFile);
+      return;
+    }
     const file = imageInput.imageFromDrop(event.dataTransfer);
     const text = event.dataTransfer?.getData("text/plain") ?? "";
     if (file && activeTab() === "syllabus") globalThis.SnapCal.syllabusMode.readFile(file);
@@ -356,6 +468,17 @@
   $("text-form").addEventListener("submit", (event) => {
     event.preventDefault();
     readText($("text-input").value);
+  });
+  // Templates is a small menu: a click elsewhere or Escape closes it.
+  document.addEventListener("click", (event) => {
+    if ($("templates").open && !$("templates").contains(/** @type {Node} */ (event.target)))
+      $("templates").open = false;
+  });
+  $("templates").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !$("templates").open) return;
+    event.stopPropagation();
+    $("templates").open = false;
+    $("templates").querySelector("summary").focus();
   });
   $("text-input").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -395,6 +518,29 @@
   }
 
   $("paste-key").textContent = isMac ? "⌘V" : "Ctrl+V";
-  if (location.hash === "#syllabus") selectTab("syllabus");
-  takePendingImport();
+  // #image, #text, #syllabus, or #ics opens that tab (from search in the top bar, and links).
+  const tabFromHash = () => {
+    const name = location.hash.slice(1);
+    if (TABS.includes(name)) selectTab(/** @type {any} */ (name));
+  };
+  tabFromHash();
+  window.addEventListener("hashchange", tabFromHash);
+  const recoveredId = new URLSearchParams(location.search).get("draft");
+  if (recoveredId) {
+    chrome.runtime
+      .sendMessage({ type: "RECOVERY_LIST" })
+      .then((state) => {
+        const draft = state.drafts?.find((entry) => entry.id === recoveredId);
+        if (!draft) throw new Error("This draft was deleted or expired.");
+        return showRecovered(draft.events, draft.id);
+      })
+      .catch((error) => showError(error.message));
+  } else if (new URLSearchParams(location.search).get("practice") === "1") {
+    const text = globalThis.SnapCal.practiceEvent.practiceText();
+    selectTab("text");
+    $("text-input").value = text;
+    readText(text);
+  } else {
+    takePendingImport();
+  }
 })();

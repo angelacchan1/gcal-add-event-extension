@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Saved work & privacy · GCal Add Event</title>
+    <link rel="icon" href="../../icons/icon-32.png" />
+    <script src="../lib/settings.js"></script>
+    <script src="../ui/theme.js"></script>
+    <script src="../ui/apply-theme.js"></script>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="../ui/components.css" />
+    <link rel="stylesheet" href="../ui/app-nav.css" />
+    <link rel="stylesheet" href="workspace.css" />
+  </head>
+  <body class="ui">
+    <script src="../ui/app-nav.js"></script>
+    <main class="ui-main">
+      <header class="hero">
+        <p class="kicker">On this device</p>
+        <h1>
+          Saved work
+          <span class="accent">&amp; privacy.</span>
+        </h1>
+        <p class="lead">
+          Drafts you haven't finished, what you've saved, and what this extension keeps on your computer.
+        </p>
+        <div class="hero-actions"><a class="button primary" href="../import/import.html">Add an event</a></div>
+      </header>
+      <nav class="section-nav" aria-label="Saved work sections">
+        <a href="#drafts">Drafts</a><a href="#batches">Batches</a><a href="#receipts">Save history</a
+        ><a href="#privacy">Privacy &amp; data</a>
+      </nav>
+      <p id="status" class="notice-line" role="status" aria-live="polite">Loading saved work…</p>
+      <p id="error" class="notice-line error" role="alert" hidden></p>
+      <section id="drafts" class="group" aria-labelledby="drafts-title">
+        <h2 id="drafts-title">Unfinished drafts</h2>
+        <p class="group-note">Kept on this computer for 7 days. No text or images are sent to our server.</p>
+        <div id="draft-list" class="card"></div>
+      </section>
+      <section id="batches" class="group" aria-labelledby="batches-title">
+        <h2 id="batches-title">Batch progress</h2>
+        <p class="group-note">
+          Resume checks the original event IDs to avoid creating another copy. Recovery requires the same Google
+          account.
+        </p>
+        <div id="batch-list" class="card"></div>
+      </section>
+      <section id="receipts" class="group" aria-labelledby="receipts-title">
+        <h2 id="receipts-title">Save history</h2>
+        <p class="group-note">
+          Receipts stay on this device for 30 days. Undo is available for 30 minutes after saving. Opening a Calendar
+          tab is not proof of saving.
+        </p>
+        <div id="receipt-list" class="card"></div>
+      </section>
+      <section id="privacy" class="group" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Privacy &amp; data</h2>
+        <div class="card">
+          <div class="row">
+            <div class="row-main">
+              <strong id="analytics-label">Anonymous usage analytics</strong>
+              <p id="analytics-hint" class="muted">
+                Feature counts, version, device type, and a random install ID. Server activity is kept for 90 days.
+              </p>
+            </div>
+            <label class="switch"
+              ><input
+                id="analytics"
+                type="checkbox"
+                role="switch"
+                aria-labelledby="analytics-label"
+                aria-describedby="analytics-hint" /><span></span
+            ></label>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <strong id="drafts-label">Recover unfinished drafts</strong>
+              <p id="drafts-hint" class="muted">
+                Titles, dates, and notes are kept in this Chrome profile for up to 7 days.
+              </p>
+            </div>
+            <label class="switch"
+              ><input
+                id="draft-saving"
+                type="checkbox"
+                role="switch"
+                aria-labelledby="drafts-label"
+                aria-describedby="drafts-hint" /><span></span
+            ></label>
+          </div>
+          <div class="row">
+            <div class="row-main">
+              <strong>Google Calendar access</strong>
+              <p class="muted">Disconnect one-click saving here, or revoke the extension's access at Google.</p>
+            </div>
+            <div class="row-actions">
+              <button id="disconnect" class="button ghost" type="button">Disconnect Calendar</button
+              ><a class="button ghost" href="https://myaccount.google.com/connections" target="_blank" rel="noopener"
+                >Revoke at Google</a
+              >
+            </div>
+          </div>
+        </div>
+        <p class="group-note danger-note">
+          Save journals and receipts stay on this computer for recovery and Undo even when draft recovery is off.
+        </p>
+        <div class="card">
+          <details class="row-stack delete-local">
+            <summary>Delete local data</summary>
+            <p class="muted">
+              This removes local drafts, receipts, batch recovery, analytics history, learned categories, and templates.
+              It doesn't delete Google Calendar events or signed-in dashboard data.
+            </p>
+            <label class="consent"
+              ><input id="delete-consent" type="checkbox" /> I understand local recovery and Undo will no longer be
+              available.</label
+            >
+            <div><button id="delete-local" class="button danger" type="button" disabled>Delete local data</button></div>
+          </details>
+        </div>
+        <p class="links-line">
+          <a class="text-link" href="../personal/personal.html#planner">Signed-in dashboard data</a
+          ><a class="text-link" href="../../site/privacy.html">Privacy policy</a
+          ><a class="text-link" href="../settings/settings.html">Calendar &amp; date preferences</a>
+        </p>
+      </section>
+      <dialog id="editor" class="sheet" aria-labelledby="edit-heading">
+        <form id="edit-form" novalidate>
+          <h2 id="edit-heading">Update saved event</h2>
+          <p id="edit-error" role="alert" hidden></p>
+          <label>Title<input id="edit-title" maxlength="500" required aria-describedby="edit-error" /></label
+          ><label>Date<input id="edit-date" type="date" required aria-describedby="edit-error" /></label
+          ><label>End date<input id="edit-end-date" type="date" required aria-describedby="edit-error" /></label
+          ><label>Start time<input id="edit-start" type="time" aria-describedby="edit-error" /></label
+          ><label>End time<input id="edit-end" type="time" aria-describedby="edit-error" /></label
+          ><label><input id="edit-all-day" type="checkbox" /> All day</label
+          ><label>Location<input id="edit-location" maxlength="500" /></label
+          ><label>Notes<textarea id="edit-notes" maxlength="8000"></textarea></label>
+          <p class="muted">Guest lists, conference details, notifications, and recurrence are preserved.</p>
+          <div class="actions">
+            <button id="edit-cancel" class="button ghost" type="button">Cancel</button
+            ><button id="edit-save" class="button primary" type="submit">Update event</button>
+          </div>
+        </form>
+      </dialog>
+    </main>
+    <script src="../lib/dom.js"></script>
+    <script src="../lib/date-parser.js"></script>
+    <script src="../lib/locale-preferences.js"></script>
+    <script src="../lib/time-zones.js"></script>
+    <script src="../lib/calendar-url.js"></script>
+    <script src="workspace.js"></script>
+  </body>
+</html>

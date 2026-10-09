@@ -1,0 +1,389 @@
+const { test, expect, noOverflow, signIn, signOut } = require("./fixtures");
+
+// The shared look: search (⌘K) and the account in the top bar on every page, the decluttered Add event page,
+// Saved work, the welcome page in dark mode, the toolbar menu, and the card's footer note.
+const signedIn = (page, role = "user") =>
+  page.addInitScript((userRole) => {
+    window.__mock.data.session.googleDashboardSession = {
+      token: "test-token",
+      user: { id: "tester", name: "Tester", email: "tester@example.com", role: userRole },
+    };
+  }, role);
+
+test.describe("16. Search in the top bar", () => {
+  test("Ctrl+K opens search on every page, finds a page, and Enter goes there", async ({ page }) => {
+    for (const path of [
+      "/src/personal/personal.html",
+      "/src/import/import.html",
+      "/src/settings/settings.html",
+      "/src/workspace/workspace.html",
+      "/src/welcome/welcome.html",
+    ]) {
+      await page.goto(path);
+      await page.keyboard.press("Control+K");
+      await expect(page.getByRole("combobox", { name: "Search pages and actions" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".app-palette")).toBeHidden();
+    }
+    await page.getByRole("button", { name: "Search pages and actions" }).click();
+    await page.keyboard.type("drafts");
+    await expect(page.getByRole("option").first()).toContainText("Unfinished drafts");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/workspace\.html#drafts$/);
+  });
+
+  test("the home page adds its own sections", async ({ page }) => {
+    await page.goto("/src/personal/personal.html");
+    await page.keyboard.press("Control+K");
+    await page.keyboard.type("about");
+    await expect(page.getByRole("option").first()).toContainText("About");
+    await expect(page.getByRole("option").first()).toContainText("On this page");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#about-view")).toBeVisible();
+  });
+});
+
+test.describe("17. The account, in the same place on every page", () => {
+  test("signed out, the bar offers Sign in and Sign up; the home page's own controls live in the bar", async ({
+    page,
+  }) => {
+    await page.goto("/src/settings/settings.html");
+    await expect(page.locator(".app-nav #app-sign-in")).toHaveText("Sign in");
+    await expect(page.locator(".app-nav #app-sign-up")).toHaveText("Sign up");
+    // Home's bar is the same as every other page's (its own buttons stay out of sight).
+    await page.goto("/src/personal/personal.html");
+    await expect(page.locator(".app-nav #app-sign-in")).toHaveText("Sign in");
+    await expect(page.locator(".app-nav #app-sign-up")).toHaveText("Sign up");
+    await expect(page.locator("#sign-in")).toBeHidden();
+    await noOverflow(page);
+  });
+
+  test("Sign up in the bar signs in with Google, then opens My dashboard's Personalize step", async ({ page }) => {
+    await page.addInitScript(() => {
+      const send = window.chrome.runtime.sendMessage;
+      window.chrome.runtime.sendMessage = async (message) => {
+        if (message.type === "AUTH_SIGN_IN")
+          await window.chrome.storage.session.set({
+            googleDashboardSession: { token: "test-token", user: { ...window.__mock.user } },
+          });
+        return send(message);
+      };
+    });
+    await page.goto("/src/settings/settings.html");
+    await page.locator("#app-sign-up").click();
+    await expect(page).toHaveURL(/personal\.html#planner$/);
+    await expect(page.locator("#profile-dialog")).toBeVisible();
+  });
+
+  test("signed in, the bar's account menu reaches every place and signs out", async ({ page }) => {
+    await signedIn(page, "admin");
+    await page.goto("/src/workspace/workspace.html");
+    await page.locator("#app-account-button").click();
+    const menu = page.locator("#app-account-menu");
+    await expect(menu).toContainText("tester@example.com");
+    for (const name of ["My dashboard", "Saved work & privacy", "Settings", "Admin dashboard"]) {
+      await expect(menu.getByRole("link", { name })).toBeVisible();
+    }
+    await menu.getByRole("button", { name: "Sign out" }).click();
+    expect(await page.evaluate(() => window.__mock.messages.some((m) => m.type === "AUTH_SIGN_OUT"))).toBe(true);
+  });
+});
+
+test.describe("18. Add event, decluttered", () => {
+  test("calendar files are a tab, templates fold away, and links open the right tab", async ({ page }) => {
+    await page.goto("/src/import/import.html#ics");
+    await expect(page.locator("#tab-ics")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("#ics-pane")).toBeVisible();
+    await expect(page.locator(".input-panel").getByRole("link", { name: "Saved work & privacy" })).toHaveCount(0);
+    await page.locator("#tab-text").click();
+    await expect(page.locator("#event-template")).toBeHidden();
+    await page.getByText("Templates", { exact: true }).click();
+    await expect(page.locator("#event-template")).toBeVisible();
+    await noOverflow(page);
+  });
+
+  test("the card says what Add does in one line by the button, not above the title", async ({ page }) => {
+    await page.goto("/src/import/import.html?practice=1");
+    const note = page.locator("#snapcal-event-panel footer .destination");
+    await expect(note).toHaveText("Opens Google Calendar to check and save. Nothing is saved until you do.");
+    await expect(page.locator("#snapcal-event-panel form > .destination")).toHaveCount(0);
+  });
+});
+
+test.describe("19. Saved work, welcome, and the toolbar menu", () => {
+  test("Saved work has friendly empty states with a next step", async ({ page }) => {
+    await page.goto("/src/workspace/workspace.html");
+    await expect(page.locator("#draft-list .empty")).toContainText("No unfinished drafts.");
+    await expect(page.locator("#draft-list").getByRole("link", { name: "Try a practice event" })).toBeVisible();
+    await expect(page.locator("#receipt-list").getByRole("link", { name: "Add an event" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Saved work sections" })).toBeVisible();
+    await noOverflow(page);
+  });
+
+  test("the welcome page follows dark mode", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/src/welcome/welcome.html");
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    const [r, g, b] = background.match(/\d+/g).map(Number);
+    expect(r + g + b).toBeLessThan(150);
+  });
+
+  test("the toolbar menu labels its pages, and says when picking can't work here", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.chrome.tabs.query = async () => [{ url: "chrome://extensions/" }];
+    });
+    await page.goto("/src/popup/popup.html");
+    const footer = page.getByRole("navigation", { name: "Extension pages" });
+    for (const name of ["Home", "My dashboard", "Settings", "Saved work & privacy"]) {
+      await expect(footer.getByRole("button", { name })).toBeVisible();
+    }
+    await expect(page.locator("body")).toHaveClass(/pick-unavailable/);
+    await expect(page.locator("#pick-button")).toContainText("Not available on this page");
+    await expect(page.locator("#pick-button")).toBeDisabled();
+  });
+});
+
+test.describe("20. An Apple-style bar, and My dashboard as its own page", () => {
+  test("the logo is Home, nothing repeats it, and the places spread evenly (a menu on phones)", async ({
+    page,
+  }, testInfo) => {
+    await page.goto("/src/personal/personal.html");
+    await expect(page.locator(".app-nav").getByRole("link", { name: "Home", exact: true })).toHaveCount(0);
+    await expect(page.locator(".app-nav-brand")).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("body > .topbar")).toBeHidden();
+    if (testInfo.project.name === "desktop") {
+      // The name at the far left; the places, search, and the account together at the far right.
+      const bar = await page.evaluate(() => {
+        const box = (el) => el.getBoundingClientRect();
+        const links = [...document.querySelectorAll(".app-nav-links a:not([hidden])")].map(box);
+        const brand = box(document.querySelector(".app-nav-brand"));
+        const tools = box(document.querySelector(".app-nav-tools"));
+        return {
+          brandLeft: brand.left,
+          openSpace: links[0].left - brand.right,
+          linksToTools: tools.left - links.at(-1).right,
+          rightEdge: innerWidth - tools.right,
+          gaps: links.slice(1).map((link, i) => Math.round(link.left - links[i].right)),
+        };
+      });
+      expect(bar.brandLeft).toBeLessThan(40);
+      expect(bar.rightEdge).toBeLessThan(40);
+      expect(bar.openSpace).toBeGreaterThan(200);
+      expect(bar.linksToTools).toBeLessThan(24);
+      expect(new Set(bar.gaps).size).toBe(1);
+    } else {
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      await expect(page.locator(".app-nav-links")).toBeVisible();
+      await page.locator(".app-nav-links").getByRole("link", { name: "Settings" }).click();
+      await expect(page).toHaveURL(/settings\.html$/);
+    }
+  });
+
+  test("signed out, My dashboard is a page about signing in, not Home with a note", async ({ page }) => {
+    await page.goto("/src/personal/personal.html#planner");
+    await expect(page.getByRole("heading", { name: /Your week/ })).toBeVisible();
+    await expect(page.locator("#dashboard-signin-button")).toBeEnabled();
+    await expect(page.locator("#overview-view")).toBeHidden();
+    await expect(page.locator("#section-title")).toHaveText("My dashboard");
+    await expect(page.locator("#tab-planner")).toBeHidden();
+    await expect(page.locator('.app-nav [data-nav="dashboard"]')).toHaveAttribute("aria-current", "page");
+    await noOverflow(page);
+    await page.locator("#dashboard-signin-button").click();
+    await expect(page.locator("#planner-view")).toBeVisible();
+    await expect(page.locator("#dashboard-signin")).toBeHidden();
+    await expect(page.locator("#tab-planner")).toHaveText("Planner");
+  });
+});
+
+test.describe("21. Add event: one result at a time, and a card that fits", () => {
+  test("the card is the result panel itself, with every date in full", async ({ page }, testInfo) => {
+    await page.goto("/src/import/import.html");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Turn anything\s*into an event\./);
+    // Stacked on a phone, the empty "your event shows up here" box is left out.
+    if (testInfo.project.name === "mobile") await expect(page.locator(".result-panel")).toBeHidden();
+    else await expect(page.locator("#placeholder")).toBeVisible();
+    await page.goto("/src/import/import.html?practice=1");
+    await expect(page.locator("#placeholder")).toBeHidden();
+    const panel = await page
+      .locator(".result-panel")
+      .evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, padding: getComputedStyle(el).paddingTop }));
+    expect(panel).toEqual({ border: "0px", padding: "0px" });
+    expect((await page.getByLabel("Start date").boundingBox()).width).toBeGreaterThan(140);
+    await noOverflow(page);
+  });
+
+  test("syllabus dates replace a card without the placeholder, and a cancelled card brings them back", async ({
+    page,
+  }) => {
+    await page.goto("/src/import/import.html?practice=1");
+    await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
+    await page.locator("#tab-syllabus").click();
+    await page.locator("#syllabus-text").fill("Midterm Oct 14 7:30pm\nFinal exam Dec 12 9am");
+    await page.getByRole("button", { name: "Find every date" }).click();
+    await expect(page.locator("#syllabus-review")).toBeVisible();
+    await expect(page.locator("#placeholder")).toBeHidden();
+    // Without one-click add, the .ics file is the main button.
+    await expect(page.locator("#syllabus-ics")).toHaveClass(/primary/);
+
+    await page.locator("#tab-text").click();
+    await page.locator("#text-input").fill("Fall Mixer\nFri, Oct 16 · 7-9pm");
+    await page.getByRole("button", { name: "Find the event" }).click();
+    await expect(page.locator("#snapcal-event-panel").getByLabel("Title", { exact: true })).toHaveValue("Fall Mixer");
+    await expect(page.locator("#syllabus-review")).toBeHidden();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.locator("#syllabus-review")).toBeVisible();
+    await expect(page.locator("#placeholder")).toBeHidden();
+  });
+
+  test("Templates is a small menu that a click elsewhere or Escape closes", async ({ page }) => {
+    await page.goto("/src/import/import.html#text");
+    const menu = page.locator("#templates");
+    await page.getByText("Templates", { exact: true }).click();
+    await expect(page.locator("#event-template")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).not.toHaveAttribute("open");
+    await expect(page.locator("#templates > summary")).toBeFocused();
+    await page.getByText("Templates", { exact: true }).click();
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(menu).not.toHaveAttribute("open");
+    await noOverflow(page);
+  });
+});
+
+test.describe("22. Refresh, and Settings that respond", () => {
+  test("a refresh starts at the top of the page", async ({ page }) => {
+    for (const path of ["/src/settings/settings.html", "/src/workspace/workspace.html#receipts"]) {
+      await page.goto(path);
+      await page.evaluate(() => window.scrollTo(0, 500));
+      await page.reload();
+      await page.waitForLoadState("load");
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    }
+  });
+
+  test("every row has an icon, on/off settings are switches, and the whole row flips them", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    const rows = page.locator(".card > .row:visible, #language-packs > .row, #reminder-rows > .row");
+    await expect(rows.first()).toBeVisible();
+    for (const row of await rows.all()) await expect(row.locator("> .row-icon")).toHaveCount(1);
+    await expect(page.locator('main input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
+    const link = page.getByRole("switch", { name: "Add the page's link to notes" });
+    await expect(link).not.toBeChecked();
+    await page.getByText("Events added from a website keep its address", { exact: false }).click();
+    await expect(link).toBeChecked();
+    await expect(page.locator("#saved")).toHaveText("Saved");
+    await page.reload();
+    await expect(page.getByRole("switch", { name: "Add the page's link to notes" })).toBeChecked();
+    await noOverflow(page);
+  });
+
+  test("choices work from the keyboard, and a chip keeps focus after it saves", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    const theme = page.getByRole("radiogroup", { name: "Theme" });
+    await theme.getByRole("radio", { name: "Auto" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(theme.getByRole("radio", { name: "Light" })).toBeFocused();
+    await expect(theme.getByRole("radio", { name: "Light" })).toHaveAttribute("aria-checked", "true");
+    await expect(theme.getByRole("radio", { name: "Auto" })).toHaveAttribute("tabindex", "-1");
+
+    const travel = page.getByRole("radiogroup", { name: "How early" });
+    await travel.getByRole("radio", { name: "15 min" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(travel.getByRole("radio", { name: "20 min" })).toHaveAttribute("aria-checked", "true");
+    await expect(travel.getByRole("radio", { name: "20 min" })).toBeFocused();
+
+    const chip = page.getByRole("button", { name: /^1 hr, Fitness/ });
+    await chip.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /^1 hr, Fitness/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^1 hr, Fitness/ })).toBeFocused();
+  });
+
+  test("a problem shows under its own section, not at the top of the page", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    await page.locator("#ocr-language").selectOption("spa");
+    await expect(page.locator("#language-status")).toHaveText("Download this language pack below before selecting it.");
+    await expect(page.locator("#ocr-language")).toHaveValue("eng");
+    await expect(page.locator("#adding-message")).toBeHidden();
+    // "Other" starts with no reminders of its own; a sixth is one too many.
+    for (const minutes of ["At start", "10 min", "30 min", "1 hr", "2 hr", "1 day"])
+      await page.getByRole("button", { name: new RegExp(`^${minutes}, Other`) }).click();
+    await expect(page.locator("#reminders-message")).toHaveText("Google Calendar allows up to 5 reminders.");
+    await expect(page.locator("#adding-message")).toBeHidden();
+    await page.getByRole("link", { name: /Open Saved work & privacy/ }).click();
+    await expect(page).toHaveURL(/workspace\.html$/);
+  });
+});
+
+test.describe("23. One bar, the same on every page", () => {
+  test("the places sit in exactly the same spots on every page", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "phones show the places in a menu");
+    const spots = [];
+    for (const path of [
+      "/src/personal/personal.html#overview",
+      "/src/personal/personal.html#planner",
+      "/src/import/import.html",
+      "/src/workspace/workspace.html",
+      "/src/settings/settings.html",
+      "/src/welcome/welcome.html",
+    ]) {
+      await page.goto(path);
+      await expect(page.locator("#app-sign-up")).toBeVisible();
+      spots.push(
+        await page.evaluate(() =>
+          [...document.querySelectorAll(".app-nav-brand, .app-nav-links a:not([hidden]), .app-nav-tools")]
+            .map((el) => Math.round(el.getBoundingClientRect().left))
+            .join(",")
+        )
+      );
+    }
+    expect(new Set(spots).size).toBe(1);
+  });
+
+  test("the account is drawn in the first frame, before the sign-in is read", async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem("appNavAccount", JSON.stringify({ initial: "T", admin: false }));
+      window.__mock.data.session.googleDashboardSession = {
+        token: "test-token",
+        user: { id: "tester", name: "Tester", email: "tester@example.com", role: "user" },
+      };
+      // Reading the sign-in is slow here, so anything drawn early came from the remembered account.
+      const get = window.chrome.storage.session.get;
+      window.chrome.storage.session.get = (key) => new Promise((done) => setTimeout(() => done(get(key)), 800));
+      document.addEventListener("DOMContentLoaded", () => {
+        window.__firstAccount = document.querySelector(".app-nav-account")?.firstElementChild?.id ?? "";
+      });
+    });
+    await page.goto("/src/settings/settings.html");
+    expect(await page.evaluate(() => window.__firstAccount)).toBe("app-account-button");
+    await page.locator("#app-account-button").click();
+    await expect(page.locator("#app-account-menu")).toContainText("tester@example.com");
+  });
+
+  test("My dashboard has no second bar: signed in, Planner and Activity are a switch on the page", async ({ page }) => {
+    await page.goto("/src/personal/personal.html#planner");
+    await expect(page.locator("body > .topbar")).toBeHidden();
+    await signIn(page);
+    const header = page.locator("body > .topbar");
+    await expect(header).toBeVisible();
+    await expect(page.locator("#section-title")).toBeHidden();
+    expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    await page.locator("#tab-activity").click();
+    await expect(page.locator("#activity-view")).toBeVisible();
+    await expect(page.locator("#tab-activity")).toHaveAttribute("aria-selected", "true");
+    await page.goto("/src/personal/personal.html#overview");
+    await expect(page.locator("body > .topbar")).toBeHidden();
+    await noOverflow(page);
+  });
+
+  test("Home's account menu has its own Preferences and Personalize, and signs out", async ({ page }) => {
+    await page.goto("/src/personal/personal.html#planner");
+    await signIn(page);
+    await page.locator("#app-account-button").click();
+    const menu = page.locator("#app-account-menu");
+    await menu.getByRole("button", { name: "Personalize dashboard" }).click();
+    await expect(page.locator("#profile-dialog")).toBeVisible();
+    await page.locator("#profile-cancel").click();
+    await signOut(page);
+  });
+});

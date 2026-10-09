@@ -223,7 +223,8 @@ html.in-extension {
 .in-extension .nav {
   display: none;
 }
-.in-extension .app-nav {
+.in-extension .app-nav,
+.in-extension .app-palette {
   --app-nav-ink: var(--ink);
   --app-nav-muted: var(--ink-2);
   --app-nav-surface: var(--ground);

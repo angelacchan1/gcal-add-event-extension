@@ -16,6 +16,8 @@
  */
 
 import { authenticate, requireAdmin, AuthError } from "./google-auth.js";
+import { recordStatus, flushStatus, readOperations } from "./operations.js";
+import { allowRequest, connectionKey, limited } from "./rate-limit.js";
 
 // A version 4 UUID, which is what crypto.randomUUID() makes in the extension.
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -27,7 +29,6 @@ const MAX_VERSIONS = 10;
 // Abuse protection for the open ping endpoint: one browser sends about one ping a day, so 60 a minute from one
 // connection is never a real person. Counted in this worker's memory for the current minute only, never stored.
 export const PINGS_PER_MINUTE = 60;
-const MAX_TRACKED_CONNECTIONS = 50_000;
 const RANGES = [7, 30, 90];
 const PLATFORMS = ["mac", "win", "linux", "cros", "other"];
 // Must match FEATURES in src/lib/usage-reporter.js.
@@ -54,6 +55,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
   "Access-Control-Max-Age": "86400",
+  "Access-Control-Expose-Headers": "Retry-After",
 };
 
 /**
@@ -456,7 +458,36 @@ export function pruneAccountEvents(db, accountId, limit = MAX_ACCOUNT_EVENTS) {
     .bind(accountId, accountId, limit);
 }
 
-let pingWindow = { minute: -1, counts: new Map() };
+function tooMany() {
+  const response = json({ error: "Too many requests. Try again in a minute." }, 429);
+  response.headers.set("Retry-After", "60");
+  return response;
+}
+
+/** Bound actual bytes, including chunked bodies without Content-Length. */
+async function readLimitedBody(request, maximum) {
+  if (Number(request.headers.get("Content-Length")) > maximum) throw new AuthError("Too large.", 413);
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = "";
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > maximum) {
+        await reader.cancel();
+        throw new AuthError("Too large.", 413);
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return text + decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+}
 
 /**
  * Whether one more ping from this connection fits in the current minute's limit.
@@ -464,14 +495,7 @@ let pingWindow = { minute: -1, counts: new Map() };
  * @param {number} [now]
  */
 export function allowPing(connection, now = Date.now()) {
-  const minute = Math.floor(now / 60_000);
-  if (pingWindow.minute !== minute) pingWindow = { minute, counts: new Map() };
-  if (!connection) return true;
-  const count = (pingWindow.counts.get(connection) ?? 0) + 1;
-  if (pingWindow.counts.has(connection) || pingWindow.counts.size < MAX_TRACKED_CONNECTIONS) {
-    pingWindow.counts.set(connection, count);
-  }
-  return count <= PINGS_PER_MINUTE;
+  return !connection || allowRequest(`ping:${connection}`, PINGS_PER_MINUTE, now);
 }
 
 /**
@@ -479,17 +503,9 @@ export function allowPing(connection, now = Date.now()) {
  * @param {any} env
  */
 async function handlePing(request, env) {
-  const connection = request.headers.get("CF-Connecting-IP") ?? "";
-  if (!allowPing(connection)) return json({ error: "Too many requests." }, 429);
-  // Optional: Cloudflare's rate limiter, shared across this location (see PING_LIMITER in wrangler.toml).
-  if (connection && env.PING_LIMITER) {
-    const { success } = await env.PING_LIMITER.limit({ key: connection }).catch(() => ({ success: true }));
-    if (!success) return json({ error: "Too many requests." }, 429);
-  }
-  const length = Number(request.headers.get("Content-Length") ?? 0);
-  if (length > MAX_BODY_BYTES) return json({ error: "Too large." }, 413);
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) return json({ error: "Too large." }, 413);
+  const connection = await connectionKey(request);
+  if (connection && (await limited(env.PING_LIMITER, `ping:${connection}`, 60))) return tooMany();
+  const text = await readLimitedBody(request, MAX_BODY_BYTES);
   let body;
   try {
     body = JSON.parse(text);
@@ -507,12 +523,15 @@ async function handlePing(request, env) {
  * @param {any} env
  */
 async function handleStats(request, env) {
-  requireAdmin(await authenticate(request, env));
+  const user = await authenticate(request, env);
+  requireAdmin(user);
+  if (await limited(env.ACCOUNT_LIMITER, `stats:${user.id}`, 600)) return tooMany();
   return json(await readStats(env.DB, new Date(), parseFilters(new URL(request.url).searchParams)));
 }
 
 async function handleAccount(request, env, pathname) {
   const user = await authenticate(request, env);
+  if (await limited(env.ACCOUNT_LIMITER, `account:${user.id}`, 600)) return tooMany();
   if (pathname === "/v1/me/events" && request.method === "DELETE") {
     const id = new URL(request.url).searchParams.get("id");
     if (id !== null) {
@@ -533,8 +552,7 @@ async function handleAccount(request, env, pathname) {
     return json(rows.results.map((row) => JSON.parse(row.record)));
   }
   if (pathname === "/v1/me/events" && request.method === "POST") {
-    const text = await request.text();
-    if (text.length > 2048) return json({ error: "Too large." }, 413);
+    const text = await readLimitedBody(request, 2048);
     let input;
     try {
       input = JSON.parse(text);
@@ -573,7 +591,7 @@ async function handleAccount(request, env, pathname) {
   return json({ error: "Not found." }, 404);
 }
 
-export default {
+const worker = {
   /**
    * @param {Request} request
    * @param {any} env
@@ -582,6 +600,43 @@ export default {
     const { pathname } = new URL(request.url);
     if (request.method === "OPTIONS") return empty(204);
     try {
+      if (
+        ["/v1/auth/me", "/v1/me/events", "/v1/stats", "/v1/ops", "/v1/health", "/v1/service-status"].includes(pathname)
+      ) {
+        const connection = await connectionKey(request);
+        if (connection && (await limited(env.REQUEST_LIMITER, `auth:${connection}`, 600))) return tooMany();
+      }
+      if (pathname === "/v1/ops" && request.method === "GET") {
+        const user = await authenticate(request, env);
+        requireAdmin(user);
+        if (await limited(env.ACCOUNT_LIMITER, `ops:${user.id}`, 60)) return tooMany();
+        return json(await readOperations(env.DB, env));
+      }
+      if (pathname === "/v1/health" && request.method === "GET") {
+        if (await limited(env.REQUEST_LIMITER, "health-probe", 60)) return tooMany();
+        await env.DB.prepare("SELECT 1 AS healthy").first();
+        return json({ ok: true });
+      }
+      if (pathname === "/v1/service-status" && request.method === "POST") {
+        const user = await authenticate(request, env);
+        if (await limited(env.ACCOUNT_LIMITER, `health:${user.id}`, 20)) return tooMany();
+        const text = await readLimitedBody(request, 256);
+        let body;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          return json({ error: "Invalid service status." }, 400);
+        }
+        if (
+          !body ||
+          Object.keys(body).some((key) => !["service", "status"].includes(key)) ||
+          body.service !== "calendar" ||
+          ![400, 401, 403, 404, 409, 412, 429, 500, 502, 503, 504].includes(body.status)
+        )
+          return json({ error: "Invalid service status." }, 400);
+        recordStatus("calendar", body.status);
+        return empty(204);
+      }
       if (pathname === "/v1/ping" && request.method === "POST") return await handlePing(request, env);
       if (pathname === "/v1/stats" && request.method === "GET") return await handleStats(request, env);
       if (pathname === "/v1/auth/me" || pathname === "/v1/me/events")
@@ -601,5 +656,22 @@ export default {
    */
   async scheduled(_event, env) {
     await pruneOldRows(env.DB, new Date());
+    await env.DB.prepare("DELETE FROM ops_daily WHERE day < date('now', '-30 days')").run();
+    await flushStatus(env.DB, true);
   },
+};
+export default {
+  async fetch(request, env, context) {
+    const response = await worker.fetch(request, env);
+    const path = new URL(request.url).pathname;
+    if (
+      request.method !== "OPTIONS" &&
+      ["/v1/auth/me", "/v1/me/events", "/v1/stats", "/v1/ping", "/v1/health"].includes(path)
+    ) {
+      recordStatus(path === "/v1/auth/me" ? "login" : "worker", response.status);
+      context?.waitUntil(flushStatus(env.DB));
+    }
+    return response;
+  },
+  scheduled: worker.scheduled,
 };

@@ -5,6 +5,7 @@
  */
 (function () {
   "use strict";
+  const SnapCal = globalThis.SnapCal;
 
   const { dom, categories, reminders, calendarPreferences, googleCalendar, settings, theme } = globalThis.SnapCal;
   const { el } = dom;
@@ -12,6 +13,87 @@
   const $ = (id) => document.getElementById(id);
   const store = calendarPreferences.createPreferencesStore(chrome.storage.local);
   const settingsStore = settings.createSettingsStore(chrome.storage.local);
+  const localeStore = SnapCal.localePreferences;
+  let locale = localeStore.defaults();
+  const zone = $("default-zone");
+  zone.append(new Option("Device time zone", ""));
+  for (const group of SnapCal.timeZones.groupedTimeZones())
+    for (const entry of group.zones) zone.append(new Option(entry.label, entry.id));
+  const localeControls = {
+    "date-order": "dateOrder",
+    "clock-format": "clock",
+    "default-duration": "duration",
+    "default-zone": "timeZone",
+    "retain-source": "retainSource",
+    "ocr-language": "ocrLanguage",
+  };
+  for (const [id, key] of Object.entries(localeControls))
+    $(id).addEventListener("change", async () => {
+      try {
+        const value =
+          id === "retain-source" ? $(id).checked : id === "default-duration" ? Number($(id).value) : $(id).value;
+        if (
+          key === "ocrLanguage" &&
+          value !== "eng" &&
+          !(await ask({ type: "OCR_LANGUAGES" })).installed.includes(value)
+        )
+          throw new Error("Download this language pack below before selecting it.");
+        locale = localeStore.sanitize({ ...locale, [key]: value });
+        await chrome.storage.local.set({ [localeStore.KEY]: locale });
+        saved();
+        reportLocale(id, "");
+      } catch (error) {
+        reportLocale(id, error.message);
+        if (id === "retain-source") $(id).checked = locale[key];
+        else $(id).value = String(locale[key]);
+      }
+    });
+  async function renderPacks() {
+    const response = await ask({ type: "OCR_LANGUAGES" });
+    $("language-packs").replaceChildren(
+      ...Object.entries(SnapCal.ocrLanguages.PACKS).map(([code, pack]) => {
+        const installed = response.installed?.includes(code);
+        const control = el("button", { className: "button ghost", type: "button" }, [
+          installed ? "Remove" : "Download",
+        ]);
+        control.addEventListener("click", async () => {
+          control.disabled = true;
+          try {
+            if (!installed && !(await chrome.permissions.request({ origins: [SnapCal.ocrLanguages.ORIGIN] })))
+              throw new Error("Download permission was not granted.");
+            $("language-status").classList.remove("error");
+            $("language-status").textContent = installed
+              ? "Removing language..."
+              : "Downloading and verifying language data...";
+            await ask({ type: installed ? "OCR_REMOVE" : "OCR_DOWNLOAD", language: code });
+            if (installed && locale.ocrLanguage === code) {
+              locale.ocrLanguage = "eng";
+              $("ocr-language").value = "eng";
+            }
+            $("language-status").textContent = installed
+              ? "Language removed."
+              : "Language installed. Select it above to use it.";
+            await renderPacks();
+          } catch (error) {
+            $("language-status").textContent = error.message;
+            $("language-status").classList.add("error");
+          } finally {
+            control.disabled = false;
+          }
+        });
+        return el("div", { className: "row" }, [
+          el("span", { className: "row-icon", "data-icon": "download", "aria-hidden": "true" }),
+          el("span", { className: "row-main" }, [
+            el("strong", {}, [pack.name]),
+            el("span", { className: "row-note" }, [
+              `${(pack.bytes / 1000000).toFixed(1)} MB${installed ? " · on this device" : ""}`,
+            ]),
+          ]),
+          control,
+        ]);
+      })
+    );
+  }
   // Reminder choices shown as chips (minutes before).
   const REMINDER_CHIPS = [0, 10, 30, 60, 120, 1440, 2880, 10080];
   const SHORT_LABELS = {
@@ -38,20 +120,42 @@
     clearTimeout(savedTimer);
     savedTimer = window.setTimeout(() => $("saved").classList.remove("show"), 1600);
   }
-  function showError(message) {
-    $("adding-message").textContent = message;
-    $("adding-message").hidden = !message;
+  /**
+   * Shows a problem under the section it belongs to (empty clears it).
+   * @param {string} message
+   * @param {"adding-message"|"locale-message"|"reminders-message"} [where]
+   */
+  function showError(message, where = "adding-message") {
+    $(where).textContent = message;
+    $(where).hidden = !message;
+  }
+  /**
+   * A date, time, or image-reading setting that couldn't be saved says so under its own section.
+   * @param {string} id the control's id
+   * @param {string} message empty clears it
+   */
+  function reportLocale(id, message) {
+    if (id !== "ocr-language") return showError(message, "locale-message");
+    $("language-status").textContent = message;
+    $("language-status").classList.toggle("error", Boolean(message));
   }
 
-  /** @param {Partial<any>} changes */
-  async function save(changes) {
+  /**
+   * Saves, then redraws. A chip or swatch that had the keyboard keeps it (the redraw replaces it).
+   * @param {Partial<any>} changes
+   * @param {"adding-message"|"reminders-message"} [where] where a problem is shown
+   */
+  async function save(changes, where = "adding-message") {
+    const focusKey = /** @type {HTMLElement} */ (document.activeElement)?.dataset?.key;
     try {
       preferences = await store.update(changes);
       saved();
+      showError("", where);
       render();
     } catch (error) {
-      showError(error.message);
+      showError(error.message, where);
     }
+    if (focusKey) /** @type {HTMLElement} */ (document.querySelector(`[data-key="${focusKey}"]`))?.focus();
   }
 
   /** @param {object} message */
@@ -78,11 +182,27 @@
    * @param {string} value
    */
   function check(group, attribute, value) {
-    group.querySelectorAll(`[${attribute}]`).forEach((button) => {
-      button.setAttribute("aria-checked", String(button.getAttribute(attribute) === value));
+    group.querySelectorAll(`[${attribute}]`).forEach((/** @type {HTMLElement} */ button) => {
+      const checked = button.getAttribute(attribute) === value;
+      button.setAttribute("aria-checked", String(checked));
+      button.tabIndex = checked ? 0 : -1;
     });
     placePill(group);
   }
+
+  // Choices in a group (When you press Add, Theme, colors, travel time) move with the arrow keys and
+  // Tab goes to the chosen one, like any set of radio buttons.
+  document.addEventListener("keydown", (event) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const current = /** @type {HTMLElement} */ (event.target);
+    const group = current.closest?.('[role="radiogroup"]');
+    if (!step || !group || current.getAttribute("role") !== "radio") return;
+    event.preventDefault();
+    const radios = /** @type {HTMLElement[]} */ ([...group.querySelectorAll('[role="radio"]')]);
+    const next = radios[(radios.indexOf(current) + step + radios.length) % radios.length];
+    next.focus();
+    next.click();
+  });
 
   // ---------- Adding events ----------
 
@@ -119,13 +239,16 @@
     const swatches = [{ id: "", name: "Calendar color", hex: "" }, ...googleCalendar.EVENT_COLORS];
     $("color-swatches").replaceChildren(
       ...swatches.map((color) => {
+        const checked = preferences.colorId === color.id;
         const button = el("button", {
           type: "button",
           role: "radio",
           className: color.id ? "swatch" : "swatch default",
           title: color.name,
           "aria-label": color.name,
-          "aria-checked": String(preferences.colorId === color.id),
+          "aria-checked": String(checked),
+          tabIndex: checked ? 0 : -1,
+          "data-key": `color:${color.id}`,
           style: color.hex ? { "--tone": color.hex } : {},
         });
         button.addEventListener("click", () => save({ colorId: color.id }));
@@ -177,12 +300,19 @@
     $("reminder-rows").replaceChildren(
       ...categories.CATEGORIES.map((category) => {
         const list = preferences.reminders[category.id];
-        const summary = el("p", {}, [reminders.describe(list)]);
-        const defaultChip = el("button", { type: "button", className: "chip", "aria-pressed": String(list === null) }, [
-          "Default",
-        ]);
+        const summary = el("span", { className: "row-note" }, [reminders.describe(list)]);
+        const defaultChip = el(
+          "button",
+          {
+            type: "button",
+            className: "chip",
+            "aria-pressed": String(list === null),
+            "data-key": `reminder:${category.id}:default`,
+          },
+          ["Default"]
+        );
         defaultChip.addEventListener("click", () =>
-          save({ reminders: { ...preferences.reminders, [category.id]: null } })
+          save({ reminders: { ...preferences.reminders, [category.id]: null } }, "reminders-message")
         );
         const chips = REMINDER_CHIPS.map((minutes) => {
           const on = Array.isArray(list) && list.includes(minutes);
@@ -192,6 +322,7 @@
               type: "button",
               className: "chip",
               "aria-pressed": String(on),
+              "data-key": `reminder:${category.id}:${minutes}`,
               // Starts with the visible words, so voice control ("click 10 min") finds it.
               "aria-label": `${SHORT_LABELS[minutes]}, ${category.label}: ${reminders.formatMinutes(minutes)}${minutes ? " before" : ""}`,
             },
@@ -200,16 +331,18 @@
           chip.addEventListener("click", () => {
             const current = Array.isArray(list) ? list : [];
             const next = on ? current.filter((value) => value !== minutes) : [...current, minutes];
-            if (next.length > reminders.MAX_REMINDERS) return showError("Google Calendar allows up to 5 reminders.");
-            save({ reminders: { ...preferences.reminders, [category.id]: next } });
+            if (next.length > reminders.MAX_REMINDERS)
+              return showError("Google Calendar allows up to 5 reminders.", "reminders-message");
+            save({ reminders: { ...preferences.reminders, [category.id]: next } }, "reminders-message");
           });
           return chip;
         });
-        return el("div", { className: "reminder-row" }, [
-          el("div", { className: "reminder-name" }, [
+        // The category's own color, as a dot in its tile (the same color the card uses).
+        return el("div", { className: "row stacked" }, [
+          el("span", { className: "row-icon category-tile", "aria-hidden": "true" }, [
             el("span", { className: "dot", style: { background: `var(--cat-${category.id})` } }),
-            el("div", {}, [el("strong", {}, [category.label]), summary]),
           ]),
+          el("span", { className: "row-main" }, [el("strong", {}, [category.label]), summary]),
           el("div", { className: "chips", role: "group", "aria-label": `${category.label} reminders` }, [
             defaultChip,
             ...chips,
@@ -225,13 +358,16 @@
     $("travel-toggle").checked = preferences.travel.autoOn;
     $("travel-minutes").replaceChildren(
       ...calendarPreferences.TRAVEL_MINUTES.map((minutes) => {
+        const checked = preferences.travel.minutes === minutes;
         const chip = el(
           "button",
           {
             type: "button",
             role: "radio",
             className: "chip",
-            "aria-checked": String(preferences.travel.minutes === minutes),
+            "aria-checked": String(checked),
+            tabIndex: checked ? 0 : -1,
+            "data-key": `travel:${minutes}`,
           },
           [`${minutes} min`]
         );
@@ -244,7 +380,7 @@
   // ---------- Everything ----------
 
   function render() {
-    check(document.querySelector('[aria-label="When you press Add"]'), "data-mode", preferences.addMode);
+    check($("add-mode"), "data-mode", preferences.addMode);
     renderConnection();
     renderCalendars();
     renderColors();
@@ -258,7 +394,7 @@
       const mode = button.getAttribute("data-mode");
       if (mode === preferences.addMode) return;
       if (mode === "direct" && !account.connected) {
-        check(document.querySelector('[aria-label="When you press Add"]'), "data-mode", "direct");
+        check($("add-mode"), "data-mode", "direct");
         return connect();
       }
       await save({ addMode: mode });
@@ -268,6 +404,7 @@
   $("disconnect-button").addEventListener("click", disconnect);
   $("calendar-select").addEventListener("change", () => save({ calendarId: $("calendar-select").value }));
   $("conflict-toggle").addEventListener("change", () => save({ checkConflicts: $("conflict-toggle").checked }));
+  $("live-duplicates").addEventListener("change", () => save({ liveDuplicates: $("live-duplicates").checked }));
   $("travel-toggle").addEventListener("change", () =>
     save({ travel: { ...preferences.travel, autoOn: $("travel-toggle").checked } })
   );
@@ -286,6 +423,15 @@
 
   (async () => {
     preferences = await store.get();
+    locale = localeStore.sanitize((await chrome.storage.local.get(localeStore.KEY))[localeStore.KEY]);
+    for (const [id, key] of Object.entries(localeControls)) {
+      if (id === "retain-source") $(id).checked = locale[key];
+      else $(id).value = String(locale[key]);
+    }
+    $("live-duplicates").checked = preferences.liveDuplicates;
+    renderPacks().catch((error) => {
+      $("language-status").textContent = error.message;
+    });
     check(themeGroup, "data-theme-choice", (await settingsStore.get()).theme);
     render();
     await document.fonts.ready;
