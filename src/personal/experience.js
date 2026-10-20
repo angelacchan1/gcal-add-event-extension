@@ -132,7 +132,7 @@
       name: "Selected text",
       asset: "demo-highlight.webp",
       description:
-        "Highlight event text and right-click. Choose Review and edit for the draft card, or Direct to Google Calendar to skip it. Direct needs an event name and valid date; save the event in Calendar.",
+        "Highlight event text, right-click, and choose Add highlighted text to Google Calendar. The card opens to check it, or, if Settings → After a capture says so, it skips the card.",
       action: "Try text import",
     },
     {
@@ -140,7 +140,7 @@
       name: "Screenshot",
       asset: "demo-click.webp",
       description:
-        "Right-click and choose Screenshot, then select an event region. Review and edit opens the draft card. Direct to Google Calendar opens a filled-in Calendar tab when an event name and date are found.",
+        "Right-click, choose Add a screenshot to Google Calendar, then click an event or drag a box around it. What happens next follows Settings → After a capture.",
       action: "View screenshot capture",
     },
   ];
@@ -382,14 +382,20 @@
       entries.forEach(({ target, isIntersecting }) => {
         if (!isIntersecting) return;
         reveal.unobserve(target);
-        if (!motionAllowed()) return;
+        // Already on screen as the page arrives: it comes in with the page, not a second time.
+        if (!motionAllowed() || performance.now() < 1200) return;
         [...target.children].forEach((child, index) =>
           child.animate(
             [
-              { opacity: 0, transform: "translateY(32px)" },
+              { opacity: 0, transform: "translateY(16px)" },
               { opacity: 1, transform: "translateY(0)" },
             ],
-            { duration: 900, delay: index * 120, easing: "cubic-bezier(0.16, 1, 0.3, 1)", fill: "backwards" }
+            {
+              duration: 500,
+              delay: Math.min(index, 4) * 60,
+              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+              fill: "backwards",
+            }
           )
         );
       });

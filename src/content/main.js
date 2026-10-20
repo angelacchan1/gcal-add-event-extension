@@ -111,44 +111,11 @@
     }
 
     if (!isLatestRun()) return;
-    if (request.direct) {
-      let message = "";
-      if (!drafts.length || !drafts.every(SnapCal.calendarUrl.canOpenDirectly)) {
-        message =
-          "Direct Calendar needs an event name and a valid date. Capture text containing both, or use Review and edit.";
-      } else {
-        try {
-          const preferences = await calendarActions.loadDirectPreferences();
-          const directDrafts = drafts.map((draft) => SnapCal.calendarUrl.directDefaults(draft, preferences));
-          const duplicates = await Promise.all(drafts.map((draft) => calendarActions.findEarlierCopy(draft)));
-          if (duplicates.some(Boolean)) {
-            progress.showProgress("This event was already opened in Calendar.", {
-              theme,
-              loading: false,
-              action: {
-                label: "Open again",
-                run: () => {
-                  calendarActions
-                    .sendToCalendar(directDrafts, source, { openOnly: true })
-                    .catch((error) => progress.showProgress(error.message, { theme, loading: false }));
-                },
-              },
-            });
-            return;
-          }
-          const result = await calendarActions.sendToCalendar(directDrafts, source, { openOnly: true });
-          const guesses = drafts.flatMap((draft) => draft.checks ?? []).map((check) => check.message);
-          if (result.mode === "direct") return showAdded(result, theme);
-          if (result.fallbackReason) message = result.fallbackReason;
-          if (guesses.length) message = `${message || "Opened Calendar."} ${guesses.join(" ")}`;
-        } catch (error) {
-          message = error.message || "Couldn't open Google Calendar. Please try again.";
-        }
-      }
-      if (message && isLatestRun()) {
-        const notice = progress.showProgress(message, { theme, loading: false });
-        setTimeout(() => notice.close(), 6500);
-      }
+    // Settings → After a capture: show the card (the default), open a filled-in Calendar tab, or save
+    // straight away (only while Google Calendar is connected; otherwise the card shows instead).
+    const after = calendar.preferences?.afterCapture ?? "card";
+    if (after === "open" || (after === "save" && calendar.connected)) {
+      await addWithoutCard(drafts, { source, save: after === "save", calendar, theme });
       return;
     }
     await SnapCal.eventPanel.openEventPanel(drafts, {
@@ -169,6 +136,82 @@
       },
       onRetry: source === "screenshot" ? runScreenshotFlow : null,
     });
+  }
+
+  /**
+   * The travel block the card would add: on when Settings says so, for a timed event at a street address.
+   * @param {any} draft
+   * @param {any} calendar the calendar status (its preferences)
+   */
+  function withTravel(draft, calendar) {
+    const travel = calendar.preferences?.travel;
+    const atAddress = Boolean(draft.startTime) && Boolean(SnapCal.travel?.looksOffCampus(draft.location ?? ""));
+    return { ...draft, travelMinutes: travel?.autoOn && atAddress ? travel.minutes : 0 };
+  }
+
+  /**
+   * Adds the captured events without the card (Settings → After a capture): a filled-in Calendar tab for
+   * each, or saved straight to the connected calendar, with the reminders and travel block the card would
+   * add, and Undo. Without a title and a valid date, nothing opens; a short note says so.
+   * @param {any[]} drafts
+   * @param {{ source: string, save: boolean, calendar: any, theme: string }} options
+   */
+  async function addWithoutCard(drafts, { source, save, calendar, theme }) {
+    const notify = (/** @type {string} */ message) => {
+      if (!message || !isLatestRun()) return;
+      const notice = progress.showProgress(message, { theme, loading: false });
+      setTimeout(() => notice.close(), 6500);
+    };
+    if (!drafts.length || !drafts.every(SnapCal.calendarUrl.canOpenDirectly)) {
+      notify(
+        "This needs an event name and a valid date. Capture text with both, or choose “Show the card” in Settings."
+      );
+      return;
+    }
+    try {
+      const preferences = await calendarActions.loadDirectPreferences();
+      const ready = drafts.map((draft) => {
+        const event = SnapCal.calendarUrl.directDefaults(draft, preferences);
+        return save ? withTravel(event, calendar) : event;
+      });
+      const send = () =>
+        calendarActions.sendToCalendar(
+          ready,
+          source,
+          save
+            ? {
+                saveOnly: true,
+                calendarId: calendar.preferences?.calendarId,
+                colorId: calendar.preferences?.colorId,
+                expectedEmail: calendar.email || "",
+              }
+            : { openOnly: true }
+        );
+      const duplicates = await Promise.all(drafts.map((draft) => calendarActions.findEarlierCopy(draft)));
+      if (duplicates.some(Boolean)) {
+        progress.showProgress(save ? "You already added this event." : "This event was already opened in Calendar.", {
+          theme,
+          loading: false,
+          action: {
+            label: save ? "Add again" : "Open again",
+            run: () => {
+              send()
+                .then((result) => result.mode === "direct" && showAdded(result, theme))
+                .catch((error) => progress.showProgress(error.message, { theme, loading: false }));
+            },
+          },
+        });
+        return;
+      }
+      const result = await send();
+      if (result.mode === "direct") return showAdded(result, theme);
+      const guesses = drafts.flatMap((draft) => draft.checks ?? []).map((check) => check.message);
+      notify(
+        guesses.length ? `${result.fallbackReason || "Opened Calendar."} ${guesses.join(" ")}` : result.fallbackReason
+      );
+    } catch (error) {
+      notify(error.message || "Couldn't reach Google Calendar. Please try again.");
+    }
   }
 
   /**

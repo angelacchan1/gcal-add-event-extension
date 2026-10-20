@@ -19,12 +19,11 @@ for (const file of [
   "vendor/tesseract/licenses/tesseract.js-LICENSE.md",
   "vendor/tesseract/licenses/tesseract.js-core-LICENSE",
   "vendor/qr/LICENSE",
-  "vendor/fonts/OFL-Inter.txt",
-  "vendor/fonts/OFL-Instrument-Serif.txt",
+  // The two bundled fonts: Plus Jakarta Sans (all text) and Geist Mono (small labels), in the extension and the site.
   "vendor/fonts/OFL-Plus-Jakarta-Sans.txt",
   "vendor/fonts/OFL-Geist.txt",
+  "site/assets/fonts/OFL-Plus-Jakarta-Sans.txt",
   "site/assets/fonts/OFL-Geist.txt",
-  "site/assets/fonts/OFL-Syne.txt",
 ])
   if (!fs.existsSync(file)) failures.push(`Missing bundled notice: ${file}`);
 if (failures.length) {

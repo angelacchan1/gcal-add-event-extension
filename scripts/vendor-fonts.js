@@ -1,7 +1,8 @@
 /**
  * Copies the fonts (SIL Open Font License) from node_modules so no page ever
- * downloads a font from the network: Geist and Geist Mono, the one type family for every
- * extension page and the website → vendor/fonts/ (the extension) and site/assets/fonts/ (the website).
+ * downloads a font from the network: Plus Jakarta Sans, the one font for every extension page and the
+ * website, and Geist Mono for the few small fixed-width labels → vendor/fonts/ (the extension) and
+ * site/assets/fonts/ (the website).
  *
  * Only the Latin and Latin Extended files are copied. Text in other scripts
  * falls back to the system font.
@@ -17,12 +18,17 @@ const SITE_DIR = path.join(ROOT, "site", "assets", "fonts");
 
 /** @type {Array<[source: string, name: string, dirs: string[]]>} [source in node_modules, file name, folders] */
 const FILES = [
-  ["@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", "geist-latin.woff2", [EXTENSION_DIR, SITE_DIR]],
   [
-    "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2",
-    "geist-latin-ext.woff2",
+    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
+    "plus-jakarta-sans-latin.woff2",
     [EXTENSION_DIR, SITE_DIR],
   ],
+  [
+    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-wght-normal.woff2",
+    "plus-jakarta-sans-latin-ext.woff2",
+    [EXTENSION_DIR, SITE_DIR],
+  ],
+  ["@fontsource-variable/plus-jakarta-sans/LICENSE", "OFL-Plus-Jakarta-Sans.txt", [EXTENSION_DIR, SITE_DIR]],
   [
     "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2",
     "geist-mono-latin.woff2",
@@ -33,7 +39,7 @@ const FILES = [
     "geist-mono-latin-ext.woff2",
     [EXTENSION_DIR, SITE_DIR],
   ],
-  ["@fontsource-variable/geist/LICENSE", "OFL-Geist.txt", [EXTENSION_DIR, SITE_DIR]],
+  ["@fontsource-variable/geist-mono/LICENSE", "OFL-Geist.txt", [EXTENSION_DIR, SITE_DIR]],
 ];
 
 /**

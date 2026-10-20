@@ -13,7 +13,7 @@
   const stage = el("div", { className: "feature-demo-stage" });
   const status = el("p", { className: "feature-demo-status", role: "status" });
   const direct = el("input", { type: "checkbox" });
-  const route = el("label", { className: "demo-route" }, [direct, "Direct to Google Calendar"]);
+  const route = el("label", { className: "demo-route" }, [direct, "Skip the card (Settings → After a capture)"]);
   const disclosure = el("p", { className: "muted" }, [
     "Capture steps are simulated. Google Calendar opens in a new tab; no event is saved unless you press Save there.",
   ]);
@@ -67,7 +67,8 @@
       el("p", {}, ["October 22, 2026"]),
       el("p", {}, ["2:00–3:00 PM · Studio 4"]),
     ]);
-    const menuAction = `${mode === "highlight" ? "Highlighted text" : "Screenshot"} → ${isDirect() ? "Direct to Google Calendar" : "Review and edit"}`;
+    const menuAction =
+      mode === "highlight" ? "Add highlighted text to Google Calendar" : "Add a screenshot to Google Calendar";
     const menu = () =>
       el("div", { className: "demo-context-menu" }, [
         el("span", {}, ["Back"]),

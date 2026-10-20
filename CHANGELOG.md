@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.10.3
+
+- Plus Jakarta Sans is now the one font for everything: every extension page, the top bar, the toolbar menu, the
+  event card on websites, and the website, with its natural, open letter spacing (Geist Mono stays only for the
+  small fixed-width labels). It replaces Geist.
+- The license check (`npm run licenses`) lists the fonts that actually ship; it still named the removed ones.
+- Smoother pages: moving between pages (and Home's views), the bar stays still, the old page fades out quickly
+  and the new one fades in as it rises a little, so the two never show through each other, and dark mode never
+  flashes white. A page opened fresh gets the same entrance. Home, My dashboard, and Support no longer animate twice
+  while loading, so every page settles in under half a second; sections rise in only when you scroll to them, and
+  jumps to a section scroll smoothly. Home's top section now follows dark mode. Reduced motion turns all of it off.
+- One setting for what happens after a capture: **Settings → After a capture** is Show the card (the default), Open
+  Google Calendar (a filled-in tab), or Save straight away (with Undo; needs Google Calendar connected). It replaces
+  the right-click "Review and edit" / "Direct to Google Calendar" pairs and the "When you press Add" choice. The
+  right-click menu now has one item per capture (Add highlighted text / a screenshot / this image to Google
+  Calendar), and the keyboard shortcut and Pick on this page follow the same setting.
+- With Google Calendar connected, the card's Add saves straight away; **More actions → Open in Google Calendar
+  instead** opens a filled-in tab. Disconnecting Calendar turns Save straight away back into Show the card.
+
 ## 0.10.2
 
 - One type system: every page (Home, My dashboard, Add event, Saved work, Settings, Welcome, the toolbar menu,

@@ -1,7 +1,8 @@
 /**
- * Settings page: how events reach Google Calendar (a filled-in tab, or one-click add after
- * connecting Calendar), which calendar and color, conflict warnings, reminder presets per
- * category, travel time, and the theme. Everything saves as soon as it changes.
+ * Settings page: what happens after a capture (the card, a filled-in Calendar tab, or saving straight
+ * away), connecting Google Calendar (then the card's Add saves straight away), which calendar and color,
+ * conflict warnings, reminder presets per category, travel time, and the theme. Everything saves as soon
+ * as it changes.
  */
 (function () {
   "use strict";
@@ -190,7 +191,7 @@
     placePill(group);
   }
 
-  // Choices in a group (When you press Add, Theme, colors, travel time) move with the arrow keys and
+  // Choices in a group (After a capture, Theme, colors, travel time) move with the arrow keys and
   // Tab goes to the chosen one, like any set of radio buttons.
   document.addEventListener("keydown", (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -201,9 +202,9 @@
     const radios = /** @type {HTMLElement[]} */ ([...group.querySelectorAll('[role="radio"]')]);
     const next = radios[(radios.indexOf(current) + step + radios.length) % radios.length];
     next.focus();
-    // "Save to Calendar" while not connected would open Google's sign-in window: an arrow key only moves
+    // "Save straight away" while not connected would open Google's sign-in window: an arrow key only moves
     // there, and Enter or a click chooses it.
-    if (next.getAttribute("data-mode") === "direct" && !account.connected) return;
+    if (next.getAttribute("data-after") === "save" && !account.connected) return;
     next.click();
   });
 
@@ -217,14 +218,13 @@
       ? `Connected as ${email || "your Google account"}`
       : "Google Calendar isn't connected";
     $("connection-note").textContent = connected
-      ? "One-click add can add events, list your calendars, and check for conflicts. Requests go straight from Chrome to Google."
-      : "One-click add needs permission to add events and list your calendars. Requests go straight from Chrome to Google; nothing passes through our server.";
+      ? "The card's Add saves straight to your calendar (or opens a Calendar tab, from More actions), and you can choose Save straight away above. Requests go straight from Chrome to Google."
+      : "Connect to save events straight to your calendar instead of opening a Calendar tab. It needs permission to add events and list your calendars. Requests go straight from Chrome to Google; nothing passes through our server.";
     $("connect-button").hidden = connected;
     $("disconnect-button").hidden = !connected;
-    const showDirect = connected && preferences.addMode === "direct";
-    $("calendar-row").hidden = !showDirect;
-    $("color-row").hidden = !showDirect;
-    $("conflict-row").hidden = !showDirect;
+    $("calendar-row").hidden = !connected;
+    $("color-row").hidden = !connected;
+    $("conflict-row").hidden = !connected;
   }
 
   function renderCalendars() {
@@ -268,11 +268,10 @@
     try {
       const response = await ask({ type: "CALENDAR_CONNECT" });
       account = { connected: true, email: response.email, calendars: response.calendars };
-      preferences = response.preferences;
+      preferences = calendarPreferences.sanitize(response.preferences);
       saved("Google Calendar connected");
     } catch (error) {
       showError(error.message);
-      if (!account.connected) preferences = await store.update({ addMode: "tab" });
     } finally {
       $("connect-button").disabled = false;
       $("connect-button").textContent = "Connect Google Calendar";
@@ -285,7 +284,7 @@
     try {
       const response = await ask({ type: "CALENDAR_DISCONNECT" });
       account = { connected: false, email: "", calendars: [] };
-      preferences = response.preferences;
+      preferences = calendarPreferences.sanitize(response.preferences);
       saved("Disconnected. Events open in a Calendar tab.");
       render();
       // This browser forgot the access; Google's own page removes it entirely.
@@ -383,7 +382,7 @@
   // ---------- Everything ----------
 
   function render() {
-    check($("add-mode"), "data-mode", preferences.addMode);
+    check($("after-capture"), "data-after", preferences.afterCapture);
     renderConnection();
     renderCalendars();
     renderColors();
@@ -392,15 +391,18 @@
     renderTravel();
   }
 
-  document.querySelectorAll("[data-mode]").forEach((button) =>
+  // After a capture: the card, a Calendar tab, or saving straight away (which first connects Google
+  // Calendar; if that's cancelled, the choice stays as it was).
+  document.querySelectorAll("[data-after]").forEach((button) =>
     button.addEventListener("click", async () => {
-      const mode = button.getAttribute("data-mode");
-      if (mode === preferences.addMode) return;
-      if (mode === "direct" && !account.connected) {
-        check($("add-mode"), "data-mode", "direct");
-        return connect();
+      const choice = button.getAttribute("data-after");
+      if (choice === preferences.afterCapture) return;
+      if (choice === "save" && !account.connected) {
+        check($("after-capture"), "data-after", "save");
+        await connect();
+        if (!account.connected) return;
       }
-      await save({ addMode: mode });
+      await save({ afterCapture: choice });
     })
   );
   $("connect-button").addEventListener("click", connect);

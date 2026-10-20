@@ -1,6 +1,6 @@
 /*
- * Shared by both dashboards: the year heatmap, trend lines inside stat cards, and smooth
- * tab changes (the View Transitions API morphs one tab into the next instead of jumping).
+ * Shared by both dashboards: the year heatmap and trend lines inside stat cards. Tab changes move like
+ * moving between pages (src/ui/app-nav.css).
  */
 
 /* ---------- Year heatmap ---------- */
@@ -108,30 +108,7 @@
   }
 }
 
-/* ---------- Smooth tab changes ---------- */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 240ms;
-  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-::view-transition-old(root) {
-  animation-name: tab-out;
-}
-::view-transition-new(root) {
-  animation-name: tab-in;
-}
-@keyframes tab-out {
-  to {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.995);
-  }
-}
-@keyframes tab-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.995);
-  }
-}
+/* Tab and view changes use the same motion as moving between pages (src/ui/app-nav.css). */
 
 /* ---------- Admin: versions as one split bar, and the year card ---------- */
 .version-stack {

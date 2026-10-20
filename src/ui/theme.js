@@ -96,10 +96,10 @@
   });
 
   /**
-   * Geist for text and Geist Mono for small labels and numbers (SIL Open Font
-   * License), bundled in vendor/fonts by `npm run vendor`. They're registered
-   * under names only this extension uses, so they never replace a web page's
-   * own fonts, and nothing is downloaded.
+   * Plus Jakarta Sans for all text and Geist Mono for the few small fixed-width
+   * labels (SIL Open Font License), bundled in vendor/fonts by `npm run vendor`.
+   * They're registered under names only this extension uses, so they never
+   * replace a web page's own fonts, and nothing is downloaded.
    */
   const FONT_FAMILY = "GCal Add Event Sans";
   const MONO_FONT_FAMILY = "GCal Add Event Mono";
@@ -110,12 +110,13 @@
     "U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, " +
     "U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF";
   const FONT_FACES = Object.freeze([
-    { family: FONT_FAMILY, file: "vendor/fonts/geist-latin.woff2", unicodeRange: LATIN },
-    { family: FONT_FAMILY, file: "vendor/fonts/geist-latin-ext.woff2", unicodeRange: LATIN_EXTENDED },
+    { family: FONT_FAMILY, file: "vendor/fonts/plus-jakarta-sans-latin.woff2", unicodeRange: LATIN },
+    { family: FONT_FAMILY, file: "vendor/fonts/plus-jakarta-sans-latin-ext.woff2", unicodeRange: LATIN_EXTENDED },
     { family: MONO_FONT_FAMILY, file: "vendor/fonts/geist-mono-latin.woff2", unicodeRange: LATIN },
     { family: MONO_FONT_FAMILY, file: "vendor/fonts/geist-mono-latin-ext.woff2", unicodeRange: LATIN_EXTENDED },
   ]);
-  // Any weight from 100 to 900 comes from the same variable font file.
+  // Every weight comes from the same variable font file (Plus Jakarta Sans goes from 200 to 800; heavier asks
+  // get its boldest).
   const FONT_WEIGHTS = "100 900";
   const FONT_STACK = `"${FONT_FAMILY}", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`;
   const MONO_FONT_STACK = `"${MONO_FONT_FAMILY}", ui-monospace, "SF Mono", Menlo, Consolas, monospace`;

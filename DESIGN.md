@@ -3,33 +3,34 @@
 The look of every surface: the event card and selection tool on web pages, the toolbar popup, the
 "Add from an image or text" page, the admin dashboard, and the website.
 
-**In one line:** quiet and precise. Neutral ink and white, Geist type with small mono labels, hairline borders,
+**In one line:** quiet and precise. Neutral ink and white, Plus Jakarta Sans type with small mono labels, hairline borders,
 and one light sky-blue accent for what's selected or in focus.
 
 ## Type
 
-| Role                         | Font               | Style                                                    |
-| ---------------------------- | ------------------ | -------------------------------------------------------- |
-| Text, titles, buttons        | **Geist**          | see "One type system" below                              |
-| Small labels, numbers, hints | **Geist Mono**     | 10.5–12px, uppercase, letter-spacing 0.08em, muted color |
-| Fallback (other alphabets)   | the system UI font | SF Pro on Mac, Segoe UI on Windows                       |
+| Role                         | Font                  | Style                                                    |
+| ---------------------------- | --------------------- | -------------------------------------------------------- |
+| Text, titles, buttons        | **Plus Jakarta Sans** | see "One type system" below                              |
+| Small labels, numbers, hints | **Geist Mono**        | 10.5–12px, uppercase, letter-spacing 0.08em, muted color |
+| Fallback (other alphabets)   | the system UI font    | SF Pro on Mac, Segoe UI on Windows                       |
 
 **One type system, on every page.** Every extension page (Home, My dashboard, Add event, Saved work, Settings,
-Welcome, the toolbar menu, Admin, Service status), the top bar, and the website use Geist only, at the same sizes,
+Welcome, the toolbar menu, Admin, Service status), the top bar, and the website use Plus Jakarta Sans only, at the same sizes,
 set in one place (`src/ui/typography.css`, loaded last on each page) through five classes:
 
-| Class               | Use                                         | Style                                                                       |
-| ------------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
-| `.page-title`       | the page's one title                        | 800, 88px (44px on phones), line-height 0.95, -0.055em; second line in blue |
-| `.page-kicker`      | the small label above a title, footer heads | 600, 13px, uppercase, 0.08em, muted                                         |
-| `.page-lead`        | the line or two under a title               | 400, 19px (17px on phones), line-height 1.45, secondary text                |
-| `.section-title`    | a section's title                           | 750, 22px, -0.03em                                                          |
-| `.subsection-title` | a title inside a section                    | 650, 16px, -0.01em                                                          |
+| Class               | Use                                         | Style                                                                             |
+| ------------------- | ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `.page-title`       | the page's one title                        | 800, 88px (44px on phones), line-height 1.05, normal spacing; second line in blue |
+| `.page-kicker`      | the small label above a title, footer heads | 600, 13px, uppercase, 0.08em, muted                                               |
+| `.page-lead`        | the line or two under a title               | 400, 19px (17px on phones), line-height 1.45, secondary text                      |
+| `.section-title`    | a section's title                           | 750, 22px, -0.01em                                                                |
+| `.subsection-title` | a title inside a section                    | 650, 16px, normal spacing                                                         |
 
 Buttons are 13.5px at 600 everywhere. No page sets a font of its own.
 
-Geist and Geist Mono are free under the SIL Open Font License. They're **bundled inside the extension**
-(`vendor/fonts/`, about 85 KB for Latin and Latin Extended) and the website (`site/assets/fonts/`), so no page
+Plus Jakarta Sans (wide, rounded, and open; the font for everything) and Geist Mono (only the small fixed-width
+labels) are free under the SIL Open Font License. They're **bundled inside the extension** (`vendor/fonts/`, about
+90 KB for Latin and Latin Extended) and the website (`site/assets/fonts/`), so no page
 ever downloads a font. `npm run vendor` copies them from `node_modules`.
 
 On web pages, the card and selection tool live in a shadow root, where Chrome ignores `@font-face`. So the
@@ -88,10 +89,10 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
   large type. It stays put while the page scrolls. The toolbar menu's logo and footer lead to the same places, and the
   privacy page gets the same bar when opened from the extension. A new page adds `src/ui/app-nav.js` (first in
   `<body>`) and `app-nav.css`, and never builds its own way home.
-- **The bar is identical on every page, from its first frame.** It uses the theme's font (Geist, set up in each page's
+- **The bar is identical on every page, from its first frame.** It uses the theme's font (Plus Jakarta Sans, set up in each page's
   `<head>`) and its own colors. The account is drawn right away from the account the bar last showed (just an
   initial and whether it's an admin, kept on this device), then corrected once the sign-in is read, so nothing pops
-  in or shifts. Moving between pages, the bar doesn't fade or move; only the page under it cross-fades.
+  in or shifts. Moving between pages, the bar doesn't fade or move; only the page under it changes.
 - **Search and the account live in the bar, on every page.** Search (⌘K / Ctrl+K) finds every page and action;
   a page adds its own items with `SnapCal.appNav.registerCommands()`. Signed out, the bar shows **Sign in** (quiet
   text) and **Sign up** (Google blue); signed in, a round initial opens the account menu. Every page gets these same
@@ -104,7 +105,12 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
   anything. Every page follows light and dark through the theme tokens; none hard-codes colors.
 - **Empty states give a next step:** what will appear there, and a button to make it happen ("Try a practice
   event").
-- **Moving between pages** cross-fades (220ms) while the bar stays still; with reduced motion, pages just switch.
+- **One way to arrive, on every page.** Moving between pages, and between Home's views, the bar stays still, the old
+  page fades out quickly (140ms), then the new one fades in as it rises 12px (380ms, ease-out), so the two never show
+  through each other; the page's own background sits behind them, so dark mode never flashes white. A page opened
+  fresh (a new tab, a refresh) gets the same entrance, never twice. Sections coming into view as you scroll fade
+  and rise gently (500ms, 16px), and jumps to a section scroll smoothly. With reduced motion, everything just
+  switches (`src/ui/app-nav.css`).
 - **No second bar.** Home has no header of its own under the bar (like apple.com). My dashboard, signed in, has only a
   small Planner / Activity switch centered at the top of the page; the bar already says where you are. The admin
   dashboard keeps its five tabs in a card. Nothing appears in both.
@@ -137,7 +143,10 @@ organized: it should feel like confirming, not filling in a form.
   all within about 0.6s; after Add it becomes a calendar tile for the day and flies to the toolbar.
 - **Unsure fields** get a soft amber underline and an "Also mentioned: …" pill that cycles the alternatives.
 - **Scrub labels:** Starts/Ends have a dotted underline and an ew-resize cursor; dragging shows a time bubble.
-- **One-click mode** adds a "One-click add" chip, Calendar and Color pickers, and a reminders line; a dark glass
+- **After a capture** (one setting) decides whether the card shows at all: Show the card, Open Google Calendar
+  (a filled-in tab), or Save straight away (with Undo). The right-click menu has one item per way of capturing.
+- **One-click mode** (Google Calendar connected) makes Add save straight away, with "Open in Google Calendar
+  instead" under More actions. It adds a "One-click add" chip, Calendar and Color pickers, and a reminders line; a dark glass
   "Added · Undo · Open" toast follows.
 
 **Selection tool.** The page dims slightly; the event under the pointer gets a sky outline and an ink label naming
@@ -166,7 +175,7 @@ otherwise Download .ics). Welcoming and clear about privacy.
 **Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas
 (`#f4f1fa`), with a dark "clay at night" version (`#15121d`) that follows the Auto/Light/Dark setting. Candy accents:
 violet `#7c3aed` (the main color and buttons), pink `#db2777`, sky `#0ea5e9`, emerald `#10b981`, and amber `#f59e0b`,
-with category colors from `theme.js`. Geist, like every page (see "One type system").
+with category colors from `theme.js`. Plus Jakarta Sans, like every page (see "One type system").
 
 - **Clay physics:** every card has a four-layer shadow (outer depth, top-left highlight, inner bounce light, inner
   rim). Cards float up on hover; buttons lift on hover and squish (`scale(0.92)`) with a pressed-in shadow when
@@ -180,10 +189,10 @@ with category colors from `theme.js`. Geist, like every page (see "One type syst
 - Text never goes lighter than `#635f69` (light) or `#a9a3b4` (dark); `tests/dashboard-colors.test.js` checks every
   text and chart color against every background. Gradient text is used only for the giant number.
 
-**Website.** Apple-style: huge type (Geist, with page titles the same as the extension's: 800 weight, 88px, tight
-tracking), one idea per screen, generous space, and frosted glass. Black-and-white (light `#fbfbfd` / dark `#000000`,
+**Website.** Apple-style: huge type (Plus Jakarta Sans, with page titles the same as the extension's: 800 weight,
+88px, normal spacing), one idea per screen, generous space, and frosted glass. Black-and-white (light `#fbfbfd` / dark `#000000`,
 following the system), with Google blue as the one accent: the headline's highlighted words, the card's stripe, and
-the Wrapped number. The privacy page uses the same Geist type.
+the Wrapped number. The privacy page uses the same Plus Jakarta Sans type.
 
 - **Scroll story:** a pinned stage over about four screens. As you scroll, the flyer's details are highlighted, the
   card slides out and fills in field by field, then shrinks into a week view where the event lands on Friday with a

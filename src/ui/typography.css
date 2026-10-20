@@ -7,7 +7,7 @@
  * classes below mark their type properties !important: this file is the one place these sizes are set.
  */
 :root {
-  /* The theme's font (Geist, bundled and set up by src/ui/apply-theme.js), never a page's own. */
+  /* The theme's font (Plus Jakarta Sans, bundled and set up by src/ui/apply-theme.js), never a page's own. */
   --type-font:
     "GCal Add Event Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -24,8 +24,8 @@ textarea {
 
 /* The page's title: one per page, two lines, the second in Google blue (.accent). */
 .page-title {
-  font: 800 clamp(44px, 10vw, 88px) / 0.95 var(--type-font) !important;
-  letter-spacing: -0.055em !important;
+  font: 800 clamp(44px, 10vw, 88px) / 1.05 var(--type-font) !important;
+  letter-spacing: 0 !important;
   text-wrap: balance;
 }
 .page-title :is(span, em, strong, b, i) {
@@ -52,11 +52,11 @@ textarea {
 /* A section's title, and the titles inside it. */
 .section-title {
   font: 750 22px / 1.25 var(--type-font) !important;
-  letter-spacing: -0.03em !important;
+  letter-spacing: -0.01em !important;
 }
 .subsection-title {
   font: 650 16px / 1.35 var(--type-font) !important;
-  letter-spacing: -0.01em !important;
+  letter-spacing: 0 !important;
 }
 
 /* Buttons read the same on every page. */

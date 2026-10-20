@@ -443,7 +443,7 @@
   justify-content: center;
   gap: 12px;
   margin: 0 0 32px;
-  color: #174ea6;
+  color: light-dark(#174ea6, #8ab4f8);
   font-size: 20px;
   line-height: 1.5;
 }
@@ -454,7 +454,7 @@
   width: 28px;
   height: 1px;
   flex: 0 0 28px;
-  background: #a8c7fa;
+  background: light-dark(#a8c7fa, #3b5a8a);
 }
 
 .product-free strong {

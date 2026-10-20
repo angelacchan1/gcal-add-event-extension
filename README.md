@@ -8,9 +8,9 @@ is needed; connecting Google Calendar for **one-click add** is optional.
 - **Click an event:** open the toolbar menu → **Pick an event on this page** (or press **Control+Shift+4**). The
   event under the pointer lights up with a preview like "Fall Mixer · Fri, Oct 16, 7:00 PM"; click it. Or drag a box
   and fine-tune it with its handles.
-- **Highlight text** → right-click → **Highlighted text → Review and edit** or **Highlighted text → Direct to Google Calendar** (works inside embedded frames too).
-- **Screenshot** → right-click → **Screenshot → Review and edit** or **Screenshot → Direct to Google Calendar**, then drag a box around the event.
-- **Right-click a picture** → **Add event from this image → Google Calendar**.
+- **Highlight text** → right-click → **Add highlighted text to Google Calendar** (works inside embedded frames too).
+- **Screenshot** → right-click → **Add a screenshot to Google Calendar**, then click an event or drag a box around it.
+- **Right-click a picture** → **Add this image to Google Calendar**.
 - **Paste or drop an image, or paste text** (a flyer from your camera roll, a screenshot from another app, an email):
   toolbar menu → **Image, text, or syllabus**, press **⌘V** in the menu, or type in **What's happening?** at the top
   of the menu ("Coffee with Sam Fri 3pm @ Libe Café"); it shows what it understood as you type.
@@ -46,16 +46,22 @@ following [step 5 of the Google setup](GOOGLE-SIGN-IN-SETUP.md#5-turn-on-one-cli
 
 Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
 
-### Review and Direct
+### After a capture
 
-**Review and edit** opens an editable draft before Google Calendar. **Direct to Google Calendar** skips that draft
-when an event name and a valid date are found. By default, press **Save** in Google Calendar.
-Direct always opens the Google Calendar website, even when optional API saving is connected. You still press **Save** there. **Save to Calendar** is a separate action on the review card after connecting Calendar.
-Direct is available for highlighted text and screenshot regions, not uploaded images. Missing required details show
-a message rather than opening the draft. In **Preferences**, choose the default duration and whether a start time is required.
+One setting, **Settings → After a capture**, decides what happens when you capture an event on a web page
+(right-click, the keyboard shortcut, or **Pick an event on this page**):
+
+- **Show the card** (the default): check the details in the card, then add.
+- **Open Google Calendar**: skip the card; a filled-in Calendar tab opens, and you press **Save** there.
+- **Save straight away**: skip the card and save to your calendar, with **Undo** (needs Google Calendar connected).
+
+The card's **Add** opens a filled-in Calendar tab, or, with Google Calendar connected, saves straight to your calendar
+(**More actions → Open in Google Calendar instead** still opens a tab). Without an event name and a valid date, the
+two card-skipping choices show a short note instead. In **Preferences** on Home, choose the default duration and
+whether a start time is required when the card is skipped. The Add event page always shows the card.
 
 The image/text import page includes local saved templates and **Export .ics**. Setup checklist progress and
-reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions with Review/Direct paths;
+reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions, with or without the card;
 its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
 
 ### Recovery and import tools
@@ -613,7 +619,7 @@ site/                           Homepage (index.html, home.css, home.js), privac
                                 assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
 vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), copied by `npm run vendor`
-vendor/fonts/                   Geist and Geist Mono, the only fonts (every page; also in site/assets/fonts)
+vendor/fonts/                   Plus Jakarta Sans (all text) and Geist Mono (small labels), the only fonts (also in site/assets/fonts)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
                                 evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
 server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, migrations/, wrangler.toml
@@ -638,9 +644,9 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.
 - **Plain JavaScript, checked by TypeScript.** No build step: files load as-is in the browser and under Node for tests.
   `src/types.d.ts` plus JSDoc comments let `tsc` type-check everything (`npm run typecheck`).
-- **One design system.** Geist type with mono labels, neutral ink and white, hairlines, and one light sky-blue
+- **One design system.** Plus Jakarta Sans type with mono labels, neutral ink and white, hairlines, and one light sky-blue
   accent, defined once in `src/ui/theme.js` and documented in [DESIGN.md](DESIGN.md).
-- **Fonts ship with the extension.** Geist and Geist Mono (SIL Open Font License, about 85 KB) are bundled, so no
+- **Fonts ship with the extension.** Plus Jakarta Sans and Geist Mono (SIL Open Font License, about 90 KB) are bundled, so no
   page downloads a font. On web pages they're registered under names only this extension uses, so a site's own
   fonts never change.
 - **Accessible.** Every color pair is tested against WCAG AA contrast (`tests/theme.test.js`), with keyboard
@@ -705,7 +711,7 @@ rule on a custom domain can add another layer. [Cloudflare rate-limit documentat
 - [x] Paste/upload images and text, right-click images, never-a-dead-end warnings, privacy-first analytics, website
 - [x] Anonymous user counts (installs and active users) with a small usage server ([`server/`](server/))
 - [x] Google-authenticated personal dashboards with account-scoped event metadata and server-enforced admin access
-- [x] Review/Direct capture routes, local templates, ICS export, and user-perspective feature walkthroughs
+- [x] One "After a capture" setting (card, Calendar tab, or save straight away), local templates, ICS export, and user-perspective feature walkthroughs
 - [x] One-click add with Undo, conflicts, reminders, colors, travel time; syllabus mode; share links and QR codes
 - [x] Semester Wrapped, year heatmap, live admin counts; quick add with a live preview; Apple-style website
 - [x] Product analytics (DAU/MAU, stickiness, retention cohorts, churn, feature adoption, funnel, filters, alerts);

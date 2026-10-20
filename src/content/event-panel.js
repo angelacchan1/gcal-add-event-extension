@@ -745,6 +745,10 @@
       const addAllButton = el("button", { className: "button tonal", type: "button" });
       const cancelButton = el("button", { className: "button secondary", type: "button" }, ["Cancel"]);
       const exportButton = el("button", { className: "button secondary", type: "button" }, ["Export .ics"]);
+      // With Google Calendar connected, Add saves straight away; this opens a filled-in Calendar tab instead.
+      const openInsteadButton = el("button", { className: "button secondary", type: "button", hidden: !oneClick }, [
+        "Open in Google Calendar instead",
+      ]);
       const shareButton = el("button", { className: "button secondary", type: "button" }, ["Share"]);
       const reportText = el("textarea", { "aria-label": "Text to include in the report", maxlength: "2000" });
       const reportCorrection = el("textarea", { "aria-label": "What should the event say?", maxlength: "1000" });
@@ -804,6 +808,7 @@
         close();
         onRetry?.().catch(console.error);
       });
+      openInsteadButton.addEventListener("click", () => addCurrent({ openInstead: true }));
       exportButton.addEventListener("click", () => {
         try {
           const event = { ...events[index], ...readEvent() };
@@ -902,6 +907,7 @@
         recoveryNote,
         el("details", {}, [
           el("summary", {}, ["More actions"]),
+          openInsteadButton,
           alternativeButton,
           shareButton,
           exportButton,
@@ -1330,8 +1336,10 @@
         }
       }
 
-      async function addCurrent() {
+      /** @param {{ openInstead?: boolean }} [choice] openInstead: a Calendar tab, even with one-click add */
+      async function addCurrent({ openInstead = false } = {}) {
         if (submitting || recoveryRequired) return;
+        const saves = oneClick && !openInstead;
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
         if (!calendarUrl.canOpenDirectly(event)) {
@@ -1342,13 +1350,13 @@
         setBusy(true);
         showError("");
         try {
-          await onSubmit([event], submitOptions());
+          await onSubmit([event], saves ? submitOptions() : { ...submitOptions(), openOnly: true, saveOnly: false });
           events[index] = { ...event, added: true };
           persistDraft();
           const next = events.findIndex((candidate) => !candidate.added);
           if (next === -1) return await landAndClose(event.date);
           show(next);
-          statusNotice.textContent = `${oneClick ? "Saved" : "Opened"} “${event.title}”. ${pendingEvents().length} to go.`;
+          statusNotice.textContent = `${saves ? "Saved" : "Opened"} “${event.title}”. ${pendingEvents().length} to go.`;
           statusNotice.hidden = false;
         } catch (error) {
           if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))

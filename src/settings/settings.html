@@ -27,16 +27,51 @@
       <section class="group" aria-labelledby="adding-title">
         <h2 id="adding-title" class="section-title">Adding events</h2>
         <div class="card">
-          <div class="row">
+          <div class="row stacked">
             <span class="row-icon" data-icon="add" aria-hidden="true"></span>
             <span class="row-main">
-              <strong id="add-mode-label">When you press Add</strong>
-              <span class="row-note">A filled-in Calendar tab to check and save, or straight into your calendar.</span>
+              <strong id="after-capture-label">After a capture</strong>
+              <span class="row-note"
+                >When you right-click an event, use the keyboard shortcut, or Pick on this page. The Add event page
+                always shows the card.</span
+              >
             </span>
-            <div class="segmented" role="radiogroup" aria-labelledby="add-mode-label" id="add-mode">
-              <span class="segmented-pill" aria-hidden="true"></span>
-              <button type="button" role="radio" data-mode="tab" aria-checked="true">Open in Calendar</button>
-              <button type="button" role="radio" data-mode="direct" aria-checked="false">Save to Calendar</button>
+            <div id="after-capture" class="choice-list" role="radiogroup" aria-labelledby="after-capture-label">
+              <button
+                type="button"
+                role="radio"
+                data-after="card"
+                aria-checked="true"
+                aria-labelledby="after-card"
+                aria-describedby="after-card-note"
+              >
+                <strong id="after-card">Show the card</strong>
+                <span id="after-card-note">Check the details first, then add.</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                data-after="open"
+                aria-checked="false"
+                aria-labelledby="after-open"
+                aria-describedby="after-open-note"
+              >
+                <strong id="after-open">Open Google Calendar</strong>
+                <span id="after-open-note">Skip the card. A filled-in Calendar tab opens; press Save there.</span>
+              </button>
+              <button
+                type="button"
+                role="radio"
+                data-after="save"
+                aria-checked="false"
+                aria-labelledby="after-save"
+                aria-describedby="after-save-note"
+              >
+                <strong id="after-save">Save straight away</strong>
+                <span id="after-save-note"
+                  >Skip the card and save it to your calendar, with Undo. Needs Google Calendar connected.</span
+                >
+              </button>
             </div>
           </div>
           <div class="row connection">

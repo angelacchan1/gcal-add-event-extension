@@ -78,7 +78,13 @@ const test = base.extend({
               if (message.type === "OCR_LANGUAGES") return { ok: true, installed: [] };
               const calendars = [{ id: "primary", name: "My calendar", primary: true, color: "#1a73e8" }];
               if (message.type === "CALENDAR_CONNECT") state.connected = true;
-              if (message.type === "CALENDAR_DISCONNECT") state.connected = false;
+              if (message.type === "CALENDAR_DISCONNECT") {
+                state.connected = false;
+                // Like the background: saving straight away needs the connection, so captures show the card again.
+                const stored = data.local.calendarPreferences;
+                if (stored?.afterCapture === "save")
+                  await storage("local").set({ calendarPreferences: { ...stored, afterCapture: "card" } });
+              }
               if (
                 ["CALENDAR_ACCOUNT", "CALENDAR_CONNECT", "CALENDAR_DISCONNECT", "CALENDAR_STATUS"].includes(
                   message.type
@@ -92,6 +98,7 @@ const test = base.extend({
                   locale: data.local.localePreferences,
                   preferences: {
                     addMode: state.connected ? "direct" : "tab",
+                    afterCapture: data.local.calendarPreferences?.afterCapture ?? "card",
                     calendarId: "primary",
                     colorId: "",
                     reminders: {

@@ -206,7 +206,7 @@ async function showUnsupportedPage(tabId) {
 /**
  * Injects the content scripts with instructions for which flow to run.
  * @param {chrome.tabs.Tab | undefined} tab
- * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string, direct?: boolean }} request
+ * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string }} request
  * @returns {Promise<boolean>} false when Chrome doesn't allow extensions on the page
  */
 async function startSnap(tab, request) {
@@ -256,19 +256,14 @@ async function readFrameSelection(tabId, frameId, menuText) {
  * @param {chrome.contextMenus.OnClickData} info
  * @param {chrome.tabs.Tab | undefined} tab
  */
-async function startHighlight(info, tab, direct = false) {
+async function startHighlight(info, tab) {
   const menuText = info.selectionText ?? "";
   if (tab?.id === undefined || !info.frameId || info.frameId === TOP_FRAME_ID) {
-    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText, direct });
+    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText });
   }
   // The card always opens in the top page, even when the text was highlighted inside a frame.
   const selectionText = await readFrameSelection(tab.id, info.frameId, menuText);
-  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true, direct });
-}
-
-/** Skip the extension card only when one complete, unambiguous draft was found. */
-async function openSelectionDirectly(info, tab) {
-  return startHighlight(info, tab, true);
+  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true });
 }
 
 function openDashboard() {
@@ -288,30 +283,22 @@ chrome.runtime.onInstalled.addListener((details) => {
   store.removeOldFields().catch((error) => console.warn("Couldn't update stored analytics:", error));
   memoryStore.removeOldEntries().catch((error) => console.warn("Couldn't update learned categories:", error));
 
+  // One item per way of capturing. What happens next (the card, a Calendar tab, or saving straight away)
+  // is one setting: Settings → After a capture.
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU.HIGHLIGHT,
-      title: "Highlighted text → Review and edit",
-      contexts: ["selection"],
-    });
-    chrome.contextMenus.create({
-      id: "selection-direct-calendar",
-      title: "Highlighted text → Direct to Google Calendar",
+      title: "Add highlighted text to Google Calendar",
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
       id: MENU.SCREENSHOT,
-      title: "Screenshot → Review and edit",
-      contexts: ["page", "image", "link", "frame", "video"],
-    });
-    chrome.contextMenus.create({
-      id: "screenshot-direct-calendar",
-      title: "Screenshot → Direct to Google Calendar",
+      title: "Add a screenshot to Google Calendar",
       contexts: ["page", "image", "link", "frame", "video"],
     });
     chrome.contextMenus.create({
       id: MENU.IMAGE,
-      title: "Add event from this image → Google Calendar",
+      title: "Add this image to Google Calendar",
       contexts: ["image"],
     });
     chrome.contextMenus.create({
@@ -324,17 +311,10 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
   switch (info.menuItemId) {
-    case "selection-direct-calendar":
-      return openSelectionDirectly(info, tab).catch((error) => {
-        console.warn("Direct Calendar open failed:", error);
-        return undefined;
-      });
     case MENU.HIGHLIGHT:
       return startHighlight(info, tab);
     case MENU.SCREENSHOT:
       return startSnap(tab, { mode: MODE.SCREENSHOT });
-    case "screenshot-direct-calendar":
-      return startSnap(tab, { mode: MODE.SCREENSHOT, direct: true });
     case MENU.IMAGE:
       return startSnap(tab, { mode: MODE.IMAGE, srcUrl: info.srcUrl ?? "" });
     case MENU.DASHBOARD:
@@ -500,7 +480,9 @@ async function isCalendarConnected() {
 /** How events will be added, for the card and popup. Never shows a Google window. */
 async function handleCalendarStatus() {
   const preferences = await calendarPrefs.get();
-  const connected = preferences.addMode === "direct" && (await isCalendarConnected());
+  // Saving straight to Calendar follows the connection (the card can still open a tab instead).
+  const connected = await isCalendarConnected();
+  preferences.addMode = connected ? "direct" : "tab";
   const locale = await localeSettings();
   const account = connected ? await handleCalendarAccount() : { email: "", calendars: [] };
   return { preferences, connected, email: account.email, calendars: account.calendars, locale };
@@ -531,7 +513,13 @@ async function handleCalendarDisconnect(_message, sender) {
   await chrome.storage.local.set({ [CALENDAR_CONNECTED_KEY]: false });
   await calendarAccess.disconnect();
   calendarListCache = { at: 0, calendars: [] };
-  return { connected: false, preferences: await calendarPrefs.update({ addMode: "tab" }) };
+  // Saving straight away needs the connection, so captures show the card again.
+  const { afterCapture } = await calendarPrefs.get();
+  const preferences = await calendarPrefs.update({
+    addMode: "tab",
+    ...(afterCapture === "save" ? { afterCapture: "card" } : {}),
+  });
+  return { connected: false, preferences };
 }
 
 /**
@@ -540,7 +528,7 @@ async function handleCalendarDisconnect(_message, sender) {
  */
 async function handleCalendarConflicts(message) {
   const preferences = await calendarPrefs.get();
-  if (preferences.addMode !== "direct" || !preferences.checkConflicts || !message.event) return { message: "" };
+  if (!preferences.checkConflicts || !message.event || !(await isCalendarConnected())) return { message: "" };
   const timeZone = timeZones.browserTimeZone();
   const window = googleCalendar.eventWindow(/** @type {any} */ (message.event), timeZone);
   if (!window) return { message: "" };

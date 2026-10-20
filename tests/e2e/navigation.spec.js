@@ -275,16 +275,19 @@ test.describe("22. Refresh, and Settings that respond", () => {
     await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(600);
   });
 
-  test("an arrow key onto Save to Calendar doesn't open Google's sign-in", async ({ page }) => {
+  test("an arrow key onto Save straight away doesn't open Google's sign-in", async ({ page }) => {
     await page.goto("/src/settings/settings.html");
-    await page.getByRole("radio", { name: "Open in Calendar" }).focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "Save to Calendar" })).toBeFocused();
-    await expect(page.getByRole("radio", { name: "Open in Calendar" })).toHaveAttribute("aria-checked", "true");
+    const choices = page.getByRole("radiogroup", { name: "After a capture" });
+    await choices.getByRole("radio", { name: "Open Google Calendar" }).click();
+    await expect(choices.getByRole("radio", { name: "Open Google Calendar" })).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(choices.getByRole("radio", { name: "Save straight away" })).toBeFocused();
+    await expect(choices.getByRole("radio", { name: "Open Google Calendar" })).toHaveAttribute("aria-checked", "true");
     expect(await page.evaluate(() => window.__mock.messages.some((m) => m.type === "CALENDAR_CONNECT"))).toBe(false);
-    // Choosing it on purpose still connects.
+    // Choosing it on purpose connects Google Calendar, then chooses it.
     await page.keyboard.press("Enter");
     await expect(page.locator("#connection-title")).toContainText("tester@example.com");
+    await expect(choices.getByRole("radio", { name: "Save straight away" })).toHaveAttribute("aria-checked", "true");
   });
 
   test("every row has an icon, on/off settings are switches, and the whole row flips them", async ({ page }) => {
@@ -482,5 +485,114 @@ test.describe("25. One type system", () => {
       expect(seen.size, `${key}: ${[...seen].join(" | ")}`).toBe(1);
     }
     for (const style of styles) expect(style.families).toMatch(/^GCal Add Event (Mono,GCal Add Event )?Sans$/);
+  });
+});
+
+test.describe("26. One setting for what happens after a capture", () => {
+  test("Settings has one choice, After a capture, that's remembered", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    const choices = page.getByRole("radiogroup", { name: "After a capture" });
+    await expect(choices.getByRole("radio")).toHaveCount(3);
+    await expect(choices.getByRole("radio", { name: "Show the card" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByText("When you press Add", { exact: true })).toHaveCount(0);
+    await choices.getByRole("radio", { name: "Open Google Calendar" }).click();
+    await expect(page.locator("#saved")).toHaveText("Saved");
+    await page.reload();
+    await expect(
+      page.getByRole("radiogroup", { name: "After a capture" }).getByRole("radio", { name: "Open Google Calendar" })
+    ).toHaveAttribute("aria-checked", "true");
+    await noOverflow(page);
+  });
+
+  test("Save straight away needs Google Calendar; disconnecting goes back to the card", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    const choices = page.getByRole("radiogroup", { name: "After a capture" });
+    await choices.getByRole("radio", { name: "Save straight away" }).click();
+    await expect(page.locator("#connection-title")).toContainText("tester@example.com");
+    await expect(choices.getByRole("radio", { name: "Save straight away" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("#calendar-row")).toBeVisible();
+    await page.locator("#disconnect-button").click();
+    await expect(page.locator("#connect-button")).toBeVisible();
+    await expect(choices.getByRole("radio", { name: "Show the card" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("#calendar-row")).toBeHidden();
+  });
+
+  test("with Google Calendar connected, the card can still open a Calendar tab instead of saving", async ({ page }) => {
+    await page.goto("/src/import/import.html#text");
+    await page.evaluate(() => {
+      window.__mock.connected = true;
+    });
+    await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
+    await page.getByRole("button", { name: "Find the event" }).click();
+    await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
+    await page.getByText("More actions", { exact: true }).click();
+    await page.getByRole("button", { name: "Open in Google Calendar instead" }).click();
+    await expect(page.locator("#done-title")).toHaveText("Opened in Google Calendar");
+    const types = await page.evaluate(() => window.__mock.messages.map((m) => m.type));
+    expect(types).toContain("OPEN_CALENDAR");
+    expect(types).not.toContain("ADD_EVENTS");
+  });
+
+  test("without a connection, the card has no Open instead (Add already opens Calendar)", async ({ page }) => {
+    await page.goto("/src/import/import.html?practice=1");
+    await expect(page.getByRole("button", { name: "Open in Calendar", exact: true })).toBeVisible();
+    await page.getByText("More actions", { exact: true }).click();
+    await expect(page.getByRole("button", { name: "Open in Google Calendar instead" })).toBeHidden();
+  });
+});
+
+test.describe("27. Smooth motion", () => {
+  // Counts how the page moves while it loads: CSS entrances (page-in), script animations, and view changes.
+  const watchMotion = (page) =>
+    page.addInitScript(() => {
+      const motion = (window.__motion = { pageIn: [], animate: 0, viewChanges: 0 });
+      document.addEventListener("animationstart", (event) => {
+        if (event.animationName === "page-in") motion.pageIn.push(/** @type {Element} */ (event.target).tagName);
+      });
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (...args) {
+        motion.animate++;
+        return animate.apply(this, args);
+      };
+      const start = Document.prototype.startViewTransition;
+      if (start)
+        Document.prototype.startViewTransition = function (...args) {
+          motion.viewChanges++;
+          return start.apply(this, args);
+        };
+    });
+
+  test("a page opened fresh fades in once, with the bar already in place", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await watchMotion(page);
+    await page.goto("/src/settings/settings.html");
+    await page.waitForTimeout(1000);
+    const motion = await page.evaluate(() => window.__motion);
+    expect(motion.pageIn).toContain("MAIN");
+    expect(new Set(motion.pageIn).size).toBe(motion.pageIn.length); // each part moves once
+    expect(await page.locator("html").getAttribute("class")).not.toContain("page-enter");
+    expect(await page.locator(".app-nav").evaluate((nav) => getComputedStyle(nav).animationName)).toBe("none");
+  });
+
+  test("with reduced motion, pages appear without moving", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await watchMotion(page);
+    await page.goto("/src/settings/settings.html");
+    await page.waitForTimeout(800);
+    expect((await page.evaluate(() => window.__motion)).pageIn).toEqual([]);
+  });
+
+  test("Home arrives once (no second fade while loading), then view changes move smoothly", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await watchMotion(page);
+    await page.goto("/src/personal/personal.html#support");
+    await page.waitForTimeout(1600);
+    let motion = await page.evaluate(() => window.__motion);
+    expect(motion.viewChanges).toBe(0);
+    expect(motion.animate).toBe(0);
+    await page.evaluate(() => (location.hash = "about"));
+    await expect(page.locator("#about-view")).toBeVisible();
+    motion = await page.evaluate(() => window.__motion);
+    expect(motion.viewChanges).toBe(1);
   });
 });

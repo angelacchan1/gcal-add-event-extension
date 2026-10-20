@@ -460,6 +460,82 @@ a.row-link:hover .row-chevron {
   outline-offset: 2px;
 }
 
+/* ---------- Choice list: a few options, each with a line saying what it does (radio buttons) ---------- */
+.choice-list {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.choice-list [role="radio"] {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  min-height: 56px;
+  padding: 11px 16px 11px 44px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms,
+    background 160ms,
+    box-shadow 160ms;
+}
+/* The round marker on the left, filled in Google blue when chosen. */
+.choice-list [role="radio"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 16px;
+  height: 16px;
+  margin-top: -8px;
+  border: 1.5px solid var(--field-border);
+  border-radius: 50%;
+  background: var(--surface);
+  box-sizing: border-box;
+  transition:
+    border 160ms,
+    background 160ms;
+}
+.choice-list [role="radio"]:hover {
+  border-color: var(--field-border);
+  background: var(--surface-muted);
+}
+.choice-list [role="radio"][aria-checked="true"] {
+  border-color: light-dark(#1a73e8, #8ab4f8);
+  background: light-dark(#f4f8fe, color-mix(in srgb, #8ab4f8 10%, var(--surface)));
+  box-shadow: 0 0 0 1px light-dark(#1a73e8, #8ab4f8);
+}
+.choice-list [role="radio"][aria-checked="true"]::before {
+  border: 5px solid light-dark(#1a73e8, #8ab4f8);
+}
+.choice-list [role="radio"]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.choice-list strong {
+  font-size: 14px;
+  font-weight: 650;
+}
+.choice-list span {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.row.stacked > .choice-list {
+  justify-self: stretch;
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-list [role="radio"],
+  .choice-list [role="radio"]::before {
+    transition: none;
+  }
+}
+
 /* ---------- Status ---------- */
 .status-dot {
   flex: none;

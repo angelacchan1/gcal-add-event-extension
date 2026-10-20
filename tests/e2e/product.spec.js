@@ -47,7 +47,7 @@ test.describe("3. User-perspective demonstrations", () => {
       await page.getByRole("button", { name: "Close demonstration" }).click();
     }
   });
-  test("Direct skips the editable draft and Pause freezes animation", async ({ page }) => {
+  test("Skipping the card skips the editable draft and Pause freezes animation", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto(HOME);
     await page.evaluate(() => {
@@ -57,7 +57,7 @@ test.describe("3. User-perspective demonstrations", () => {
     expect(
       await page.locator(".feature-demo-stage").evaluate((stage) => stage.getAnimations({ subtree: true }).length)
     ).toBeGreaterThan(0);
-    await page.getByLabel("Direct to Google Calendar", { exact: true }).check();
+    await page.getByLabel("Skip the card (Settings → After a capture)", { exact: true }).check();
     await page.evaluate(() => globalThis.SnapCal.featureDemo.pause());
     expect(
       await page

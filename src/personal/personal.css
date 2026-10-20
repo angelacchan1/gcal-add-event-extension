@@ -1283,7 +1283,7 @@ body[data-account="public"] #workspace-view {
 .editorial-word {
   font-family: inherit;
   font-weight: 400;
-  color: #1967d2;
+  color: light-dark(#1a73e8, #8ab4f8); /* the same blue as every page's highlighted words */
 }
 .product-label {
   color: #51636d;
@@ -1870,4 +1870,17 @@ body[data-account="public"] #workspace-view {
   .history-row .muted {
     grid-column: 2;
   }
+}
+
+/* Home's top section follows dark mode like the rest of the page (it used to stay light, so moving to Home
+   in dark mode flashed a bright panel). */
+.product-hero {
+  background: light-dark(#eef5f9, #0f151c);
+  color: light-dark(#172029, var(--text));
+}
+.product-hero .product-link {
+  color: light-dark(#174ea6, #8ab4f8);
+}
+.product-label {
+  color: light-dark(#51636d, var(--text-muted));
 }

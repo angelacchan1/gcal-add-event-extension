@@ -612,10 +612,33 @@
     global.addEventListener("load", () => global.requestAnimationFrame(top), { once: true });
   }
 
+  /**
+   * Opening a page fresh (a new tab, a refresh, a link from outside) gets the same entrance as moving
+   * between pages: html.page-enter for one moment (src/ui/app-nav.css). Arriving through a page transition,
+   * the transition already does it, so it's never twice.
+   */
+  function enterSmoothly() {
+    const root = document.documentElement;
+    global.addEventListener(
+      "pagereveal",
+      (event) => {
+        const reduced = global.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (/** @type {any} */ (event).viewTransition || reduced) return;
+        root.classList.add("page-enter");
+        // Done as soon as the entrance finishes (or soon after, if it never runs).
+        const done = () => root.classList.remove("page-enter");
+        document.addEventListener("animationend", (end) => end.animationName === "page-in" && done());
+        global.setTimeout(done, 1500);
+      },
+      { once: true }
+    );
+  }
+
   /** @type {HTMLElement | null} */
   let mounted = null;
   if (typeof document !== "undefined" && global.chrome?.runtime?.id && !document.querySelector(".app-nav")) {
     startRefreshAtTop();
+    enterSmoothly();
     mounted = build();
     const nav = mounted;
     // Complete in the first frame: the account (as last seen) and the Admin link are drawn now, not later.

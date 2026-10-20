@@ -53,6 +53,7 @@ describe("calendar preferences", () => {
   test("default to opening a Calendar tab, the main calendar, and conflict checks on", async () => {
     const saved = await preferences.createPreferencesStore(fakeStorage()).get();
     assert.equal(saved.addMode, "tab");
+    assert.equal(saved.afterCapture, "card");
     assert.equal(saved.calendarId, "primary");
     assert.equal(saved.colorId, "");
     assert.equal(saved.checkConflicts, true);
@@ -68,16 +69,30 @@ describe("calendar preferences", () => {
     assert.equal(storage.data.calendarPreferences.colorId, "5");
   });
 
+  test("saves what happens after a capture: the card, a Calendar tab, or saving straight away", async () => {
+    const store = preferences.createPreferencesStore(fakeStorage());
+    for (const choice of /** @type {const} */ (["open", "save", "card"]))
+      assert.equal((await store.update({ afterCapture: choice })).afterCapture, choice);
+  });
+
   test("refuses values the settings page never offers", async () => {
     const store = preferences.createPreferencesStore(fakeStorage());
     await assert.rejects(store.update({ addMode: /** @type {any} */ ("fax") }), /Unknown way/);
+    await assert.rejects(store.update({ afterCapture: /** @type {any} */ ("print") }), /after a capture/);
     await assert.rejects(store.update({ colorId: "99" }), /Unknown event color/);
     await assert.rejects(store.update({ travel: { autoOn: true, minutes: 7 } }), /travel time/);
   });
 
   test("repairs bad stored data", () => {
-    const clean = preferences.sanitize({ addMode: "x", calendarId: "  ", colorId: 3, travel: { minutes: 999 } });
+    const clean = preferences.sanitize({
+      addMode: "x",
+      afterCapture: "x",
+      calendarId: "  ",
+      colorId: 3,
+      travel: { minutes: 999 },
+    });
     assert.equal(clean.addMode, "tab");
+    assert.equal(clean.afterCapture, "card");
     assert.equal(clean.calendarId, "primary");
     assert.equal(clean.colorId, "");
     assert.equal(clean.travel.minutes, 15);

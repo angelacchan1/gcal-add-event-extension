@@ -5,15 +5,25 @@ const vm = require("node:vm");
 const calendarUrl = require("../src/lib/calendar-url.js");
 const script = fs.readFileSync(require.resolve("../src/content/main.js"), "utf8");
 
-async function capture(draft, { direct = true, fail = false, duplicate = false } = {}) {
-  const calls = { sent: 0, cards: 0, messages: [] };
+/**
+ * Runs a capture on a pretend page with Settings → After a capture set to `after`.
+ * @param {object} draft what the parser finds
+ * @param {{ after?: "card"|"open"|"save", connected?: boolean, fail?: boolean, duplicate?: boolean,
+ *   travel?: { autoOn: boolean, minutes: number } }} [options]
+ */
+async function capture(
+  draft,
+  { after = "open", connected = false, fail = false, duplicate = false, travel = { autoOn: false, minutes: 15 } } = {}
+) {
+  const calls = { sent: 0, cards: 0, messages: [], toasts: [], options: null, events: null };
   let done;
   const finished = new Promise((resolve) => {
     done = resolve;
   });
   const SnapCal = {
-    pendingRequest: { mode: "highlight", fromFrame: true, selectionText: "Event", direct },
+    pendingRequest: { mode: "highlight", fromFrame: true, selectionText: "Event" },
     calendarUrl,
+    travel: { looksOffCampus: (location) => /street|avenue|\d+ /i.test(location) },
     eventParser: { parseEvents: () => [draft] },
     pageEvents: { collectPageEvents: () => ({ jsonLd: [], microdata: [] }) },
     structuredData: {
@@ -24,14 +34,35 @@ async function capture(draft, { direct = true, fail = false, duplicate = false }
       parseText: async () => [draft],
       loadTheme: async () => "system",
       loadDirectPreferences: async () => ({}),
-      calendarStatus: async () => ({ preferences: { addMode: "tab" }, connected: false, calendars: [] }),
+      calendarStatus: async () => ({
+        preferences: {
+          addMode: connected ? "direct" : "tab",
+          afterCapture: after,
+          calendarId: "team",
+          colorId: "5",
+          travel,
+        },
+        connected,
+        email: connected ? "me@example.com" : "",
+        calendars: [],
+      }),
       withCategories: async (drafts) => drafts,
       findEarlierCopy: async () => (duplicate ? { addedOn: "2026-10-22" } : null),
-      sendToCalendar: async (events) => {
+      sendToCalendar: async (events, _source, options) => {
         if (fail) throw new Error("Calendar unavailable");
         calls.sent++;
+        calls.options = options;
+        calls.events = events;
+        if (!options?.saveOnly) done();
+        return options?.saveOnly ? { mode: "direct", created: [], events } : { mode: "tab", events };
+      },
+      undoAdd: async () => {},
+    },
+    cardWidgets: {
+      showAddedToast: (message) => {
+        calls.toasts.push(message);
         done();
-        return { mode: "tab", events };
+        return { setMessage() {} };
       },
     },
     fontFiles: { hasFamily: () => true },
@@ -56,36 +87,77 @@ async function capture(draft, { direct = true, fail = false, duplicate = false }
   return calls;
 }
 
-test("direct capture opens Calendar despite optional parser warnings, without a card", async () => {
-  const result = await capture({ title: "Meeting", date: "2026-10-22", checks: [{ field: "startTime" }] });
+const meeting = { title: "Meeting", date: "2026-10-22", checks: [] };
+
+test("Show the card (the default) opens the editable card", async () => {
+  const result = await capture(meeting, { after: "card" });
+  assert.equal(result.cards, 1);
+  assert.equal(result.sent, 0);
+});
+test("Open Google Calendar opens a Calendar tab despite optional parser warnings, without a card", async () => {
+  const result = await capture({ ...meeting, checks: [{ field: "startTime" }] });
   assert.equal(result.sent, 1);
   assert.equal(result.cards, 0);
+  assert.equal(result.options.openOnly, true);
 });
-test("direct capture missing a date shows a message, never a card", async () => {
-  const result = await capture({ title: "Meeting", date: "", checks: [] });
+test("skipping the card without a date shows a message, never a card", async () => {
+  const result = await capture({ ...meeting, date: "" });
   assert.equal(result.cards, 0);
   assert.equal(result.sent, 0);
   assert.match(result.messages[0], /valid date/);
 });
-test("direct Calendar failure never falls back to the edit card", async () => {
-  const result = await capture({ title: "Meeting", date: "2026-10-22", checks: [] }, { fail: true });
+test("a Calendar failure never falls back to the edit card", async () => {
+  const result = await capture(meeting, { fail: true });
   assert.equal(result.cards, 0);
   assert.match(result.messages[0], /unavailable/);
 });
-test("review capture still opens the editable card", async () => {
-  const result = await capture({ title: "Meeting", date: "2026-10-22", checks: [] }, { direct: false });
-  assert.equal(result.cards, 1);
-  assert.equal(result.sent, 0);
-});
-test("Direct duplicate shows a notice without opening Calendar or the edit card", async () => {
-  const result = await capture({ title: "Meeting", date: "2026-10-22", checks: [] }, { duplicate: true });
+test("Open Google Calendar on a duplicate shows a notice without opening Calendar or the card", async () => {
+  const result = await capture(meeting, { duplicate: true });
   assert.equal(result.sent, 0);
   assert.equal(result.cards, 0);
   assert.match(result.messages[0], /already opened/);
 });
-test("Direct assumptions appear in a nonblocking notice", async () => {
-  const result = await capture({ title: "Meeting", date: "2026-10-22", checks: [{ message: "Check AM or PM" }] });
+test("assumptions made without the card appear in a nonblocking notice", async () => {
+  const result = await capture({ ...meeting, checks: [{ message: "Check AM or PM" }] });
   assert.equal(result.sent, 1);
   assert.equal(result.cards, 0);
   assert.match(result.messages[0], /AM or PM/);
+});
+
+test("Save straight away saves to the chosen calendar with Undo, without a card", async () => {
+  const result = await capture(meeting, { after: "save", connected: true });
+  assert.equal(result.cards, 0);
+  assert.equal(result.sent, 1);
+  assert.equal(result.options.saveOnly, true);
+  assert.equal(result.options.calendarId, "team");
+  assert.equal(result.options.colorId, "5");
+  assert.equal(result.options.expectedEmail, "me@example.com");
+  assert.match(result.toasts[0], /Added to Google Calendar/);
+});
+test("Save straight away adds the travel block the card would, for a timed event at an address", async () => {
+  const atAddress = { ...meeting, startTime: "14:00", location: "120 Main Street" };
+  const on = await capture(atAddress, { after: "save", connected: true, travel: { autoOn: true, minutes: 20 } });
+  assert.equal(on.events[0].travelMinutes, 20);
+  const off = await capture(atAddress, { after: "save", connected: true, travel: { autoOn: false, minutes: 20 } });
+  assert.equal(off.events[0].travelMinutes, 0);
+  const allDay = await capture(
+    { ...meeting, location: "120 Main Street" },
+    {
+      after: "save",
+      connected: true,
+      travel: { autoOn: true, minutes: 20 },
+    }
+  );
+  assert.equal(allDay.events[0].travelMinutes, 0);
+});
+test("Save straight away while Google Calendar isn't connected shows the card instead", async () => {
+  const result = await capture(meeting, { after: "save", connected: false });
+  assert.equal(result.cards, 1);
+  assert.equal(result.sent, 0);
+});
+test("Save straight away on a duplicate asks before adding a second copy", async () => {
+  const result = await capture(meeting, { after: "save", connected: true, duplicate: true });
+  assert.equal(result.sent, 0);
+  assert.equal(result.cards, 0);
+  assert.match(result.messages[0], /already added/);
 });

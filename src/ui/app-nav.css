@@ -15,8 +15,8 @@
   --app-nav-surface: var(--surface, #ffffff);
   --app-nav-hover: var(--surface-muted, #f3f4f6);
   --app-nav-line: var(--hairline, rgba(10, 13, 20, 0.08));
-  /* The theme's font (Geist), the same as every page's, never a page's own. It's bundled and set up in each
-     page's <head> (src/ui/apply-theme.js), so the bar is drawn in it from the first frame. */
+  /* The theme's font (Plus Jakarta Sans), the same as every page's, never a page's own. It's bundled and set
+     up in each page's <head> (src/ui/apply-theme.js), so the bar is drawn in it from the first frame. */
   --app-nav-font:
     "GCal Add Event Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -424,19 +424,17 @@
   font-size: 12px;
 }
 
-/* ---------- Moving between pages ----------
-   Newer Chrome cross-fades the page from one extension page to the next. The bar doesn't fade or move:
-   the new page's bar (the same, with the new page marked) simply takes its place. Older Chrome (and anyone
-   who prefers less motion) simply switches pages. */
+/* ---------- Motion: one smooth way to arrive, on every page ----------
+   Moving between pages (and between Home's views): the bar stays perfectly still, the old page fades out
+   quickly, then the new one fades in as it rises a little, so the two never show through each other.
+   Opening a page fresh (a new tab, a refresh) gets the same entrance (src/ui/app-nav.js adds
+   html.page-enter). Jumps to a section of the same page scroll smoothly. With reduced motion, pages just
+   switch. */
 @view-transition {
   navigation: auto;
 }
 .app-nav {
   view-transition-name: app-nav;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 220ms;
 }
 ::view-transition-group(app-nav),
 ::view-transition-new(app-nav) {
@@ -445,10 +443,49 @@
 ::view-transition-old(app-nav) {
   display: none;
 }
+/* Behind the two pages while they hand over: the page's own background, so dark mode never flashes white. */
+::view-transition {
+  background: var(--bg, Canvas);
+}
+::view-transition-old(root) {
+  animation: page-out 140ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(root) {
+  animation: page-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+html.page-enter body > :not(.app-nav, script, dialog, template) {
+  animation: page-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-reduced) {
+    scroll-behavior: smooth;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;
   }
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  html.page-enter body > * {
+    animation: none;
+  }
+}
+html.motion-reduced::view-transition-old(root),
+html.motion-reduced::view-transition-new(root),
+html.motion-reduced.page-enter body > * {
+  animation: none;
 }
 
 /* Things that stick to the top now stick under the global bar, and jumps to a section stop below it. */

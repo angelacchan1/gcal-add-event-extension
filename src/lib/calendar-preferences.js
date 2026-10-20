@@ -1,9 +1,13 @@
 /**
  * How events reach Google Calendar, chosen on the settings page:
- *  - addMode "tab" (the default): open a filled-in Calendar tab, as before.
- *  - addMode "direct": one click adds the event (needs Calendar access, granted on the settings page),
- *    into the chosen calendar, with the chosen color, reminder presets, and a conflict check.
- * Plus the travel-time block for events at an address. The storage area is injected so tests use a fake.
+ *  - afterCapture, what happens after capturing an event on a web page (right-click, the keyboard
+ *    shortcut, or Pick on this page): "card" (the default) shows the card to check it first; "open" skips
+ *    the card and opens a filled-in Google Calendar tab; "save" skips the card and saves it straight to
+ *    the calendar, with Undo (needs Google Calendar connected).
+ *  - addMode follows the connection (set when Calendar is connected or disconnected, never chosen):
+ *    "direct" when connected, so the card's Add saves straight away; "tab" otherwise, so it opens a tab.
+ * Plus the chosen calendar and color, reminder presets, the conflict check, and the travel-time block for
+ * events at an address. The storage area is injected so tests use a fake.
  */
 (function (global) {
   "use strict";
@@ -13,6 +17,7 @@
 
   const STORAGE_KEY = "calendarPreferences";
   const ADD_MODES = Object.freeze(["tab", "direct"]);
+  const AFTER_CAPTURE = Object.freeze(["card", "open", "save"]);
   // Google Calendar's event colors are "1" to "11"; "" keeps the calendar's own color.
   const COLOR_IDS = Object.freeze(["", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]);
   const TRAVEL_MINUTES = Object.freeze([5, 10, 15, 20, 30, 45, 60, 90]);
@@ -21,6 +26,7 @@
   /**
    * @typedef {{
    *   addMode: "tab"|"direct",
+   *   afterCapture: "card"|"open"|"save",
    *   calendarId: string,
    *   colorId: string,
    *   checkConflicts: boolean,
@@ -33,6 +39,7 @@
   /** @returns {CalendarPreferences} */
   const defaults = () => ({
     addMode: "tab",
+    afterCapture: "card",
     calendarId: "primary",
     colorId: "",
     checkConflicts: true,
@@ -58,6 +65,7 @@
     const travel = value.travel && typeof value.travel === "object" ? value.travel : {};
     return {
       addMode: ADD_MODES.includes(value.addMode) ? value.addMode : base.addMode,
+      afterCapture: AFTER_CAPTURE.includes(value.afterCapture) ? value.afterCapture : base.afterCapture,
       calendarId,
       colorId: COLOR_IDS.includes(value.colorId) ? value.colorId : base.colorId,
       checkConflicts: typeof value.checkConflicts === "boolean" ? value.checkConflicts : base.checkConflicts,
@@ -88,6 +96,8 @@
     async function update(changes) {
       if ("addMode" in changes && !ADD_MODES.includes(changes.addMode))
         throw new Error("Unknown way of adding events.");
+      if ("afterCapture" in changes && !AFTER_CAPTURE.includes(changes.afterCapture))
+        throw new Error("Unknown choice for after a capture.");
       if ("colorId" in changes && !COLOR_IDS.includes(changes.colorId)) throw new Error("Unknown event color.");
       if ("travel" in changes && !TRAVEL_MINUTES.includes(changes.travel?.minutes)) {
         throw new Error("Pick a travel time from the list.");
@@ -100,7 +110,16 @@
     return { get, update };
   }
 
-  const api = { STORAGE_KEY, ADD_MODES, COLOR_IDS, TRAVEL_MINUTES, defaults, sanitize, createPreferencesStore };
+  const api = {
+    STORAGE_KEY,
+    ADD_MODES,
+    AFTER_CAPTURE,
+    COLOR_IDS,
+    TRAVEL_MINUTES,
+    defaults,
+    sanitize,
+    createPreferencesStore,
+  };
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).calendarPreferences = api;
 })(globalThis);

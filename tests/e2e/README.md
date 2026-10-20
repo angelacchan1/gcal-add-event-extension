@@ -21,7 +21,7 @@ record of how a page was opened.
 E2E_DATE=2026-12-31T23:30:00 npm run test:e2e
 ```
 
-Suites cover public navigation, capture selectors/carousels, Review/Direct walkthroughs and pause, Google login UI,
+Suites cover public navigation, capture selectors/carousels, card and skip-the-card walkthroughs and pause, Google login UI,
 cancelled consent, dashboard gates, planner/activity details, account-switch races, templates/ICS export, opt-in
 wrong-read reports, welcome/practice, popup validation, Calendar settings, admin tabs/menus, and site/privacy assets.
 

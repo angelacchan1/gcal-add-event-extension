@@ -229,7 +229,7 @@
     const duration = [15, 30, 60, 90, 120].includes(raw.duration) ? raw.duration : 60;
     const result = { ...event };
     if (!result.startTime && raw.requireTime === true)
-      throw new Error("Direct is set to require a start time. Capture a time or change Direct preferences.");
+      throw new Error("Your preferences require a start time. Capture a time, or change it in Preferences on Home.");
     if (result.startTime && !dateParser.findTimeRange(result.details || "").end && isRealDate(result.date)) {
       const end = dateParser.shiftDateTime(result.date, result.startTime, duration);
       result.endTime = end.time;

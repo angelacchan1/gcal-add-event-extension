@@ -20,23 +20,27 @@
       /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
     }
   });
+  /** A section coming into view as you scroll: a gentle fade and rise (the same easing as page changes). */
   function enter(node, delay = 0) {
     if (!node || motionOff()) return;
     node.animate(
       [
-        { opacity: 0, transform: "translateY(24px)" },
+        { opacity: 0, transform: "translateY(16px)" },
         { opacity: 1, transform: "translateY(0)" },
       ],
-      { duration: 800, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+      { duration: 500, delay, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
     );
   }
   const revealed = new WeakSet();
+  // Sections already on screen when the page (or a view) arrives come in with it; only the ones you
+  // scroll to rise in on their own, so nothing animates twice.
+  let quietUntil = performance.now() + 1200;
   const revealObserver = new IntersectionObserver(
     (entries) => {
       entries.forEach(({ target, isIntersecting }) => {
         if (!isIntersecting || revealed.has(target)) return;
         revealed.add(target);
-        enter(target);
+        if (performance.now() >= quietUntil) enter(target);
       });
     },
     { threshold: 0.12 }
@@ -55,9 +59,15 @@
     $("nav-indicator").style.width = `${rect.width}px`;
     $("nav-indicator").style.transform = `translate(${rect.left - outer.left}px, ${rect.bottom - outer.top - 2}px)`;
   }
-  /** Morphs one view into the next (the View Transitions API), unless motion is off. */
+  // While the page is still arriving (its own entrance, or the move from another page), views switch
+  // without a second animation; after that, a view change moves like a page change (src/ui/app-nav.css).
+  let arrived = false;
+  const markArrived = () => setTimeout(() => (arrived = true), 500);
+  if (document.readyState === "complete") markArrived();
+  else window.addEventListener("load", markArrived, { once: true });
+  /** Moves from one view to the next (the View Transitions API), unless motion is off or the page is still arriving. */
   function withTransition(update) {
-    if (motionOff() || !document.startViewTransition) return update();
+    if (!arrived || motionOff() || !document.startViewTransition) return update();
     document.startViewTransition(update);
   }
   // The views that make up "My dashboard" in the global bar (src/ui/app-nav.js); the rest are Home.
@@ -80,6 +90,7 @@
     const workspace = WORKSPACE_VIEWS.includes(view);
     const needsSignIn = workspace && !account;
     activeView = view;
+    quietUntil = performance.now() + 700;
     if (view !== "overview") stopPlayback();
     // Home has no header of its own under the top bar (like apple.com); My dashboard has a title and its tabs.
     document.body.dataset.section = workspace ? "dashboard" : "home";
@@ -118,16 +129,7 @@
       activity: "Activity",
     };
     document.title = `${needsSignIn ? "Sign in · My dashboard" : titles[view]} · GCal Add Event`;
-    const panel = needsSignIn ? $("dashboard-signin") : $(workspace ? "workspace-view" : `${view}-view`);
-    enter(panel);
-    if (view === "overview") {
-      document.querySelectorAll(".product-heading > *").forEach((node, i) => enter(node, i * 65));
-      enter(document.querySelector(".product-scene"), 220);
-    } else if (needsSignIn) {
-      document.querySelectorAll(".signin-hero > *, .signin-features > *").forEach((node, i) => enter(node, i * 55));
-    } else {
-      document.querySelectorAll(`#${view}-view .page-intro > *`).forEach((node, i) => enter(node, i * 65));
-    }
+    // No entrance of its own: the page's entrance, or the view change, already moves it in once.
   }
   const tabs = [...document.querySelectorAll("[data-view][role='tab']")];
   tabs.forEach((tab) => {
@@ -817,7 +819,7 @@
   render();
   selectView(requestedView, false);
   const firstView = activeView;
-  window.addEventListener("hashchange", () => selectView(location.hash.slice(1), false));
+  window.addEventListener("hashchange", () => withTransition(() => selectView(location.hash.slice(1), false)));
   $("dashboard-signin-button").addEventListener("click", () => signIn());
   $("dashboard-signup-button").addEventListener("click", () => signIn(true));
   (async () => {
