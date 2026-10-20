@@ -39,6 +39,8 @@ interface EventDraft {
   /** HH:MM, or "" for all-day */
   endTime: string;
   allDay: boolean;
+  /** The parser supplied an end time because the text gave only a start. */
+  durationAssumed?: boolean;
   /** IANA zone the times are written in, or "" for the user's own */
   timeZone: string;
   location: string;

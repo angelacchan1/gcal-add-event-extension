@@ -66,9 +66,11 @@
   if (document.readyState === "complete") markArrived();
   else window.addEventListener("load", markArrived, { once: true });
   /** Moves from one view to the next (the View Transitions API), unless motion is off or the page is still arriving. */
+  let viewTransition = null;
   function withTransition(update) {
+    viewTransition?.skipTransition();
     if (!arrived || motionOff() || !document.startViewTransition) return update();
-    document.startViewTransition(update);
+    viewTransition = document.startViewTransition(update);
   }
   // The views that make up "My dashboard" in the global bar (src/ui/app-nav.js); the rest are Home.
   const WORKSPACE_VIEWS = ["planner", "activity"];
@@ -89,6 +91,7 @@
     // never the home page with a note on top.
     const workspace = WORKSPACE_VIEWS.includes(view);
     const needsSignIn = workspace && !account;
+    const changed = activeView !== view;
     activeView = view;
     quietUntil = performance.now() + 700;
     if (view !== "overview") stopPlayback();
@@ -129,6 +132,7 @@
       activity: "Activity",
     };
     document.title = `${needsSignIn ? "Sign in · My dashboard" : titles[view]} · GCal Add Event`;
+    if (changed) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     // No entrance of its own: the page's entrance, or the view change, already moves it in once.
   }
   const tabs = [...document.querySelectorAll("[data-view][role='tab']")];
@@ -147,11 +151,10 @@
       if (!(key in keys)) return;
       event.preventDefault();
       const next = visibleTabs[keys[key]];
-      selectView(next.getAttribute("data-view"));
-      /** @type {HTMLElement} */ (next).focus();
+      withTransition(() => selectView(next.getAttribute("data-view")));
+      /** @type {HTMLElement} */ (next).focus({ preventScroll: true });
     });
   });
-  $("explore-planner").addEventListener("click", () => selectView("about"));
   document
     .querySelectorAll("[data-open-page]")
     .forEach((button) => button.addEventListener("click", () => selectView(button.getAttribute("data-open-page"))));
@@ -183,6 +186,12 @@
     const previous = Object.keys(demos).indexOf(demoMode);
     const index = Object.keys(demos).indexOf(mode);
     demoMode = mode;
+    const frame = document.querySelector(".capture-demo");
+    frame.classList.remove("google-accent-pulse");
+    if (previous !== index && activeView === "overview" && !motionOff()) {
+      void (/** @type {HTMLElement} */ (frame).offsetWidth);
+      frame.classList.add("google-accent-pulse");
+    }
     const image = $("capture-demo-image");
     image.src = `../../site/assets/demo-${mode}.webp`;
     image.alt = demos[mode].alt;
@@ -246,15 +255,16 @@
       target.click();
     });
   });
-  $("see-capture").addEventListener("click", () => {
-    $("capture-title").scrollIntoView({ behavior: reducedMotion.matches ? "instant" : "smooth", block: "start" });
-    $("capture-title").focus({ preventScroll: true });
-  });
-  $("back-to-top").addEventListener("click", () => {
+  $("back-to-top").addEventListener("click", (event) => {
+    event.preventDefault();
     window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
     $("tab-overview").focus({ preventScroll: true });
   });
-  function openPreview() {
+  let previewOpener = null;
+  function openPreview(event) {
+    if ($("preview-dialog").open) return;
+    previewOpener =
+      event?.currentTarget instanceof HTMLButtonElement ? event.currentTarget : document.querySelector(".capture-demo");
     stopPlayback();
     const source = $("capture-demo-image").getBoundingClientRect();
     $("full-preview").src = $("capture-demo-image").src;
@@ -352,7 +362,17 @@
     event.preventDefault();
     stepPreview(key === "ArrowRight" ? 1 : -1);
   });
-  $("close-preview").addEventListener("click", () => $("preview-dialog").close());
+  function closePreview() {
+    $("preview-dialog").close();
+  }
+  $("close-preview").addEventListener("click", closePreview);
+  $("preview-dialog").addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closePreview();
+  });
+  $("preview-dialog").addEventListener("close", () => {
+    if (previewOpener?.isConnected) previewOpener.focus({ preventScroll: true });
+  });
   $("preview-dialog").addEventListener("click", (event) => {
     if (event.target !== $("preview-dialog")) return;
     const rect = $("preview-dialog").getBoundingClientRect();
@@ -363,7 +383,7 @@
       click.clientY < rect.top ||
       click.clientY > rect.bottom
     )
-      $("preview-dialog").close();
+      closePreview();
   });
   $("support-search").addEventListener("input", () => {
     const query = $("support-search").value.trim().toLowerCase();
@@ -463,7 +483,6 @@
     document.querySelectorAll(".admin-link").forEach((link) => {
       /** @type {HTMLElement} */ (link).hidden = account?.role !== "admin";
     });
-    $("get-started").textContent = account ? "Open your dashboard" : "Get started with Google";
     $("public-notice").hidden = Boolean(account);
     $("workspace-state").textContent = account ? "Personal workspace" : "Public workspace";
     $("workspace-description").textContent = account
@@ -499,6 +518,8 @@
           {
             type: "button",
             className: `day${today === day ? " today" : ""}`,
+            "data-day": day,
+            "aria-controls": "agenda",
             "aria-pressed": String(state.day === day),
           },
           // The button's name is its own text, with the month and "today" added for screen readers only
@@ -514,12 +535,39 @@
             el("span", { className: "visually-hidden" }, [", "]),
             el("span", { className: "day-count" }, [`${count} ${count === 1 ? "event" : "events"}`]),
             today === day && el("span", { className: "visually-hidden" }, [", today"]),
+            el("span", { className: "day-preview", "aria-hidden": "true" }, [
+              count
+                ? [
+                    ...new Set(
+                      chosen
+                        .filter((record) => record.eventDate === day)
+                        .map((record) => categories.categoryLabel(record.category))
+                    ),
+                  ].join(" · ")
+                : "No captured events on this day.",
+            ]),
           ]
         );
         button.addEventListener("click", () => {
           state.day = state.day === day ? null : day;
           render();
+          /** @type {HTMLElement} */ (document.querySelector(`#week-grid [data-day="${day}"]`))?.focus({
+            preventScroll: true,
+          });
+          if (!motionOff())
+            $("agenda").animate(
+              [
+                { opacity: 0.5, transform: "translateY(6px)" },
+                { opacity: 1, transform: "translateY(0)" },
+              ],
+              { duration: 220, easing: "ease-out" }
+            );
         });
+        button.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") button.dataset.previewDismissed = "true";
+        });
+        for (const name of ["mouseleave", "blur"])
+          button.addEventListener(name, () => delete button.dataset.previewDismissed);
         return button;
       })
     );
@@ -556,12 +604,16 @@
             ])
           )
         : [
-            el("p", { className: "empty" }, [
-              real.length
-                ? "No sent events match this view."
-                : account
-                  ? "Your first event starts here. Add an event to begin your week."
-                  : "Nothing shared here. Your personal events stay private until you sign in.",
+            el("div", { className: "empty illustrated-empty" }, [
+              el("span", { className: "empty-calendar-icon", "aria-hidden": "true" }, ["▦"]),
+              el("p", {}, [
+                real.length
+                  ? "No sent events match this view."
+                  : account
+                    ? "Your first event starts here. Add an event to begin your week."
+                    : "Nothing shared here. Your personal events stay private until you sign in.",
+              ]),
+              el("a", { href: "../import/import.html", className: "button ghost" }, ["Add an event"]),
             ]),
           ])
     );
@@ -756,6 +808,9 @@
     state.profile = personal.sanitize(saved ?? { name: account.name });
     state.category = state.profile.category;
     render();
+    // Show the destination while its records load, so slow requests have a useful loading state.
+    if (signingIn) selectView("planner");
+    else if (WORKSPACE_VIEWS.includes(activeView)) selectView(activeView, false);
     await load();
   }
   function resetPublic() {
@@ -782,7 +837,6 @@
     $("sign-in").disabled = true;
     $("sign-up").disabled = true;
     $("connect-account").disabled = true;
-    $("get-started").disabled = true;
     $("status").hidden = true;
     try {
       await openAccount(await globalThis.SnapCal.googleAuth.signIn());
@@ -800,7 +854,6 @@
       $("sign-in").disabled = false;
       $("sign-up").disabled = false;
       $("connect-account").disabled = false;
-      $("get-started").disabled = false;
     }
   }
   // The top bar's account menu (the same on every page) also offers Home's own Preferences and Personalize.
@@ -811,7 +864,6 @@
   $("sign-in").addEventListener("click", () => signIn());
   $("sign-up").addEventListener("click", () => signIn(true));
   $("connect-account").addEventListener("click", () => signIn());
-  $("get-started").addEventListener("click", () => (account ? selectView("planner") : signIn()));
   document
     .querySelectorAll("[data-account-entry]")
     .forEach((button) => button.addEventListener("click", () => (account ? selectView("planner") : signIn())));

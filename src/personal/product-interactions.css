@@ -1,0 +1,333 @@
+/* Four-color demonstration stages and a local, clearly labeled calendar placement. */
+.demo-journey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  list-style: none;
+  padding: 16px 0;
+  margin: 0;
+}
+.demo-journey li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.demo-journey li[aria-current="step"] {
+  color: var(--text);
+  font-weight: 700;
+}
+.demo-journey .journey-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #4285f4;
+  box-shadow: 0 0 0 3px #4285f419;
+}
+.demo-journey li:nth-child(2) .journey-dot {
+  background: #ea4335;
+  box-shadow: 0 0 0 3px #ea433519;
+}
+.demo-journey li:nth-child(3) .journey-dot {
+  background: #fbbc05;
+  box-shadow: 0 0 0 3px #fbbc0526;
+}
+.demo-journey li:nth-child(4) .journey-dot {
+  background: #34a853;
+  box-shadow: 0 0 0 3px #34a85319;
+}
+.demo-journey li[aria-current="step"] .journey-dot {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+.demo-mini-calendar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 20px 0;
+}
+.demo-calendar-column {
+  min-width: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.demo-calendar-column > strong {
+  display: block;
+  padding: 12px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.demo-calendar-slot {
+  min-height: 120px;
+  padding: 8px;
+  background: repeating-linear-gradient(0deg, transparent 0 39px, var(--hairline) 39px 40px);
+}
+.demo-placed-event {
+  display: grid;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border-left: 3px solid #34a853;
+  background: light-dark(#e8f0fe, #203b60);
+  color: light-dark(#174ea6, #d2e3fc);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.demo-placement-status {
+  font-size: 14px;
+  color: light-dark(#137333, #81c995);
+  min-height: 1.5em;
+}
+.demo-place-event {
+  min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.motion-reduced) .demo-form label {
+    animation: demo-detail-enter 420ms ease-out both;
+    animation-delay: calc(var(--detail-i, 0) * 100ms);
+  }
+  html:not(.motion-reduced) .demo-placed-event {
+    animation: demo-calendar-land 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@keyframes demo-detail-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes demo-calendar-land {
+  from {
+    opacity: 0;
+    transform: translateY(-32px) scale(0.95);
+  }
+}
+/* The selected day's detail stays in the document's reading order; hover/focus adds a compact summary. */
+#week-grid .day {
+  position: relative;
+  border-radius: 16px;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+#week-grid .day:focus-visible {
+  outline: 3px solid light-dark(#1967d2, #8ab4f8);
+  outline-offset: 3px;
+  z-index: 2;
+}
+#week-grid .day-preview {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(240px, 65vw);
+  z-index: 5;
+  padding: 12px 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px #0b234426;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  pointer-events: auto;
+}
+#week-grid .day:nth-last-child(-n + 2) .day-preview {
+  left: auto;
+  right: 0;
+}
+#week-grid .day:focus-visible:not([data-preview-dismissed]) .day-preview {
+  display: block;
+}
+@media (hover: hover) and (pointer: fine) {
+  #week-grid .day:hover {
+    background: light-dark(#e8f0fe, #203550);
+    box-shadow: inset 0 0 0 1px #4285f480;
+    z-index: 3;
+  }
+  #week-grid .day:hover:not([data-preview-dismissed]) .day-preview {
+    display: block;
+  }
+}
+#agenda {
+  border: 1px solid var(--hairline-strong);
+  border-radius: 20px;
+  padding: 16px;
+  background: var(--surface);
+}
+@supports (backdrop-filter: blur(16px)) {
+  #agenda,
+  #week-grid .day-preview,
+  .preview-dialog {
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #week-grid .day {
+    transition: none;
+  }
+}
+html.motion-reduced #week-grid .day {
+  transition: none;
+}
+@media (prefers-reduced-transparency: reduce) {
+  #agenda,
+  #week-grid .day-preview,
+  .preview-dialog {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .demo-journey .journey-dot {
+    background: CanvasText;
+    box-shadow: none;
+  }
+  .demo-placed-event {
+    border: 2px solid Highlight;
+  }
+  #agenda,
+  #week-grid .day-preview {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}
+
+#week-grid .day-preview::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  height: 9px;
+}
+
+.feature-demo,
+.preview-dialog {
+  border-radius: 24px;
+  border: 1px solid var(--hairline-strong);
+  color: var(--text);
+  background: var(--surface);
+}
+.feature-demo-stage {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+@supports (backdrop-filter: blur(20px)) {
+  .feature-demo {
+    background: color-mix(in srgb, var(--surface) 94%, transparent);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .feature-demo {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+@media (max-width: 480px) {
+  .demo-mini-calendar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr) minmax(0, 1fr);
+    gap: 6px;
+  }
+  .demo-calendar-column > strong {
+    padding: 10px 4px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .demo-calendar-slot {
+    padding: 6px;
+  }
+  .demo-placed-event {
+    padding: 10px 6px;
+  }
+  .demo-placed-event span {
+    font-size: 12px;
+  }
+}
+@media (forced-colors: active) {
+  .feature-demo,
+  .feature-demo-stage,
+  .preview-dialog {
+    color: CanvasText;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+}
+
+/* A four-color connection advances only when the demonstration advances. */
+.demo-journey {
+  position: relative;
+  isolation: isolate;
+  gap: 12px;
+}
+.demo-journey::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(to right, #4285f4 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+  clip-path: inset(0 calc(100% - var(--journey-progress, 0%)) 0 0);
+  transition: clip-path 260ms ease;
+}
+.demo-journey li {
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+.demo-journey li[aria-current="step"] {
+  background: light-dark(#e8f0fe, #183358);
+}
+.feature-demo-stage {
+  border: 1px solid var(--hairline);
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+.feature-demo-stage[data-phase="0"] {
+  border-color: color-mix(in srgb, #4285f4 45%, var(--hairline));
+}
+.feature-demo-stage[data-phase="1"] {
+  border-color: color-mix(in srgb, #ea4335 45%, var(--hairline));
+}
+.feature-demo-stage[data-phase="2"] {
+  border-color: color-mix(in srgb, #fbbc05 60%, var(--hairline));
+}
+.feature-demo-stage[data-phase="3"] {
+  border-color: color-mix(in srgb, #34a853 45%, var(--hairline));
+}
+.feature-demo-stage :is(.demo-upload-target, .demo-menu-choice, .demo-selection) {
+  box-shadow: 0 0 0 3px light-dark(#4285f41a, #4285f433);
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo-journey::before,
+  .feature-demo-stage {
+    transition: none;
+  }
+}
+.motion-reduced .demo-journey::before,
+.motion-reduced .feature-demo-stage {
+  border: 1px solid var(--hairline);
+  transition: none;
+}
+@media (forced-colors: active) {
+  .demo-journey li[aria-current="step"] {
+    outline: 2px solid Highlight;
+  }
+  .demo-journey::before {
+    background: Highlight;
+  }
+}

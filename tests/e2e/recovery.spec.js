@@ -139,3 +139,65 @@ test("syllabus selections and edited titles can be recovered as an editable draf
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(/Renamed midterm exam/);
   await noOverflow(page);
 });
+
+test("closing an imported event restores the result placeholder", async ({ page }) => {
+  await page.goto("/src/import/import.html");
+  await page.locator("#ics-input").setInputFiles({
+    name: "event.ics",
+    mimeType: "text/calendar",
+    buffer: Buffer.from(
+      "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nDTSTART:20261022T140000Z\r\nDTEND:20261022T150000Z\r\nSUMMARY:Imported class\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    ),
+  });
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Imported class");
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator("#placeholder")).toHaveJSProperty("hidden", false);
+  await expect(page.locator("#snapcal-event-panel")).toHaveCount(0);
+});
+
+test("a slow image read cannot replace a newer text review", async ({ page }) => {
+  await page.goto("/src/import/import.html");
+  await page.locator("#file-input").setInputFiles(require.resolve("../../site/assets/demo-image.webp"));
+  await expect(page.locator("#read-prepared")).toBeEnabled();
+  await page.evaluate(() => {
+    window.SnapCal.calendarActions.readTextInImage = () =>
+      new Promise((resolve) => {
+        window.__finishOcr = resolve;
+      });
+  });
+  await page.locator("#read-prepared").click();
+  await page.locator("#tab-text").click();
+  await page.locator("#text-input").fill("New meeting October 22, 2026 2pm to 3pm");
+  await page.getByRole("button", { name: "Find the event" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("New meeting");
+  await page.evaluate(() => window.__finishOcr("Old meeting October 23, 2026 at 4pm"));
+  await page.waitForTimeout(300);
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("New meeting");
+  await expect(page.locator("#placeholder")).toBeHidden();
+});
+
+test("repeated quick-add submissions cannot save the same event twice", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__mock.connected = true;
+  });
+  await page.goto("/src/popup/popup.html");
+  await expect(page.locator("#mode-chip")).toBeVisible();
+  await page.locator("#quick-input").fill("Meeting October 22, 2026 at 2pm");
+  await page.evaluate(() => {
+    window.__saveCalls = 0;
+    window.SnapCal.calendarActions.sendToCalendar = (events) => {
+      window.__saveCalls++;
+      return new Promise((resolve) => {
+        window.__finishSave = () => resolve({ mode: "direct", created: [], events });
+      });
+    };
+    const form = document.getElementById("quick-form");
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+  });
+  await expect.poll(() => page.evaluate(() => window.__saveCalls)).toBe(1);
+  await expect(page.locator("#quick-input")).toHaveAttribute("readonly", "");
+  await page.evaluate(() => window.__finishSave());
+  await expect(page.locator("#quick-done")).toBeVisible();
+  expect(await page.evaluate(() => window.__saveCalls)).toBe(1);
+});

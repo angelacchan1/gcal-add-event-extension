@@ -87,30 +87,33 @@
           : "Couldn't read that PDF. Try another file, or paste its text."
       );
     }
-    const pages = Math.min(pdf.numPages, MAX_PAGES);
-    const lines = [];
-    let scannedPages = 0;
-    for (let number = 1; number <= pages; number += 1) {
-      const page = await pdf.getPage(number);
-      const content = await page.getTextContent();
-      const pageLines = linesFromItems(/** @type {TextItem[]} */ (content.items));
-      if (pageLines.length === 0 && onScannedPage) {
-        scannedPages += 1;
-        const viewport = page.getViewport({ scale: 2 });
-        const canvas = Object.assign(document.createElement("canvas"), {
-          width: Math.ceil(viewport.width),
-          height: Math.ceil(viewport.height),
-        });
-        await page.render({ canvasContext: canvas.getContext("2d"), viewport, canvas }).promise;
-        lines.push(await onScannedPage(canvas.toDataURL("image/png"), number));
-      } else {
-        lines.push(...pageLines);
+    try {
+      const pages = Math.min(pdf.numPages, MAX_PAGES);
+      const lines = [];
+      let scannedPages = 0;
+      for (let number = 1; number <= pages; number += 1) {
+        const page = await pdf.getPage(number);
+        const content = await page.getTextContent();
+        const pageLines = linesFromItems(/** @type {TextItem[]} */ (content.items));
+        if (pageLines.length === 0 && onScannedPage) {
+          scannedPages += 1;
+          const viewport = page.getViewport({ scale: 2 });
+          const canvas = Object.assign(document.createElement("canvas"), {
+            width: Math.ceil(viewport.width),
+            height: Math.ceil(viewport.height),
+          });
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport, canvas }).promise;
+          lines.push(await onScannedPage(canvas.toDataURL("image/png"), number));
+        } else {
+          lines.push(...pageLines);
+        }
+        page.cleanup();
       }
-      page.cleanup();
+      return { text: lines.join("\n"), pages, scannedPages };
+    } finally {
+      // Release the worker even when a page read, render, or OCR callback fails.
+      await task.destroy();
     }
-    // Frees the worker's copy of the file.
-    await task.destroy();
-    return { text: lines.join("\n"), pages, scannedPages };
   }
 
   const api = { linesFromItems, readPdf, MAX_PAGES };

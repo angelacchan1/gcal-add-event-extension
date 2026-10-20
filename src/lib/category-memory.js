@@ -128,7 +128,7 @@
     /** @param {string} title */
     const keysOf = (title) => Promise.all(keywordsOf(title).map((word) => fingerprinter.fingerprint("word", word)));
 
-    return {
+    const store = {
       /** @param {string} title @param {string} categoryId */
       async learn(title, categoryId) {
         await storageArea.set({ [STORAGE_KEY]: learn(await get(), await keysOf(title), categoryId) });
@@ -151,6 +151,17 @@
         await storageArea.set({ [STORAGE_KEY]: await get() });
       },
     };
+    // Chrome storage has no read/modify/write transaction: serialize mutations from overlapping captures.
+    let writes = Promise.resolve();
+    for (const name of ["learn", "clear", "removeOldEntries"]) {
+      const write = store[name];
+      store[name] = (...args) => {
+        const next = writes.then(() => write(...args));
+        writes = next.catch(() => {});
+        return next;
+      };
+    }
+    return store;
   }
 
   const api = {

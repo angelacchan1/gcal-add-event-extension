@@ -12,6 +12,7 @@
     <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
     <link rel="icon" href="assets/icon-32.png" />
     <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="download-flow.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -25,7 +26,7 @@
           <a href="#features">Features</a>
           <a href="#playground">Try it</a>
           <a href="#privacy">Privacy</a>
-          <a class="nav-cta" href="#get">Download</a>
+          <a href="#get">Installation</a>
         </nav>
       </div>
     </header>
@@ -42,8 +43,7 @@
               filled in.
             </p>
             <div class="hero-ctas">
-              <a class="btn primary" href="#get">Download for Chrome</a>
-              <a class="btn link" href="#playground">Try it right here <span aria-hidden="true">›</span></a>
+              <a class="btn primary" href="downloads/gcal-add-event-extension.zip" download>Download now</a>
             </div>
           </div>
 
@@ -283,9 +283,6 @@ Jazz on the Quad Fri 8-10pm at Willard Straight Terrace</textarea>
       <section class="get" id="get" aria-labelledby="get-title">
         <h2 id="get-title" class="reveal">Your next event,<br />one click away.</h2>
         <p class="fine reveal">Free · Chrome 123 or newer · No account needed to capture</p>
-        <a class="btn primary large reveal" href="downloads/gcal-add-event-extension.zip" download
-          >Download for Chrome</a
-        >
         <ol class="install reveal">
           <li><b>1</b>Unzip the download.</li>
           <li><b>2</b>Open <code>chrome://extensions</code> and turn on Developer mode.</li>
@@ -295,17 +292,34 @@ Jazz on the Quad Fri 8-10pm at Willard Straight Terrace</textarea>
       </section>
     </main>
 
-    <!-- Sticky glass download bar, after the story and until the download section -->
-    <div class="dock" id="dock" aria-hidden="true">
-      <img src="assets/icon-32.png" width="26" height="26" alt="" />
-      <span><b>GCal Add Event</b><small>Free for Chrome</small></span>
-      <a class="btn primary small" href="downloads/gcal-add-event-extension.zip" download tabindex="-1">Download</a>
-    </div>
-
     <footer class="footer">
-      <span>© 2026 GCal Add Event</span>
-      <span>Not affiliated with Google</span>
-      <a href="privacy.html">Privacy</a>
+      <nav class="footer-group" aria-labelledby="footer-product-title">
+        <h2 id="footer-product-title">Product</h2>
+        <a href="#top">Home</a>
+        <a href="#features">Features</a>
+        <a href="#playground">Product example</a>
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-help-title">
+        <h2 id="footer-help-title">Help</h2>
+        <a href="#get">Installation guide</a>
+        <a href="https://github.com/angelacchan1/gcal-add-event-extension/issues" target="_blank" rel="noopener"
+          >Support &amp; issue reporting</a
+        >
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-about-title">
+        <h2 id="footer-about-title">About &amp; privacy</h2>
+        <a href="https://github.com/angelacchan1/gcal-add-event-extension#readme" target="_blank" rel="noopener"
+          >About the extension</a
+        >
+        <a href="privacy.html">Privacy policy</a>
+        <a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener"
+          >Source code</a
+        >
+      </nav>
+      <div class="footer-bottom">
+        <span>© 2026 GCal Add Event</span>
+        <span>Not affiliated with Google</span>
+      </div>
     </footer>
 
     <script src="assets/parser/date-parser.js"></script>
@@ -316,5 +330,6 @@ Jazz on the Quad Fri 8-10pm at Willard Straight Terrace</textarea>
     <script src="assets/parser/categories.js"></script>
     <script src="assets/parser/calendar-url.js"></script>
     <script src="home.js"></script>
+    <script src="download-flow.js"></script>
   </body>
 </html>

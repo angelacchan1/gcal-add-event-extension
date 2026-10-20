@@ -233,3 +233,54 @@ describe("fetchStats", () => {
     );
   });
 });
+
+test("simultaneous usage reports share one install ID and keep all feature flags", async () => {
+  const storage = fakeStorage();
+  const calls = [];
+  let ids = 0;
+  const reporter = createUsageReporter({
+    storage,
+    settingsStore: { get: async () => ({ shareUsage: true }) },
+    server: "https://usage.example",
+    version: "0.10.4",
+    newId: () => `install-${++ids}`,
+    fetchImpl: async (_url, init) => {
+      calls.push(JSON.parse(init.body));
+      return { ok: true };
+    },
+  });
+  await Promise.all([
+    reporter.report({ used: true, features: ["highlight"] }),
+    reporter.report({ used: true, features: ["image"] }),
+  ]);
+  assert.equal(ids, 1);
+  assert.equal(new Set(calls.map((call) => call.id)).size, 1);
+  assert.equal(storage.data[STORAGE_KEY].lastFeatures, 1 | 4);
+});
+
+test("opting out during an in-flight ping cannot recreate the deleted install ID", async () => {
+  const storage = fakeStorage();
+  let finish;
+  let started;
+  const pending = new Promise((resolve) => {
+    started = resolve;
+  });
+  const reporter = createUsageReporter({
+    storage,
+    settingsStore: { get: async () => ({ shareUsage: true }) },
+    server: "https://usage.example",
+    version: "0.10.4",
+    fetchImpl: () =>
+      new Promise((resolve) => {
+        finish = resolve;
+        started();
+      }),
+  });
+  const report = reporter.report({ used: true });
+  await pending;
+  await reporter.forget();
+  assert.equal(storage.data[STORAGE_KEY], undefined);
+  finish({ ok: true });
+  assert.equal(await report, "opted-out");
+  assert.equal(storage.data[STORAGE_KEY], undefined);
+});

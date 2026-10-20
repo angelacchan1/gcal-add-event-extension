@@ -102,10 +102,12 @@
 
   /** @param {"image"|"text"|"syllabus"|"ics"} name */
   function selectTab(name) {
+    const changed = activeTab() !== name;
     for (const tab of TABS) {
       $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
       $(`${tab}-pane`).hidden = tab !== name;
     }
+    if (changed) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     // The box is right under the tabs; focusing it mustn't scroll the page (a link to #text opens at the top).
     if (name === "text") $("text-input").focus({ preventScroll: true });
   }
@@ -146,6 +148,7 @@
     $("done").hidden = false;
   }
 
+  let reviewRevision = 0;
   /** @type {any} */
   let lastResult = null;
   $("undo-button").addEventListener("click", async () => {
@@ -182,7 +185,7 @@
    * @param {string} text
    * @param {{ source: "image"|"text", readFromImage?: boolean }} options
    */
-  async function showCard(text, { source, readFromImage = false }) {
+  async function showCard(text, { source, readFromImage = false }, revision = ++reviewRevision) {
     const found = await calendarActions.parseText(text);
     const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
@@ -196,6 +199,7 @@
       calendarActions.calendarStatus(),
     ]);
 
+    if (revision !== reviewRevision) return;
     // A card for a new event replaces an open syllabus list for now (the list is kept as a draft); cancelling
     // the card brings the list back.
     const syllabusOpen = !$("syllabus-review").hidden;
@@ -230,6 +234,7 @@
             : result;
       },
     });
+    if (revision !== reviewRevision) return;
     // The card closed: either everything was added or the user cancelled.
     if (added) showDone(added);
     else {
@@ -240,6 +245,7 @@
 
   /** @param {string} dataUrl */
   async function readImage(dataUrl) {
+    const revision = ++reviewRevision;
     retryImage = dataUrl;
     $("retry-image").hidden = true;
     showError("");
@@ -250,11 +256,13 @@
     setStatus("Reading the text in the image…", { busy: true });
     try {
       const text = await calendarActions.readTextInImage(dataUrl);
+      if (revision !== reviewRevision) return;
       setStatus(
         text ? "Done. Check the event on the right." : "No readable text found. Fill in the details on the right."
       );
-      await showCard(text, { source: "image", readFromImage: Boolean(text) });
+      await showCard(text, { source: "image", readFromImage: Boolean(text) }, revision);
     } catch (error) {
+      if (revision !== reviewRevision) return;
       setStatus("");
       $("retry-image").hidden = false;
       showError(`Couldn't read the image: ${error.message}`);
@@ -305,6 +313,7 @@
       if (version !== preparationVersion) return;
       preparedImage = result;
       $("preview-image").src = result;
+      document.dispatchEvent(new CustomEvent("preparedimage", { detail: { original: originalImage } }));
       showError("");
     } catch (error) {
       showError(error.message);
@@ -346,24 +355,42 @@
     if (file) importIcs(file);
   });
   async function showRecovered(events, recoveryId) {
-    const calendar = await calendarActions.calendarStatus();
+    const revision = ++reviewRevision;
+    const [calendar, drafts, theme] = await Promise.all([
+      calendarActions.calendarStatus(),
+      calendarActions.withCategories(events),
+      calendarActions.loadTheme(),
+    ]);
+    if (revision !== reviewRevision) return;
+    const syllabusOpen = !$("syllabus-review").hidden;
+    $("syllabus-review").hidden = true;
     $("placeholder").hidden = true;
     $("done").hidden = true;
-    await eventPanel.openEventPanel(await calendarActions.withCategories(events), {
+    let added = false;
+    await eventPanel.openEventPanel(drafts, {
       source: "text",
       foundText: true,
       container: $("card-slot"),
       calendar,
       recoveryId,
-      theme: await calendarActions.loadTheme(),
+      theme,
       findEarlierCopy: calendarActions.findEarlierCopy,
       findConflicts: calendarActions.findConflicts,
-      onSubmit: async (drafts, options) => showDone(await calendarActions.sendToCalendar(drafts, "text", options)),
+      onSubmit: async (drafts, options) => {
+        showDone(await calendarActions.sendToCalendar(drafts, "text", options));
+        added = true;
+      },
     });
+    if (revision !== reviewRevision) return;
+    if (!added) {
+      if (syllabusOpen && globalThis.SnapCal.syllabusMode.hasItems()) $("syllabus-review").hidden = false;
+      showPlaceholder();
+    }
   }
 
   /** @param {string} text */
   async function readText(text) {
+    setStatus("");
     showError("");
     if (!text.trim()) {
       showError("Paste or type the event's details first.");
@@ -379,9 +406,10 @@
     $(`tab-${name}`).addEventListener("keydown", (event) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (!step) return;
+      event.preventDefault();
       const next = TABS[(index + step + TABS.length) % TABS.length];
       selectTab(/** @type {any} */ (next));
-      $(`tab-${next}`).focus();
+      $(`tab-${next}`).focus({ preventScroll: true });
     });
   }
 

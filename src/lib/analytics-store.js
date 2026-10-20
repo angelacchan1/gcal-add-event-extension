@@ -40,7 +40,7 @@
       await storageArea.set({ [STORAGE_KEY]: clean.slice(-MAX_RECORDS) });
     }
 
-    return {
+    const store = {
       getRecords,
       /** @param {EventRecord} record */
       async addRecord(record) {
@@ -72,6 +72,17 @@
         return changed;
       },
     };
+    // Chrome storage has no read/modify/write transaction: serialize mutations from overlapping captures.
+    let writes = Promise.resolve();
+    for (const name of ["addRecord", "addRecords", "removeWhere", "clear", "removeOldFields"]) {
+      const write = store[name];
+      store[name] = (...args) => {
+        const next = writes.then(() => write(...args));
+        writes = next.catch(() => {});
+        return next;
+      };
+    }
+    return store;
   }
 
   const api = { createAnalyticsStore, STORAGE_KEY, MAX_RECORDS };

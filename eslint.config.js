@@ -3,7 +3,17 @@ const globals = require("globals");
 
 module.exports = [
   // site/assets/parser is a generated copy of src/lib (scripts/sync-site-parser.js), checked as src/lib.
-  { ignores: ["node_modules/", "vendor/", "site/downloads/", "site/assets/parser/", "*.zip"] },
+  {
+    ignores: [
+      "node_modules/",
+      "vendor/",
+      "site/downloads/",
+      "site/assets/parser/",
+      "test-results/",
+      "playwright-report/",
+      "*.zip",
+    ],
+  },
   js.configs.recommended,
   {
     // Extension code: runs in the browser with Chrome extension APIs.

@@ -89,6 +89,20 @@
   }) {
     const endpoint = server ? `${normalizeServerUrl(server)}${PING_PATH}` : "";
 
+    let revision = 0;
+    /** @type {Promise<any>} */
+    let reports = Promise.resolve();
+    let stateWrites = Promise.resolve();
+    function changeState(write) {
+      const next = stateWrites.then(write);
+      stateWrites = next.catch(() => {});
+      return next;
+    }
+    const writeState = (state, expectedRevision) =>
+      changeState(() => {
+        if (expectedRevision === revision) return storage.set({ [STORAGE_KEY]: state });
+      });
+
     async function readState() {
       const stored = (await storage.get(STORAGE_KEY))[STORAGE_KEY];
       return stored && typeof stored === "object" ? stored : {};
@@ -100,11 +114,12 @@
      *   used: true when the extension was actually used (not just installed); features: names from FEATURES
      * @returns {Promise<"off"|"opted-out"|"already-sent"|"sent">}
      */
-    async function report({ used, features = [] }) {
+    async function report({ used, features = [] }, expectedRevision) {
       if (!endpoint) return "off";
       if (!(await settingsStore.get()).shareUsage) return "opted-out";
 
       const state = await readState();
+      if (expectedRevision !== revision) return "opted-out";
       const today = utcDay(now());
       const sentToday = state.lastDay === today;
       const sentFeatures = sentToday && Number.isInteger(state.lastFeatures) ? state.lastFeatures : 0;
@@ -115,7 +130,9 @@
 
       const installId = typeof state.installId === "string" ? state.installId : newId();
       // Keep the ID even if sending fails, so retries don't count the same person twice.
-      if (installId !== state.installId) await storage.set({ [STORAGE_KEY]: { ...state, installId } });
+      if (installId !== state.installId) await writeState({ ...state, installId }, expectedRevision);
+      const os = platformBucket(await platform().catch(() => ""));
+      if (expectedRevision !== revision || !(await settingsStore.get()).shareUsage) return "opted-out";
 
       const response = await fetchImpl(endpoint, {
         method: "POST",
@@ -125,30 +142,42 @@
           version,
           used: used || (sentToday && Boolean(state.lastUsed)),
           features: todayFeatures,
-          os: platformBucket(await platform().catch(() => "")),
+          os,
         }),
         keepalive: true,
         credentials: "omit",
+        signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) throw new Error(`The usage server answered ${response.status}.`);
 
-      await storage.set({
-        [STORAGE_KEY]: {
+      if (expectedRevision !== revision) return "opted-out";
+      await writeState(
+        {
           installId,
           lastDay: today,
           lastUsed: used || (sentToday && Boolean(state.lastUsed)),
           lastFeatures: todayFeatures,
         },
-      });
+        expectedRevision
+      );
       return "sent";
     }
 
     /** Forgets the install ID (when the user turns the count off). */
     async function forget() {
-      await storage.remove(STORAGE_KEY);
+      revision++;
+      await changeState(() => storage.remove(STORAGE_KEY));
     }
 
-    return { report, forget };
+    return {
+      report(options) {
+        const expectedRevision = revision;
+        const next = reports.then(() => report(options, expectedRevision));
+        reports = next.catch(() => {});
+        return next;
+      },
+      forget,
+    };
   }
 
   /**

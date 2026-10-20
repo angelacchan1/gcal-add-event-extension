@@ -133,7 +133,7 @@
               const status = job.running ? "Saving" : job.state === "saving" ? "Interrupted" : job.state;
               return entry(
                 `${job.completed} of ${job.total} saved`,
-                [badge(status, job.state === "saved" ? "good" : job.running ? "" : "warn")],
+                [badge(status, job.state === "saved" ? "good" : job.running ? "" : "warn"), " · ", when(job.at)],
                 el("p", { className: "muted" }, [`${job.email} · ${job.calendarId}`]),
                 el("progress", { value: job.completed, max: job.total, "aria-label": "Saved events" }),
                 job.error ? el("p", { className: "notice-line error" }, [job.error]) : null,

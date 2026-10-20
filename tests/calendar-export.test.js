@@ -28,3 +28,21 @@ test("Direct defaults roll over midnight and preserve explicit end times", () =>
   assert.equal(explicit.endTime, "16:00");
   assert.throws(() => directDefaults({ date: "2026-10-22" }, { requireTime: true }), /require a start time/);
 });
+
+test("direct capture defaults preserve exact page metadata and multi-day event times", () => {
+  const page = {
+    title: "Conference",
+    date: "2026-10-22",
+    startTime: "14:00",
+    endDate: "2026-10-23",
+    endTime: "17:00",
+    details: "Conference details",
+    fromPage: true,
+  };
+  const exact = directDefaults(page, { duration: 30 });
+  assert.equal(exact.endDate, "2026-10-23");
+  assert.equal(exact.endTime, "17:00");
+  const multiDay = { ...page, fromPage: false, details: "Conference October 22, 2026 2pm to October 23, 2026 5pm" };
+  assert.equal(directDefaults(multiDay, { duration: 30 }).endDate, "2026-10-23");
+  assert.equal(directDefaults(multiDay, { duration: 30 }).endTime, "17:00");
+});

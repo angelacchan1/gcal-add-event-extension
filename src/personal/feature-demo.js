@@ -11,6 +11,7 @@
     ["Close"]
   );
   const stage = el("div", { className: "feature-demo-stage" });
+  const journey = el("ol", { className: "demo-journey", "aria-label": "Demonstration progress" });
   const status = el("p", { className: "feature-demo-status", role: "status" });
   const direct = el("input", { type: "checkbox" });
   const route = el("label", { className: "demo-route" }, [direct, "Skip the card (Settings → After a capture)"]);
@@ -29,6 +30,7 @@
   dialog.append(
     el("div", { className: "preview-dialog-head" }, [title, close]),
     route,
+    journey,
     stage,
     status,
     disclosure,
@@ -54,6 +56,7 @@
     title.textContent = `${names[mode]} demo`;
     previous.disabled = step === 0;
     next.disabled = step === lastStep();
+    if (!timer) play.textContent = step === lastStep() ? "Replay" : "Play";
     const captureLabels =
       mode === "image"
         ? ["Choose an image", "Select the event image"]
@@ -62,6 +65,23 @@
           : ["Choose Screenshot from the right-click menu", "Drag a box around the event"];
     const labels = [...captureLabels, ...(!isDirect() ? ["Review the event draft"] : []), "Open Google Calendar"];
     status.textContent = `${step + 1} / ${labels.length} · ${labels[step]}`;
+    const phase = isDirect() && step === 2 ? 3 : step;
+    journey.style.setProperty("--journey-progress", `${(phase / 3) * 100}%`);
+    stage.dataset.phase = String(phase);
+    journey.replaceChildren(
+      ...["Capture", "Extract", "Review", "Calendar"].map((label, index) =>
+        el(
+          "li",
+          {
+            "aria-current": phase === index ? "step" : null,
+            "data-complete": String(index < phase),
+            hidden: isDirect() && index === 2,
+          },
+          [el("span", { className: "journey-dot", "aria-hidden": "true" }), label]
+        )
+      )
+    );
+    stage.dataset.placed = "false";
     const event = el("div", { className: "demo-event" }, [
       el("h3", {}, ["Design review"]),
       el("p", {}, ["October 22, 2026"]),
@@ -110,7 +130,12 @@
             ["Date", "2026-10-22"],
             ["Time", "14:00 – 15:00"],
             ["Location", "Studio 4"],
-          ].map(([label, value]) => el("label", {}, [label, el("input", { value, readOnly: true, tabIndex: -1 })])),
+          ].map(([label, value], index) =>
+            el("label", { style: { "--detail-i": String(index) } }, [
+              label,
+              el("input", { value, readOnly: true, tabIndex: -1 }),
+            ])
+          ),
         ]),
         el("div", { className: "demo-action" }, ["Open in Google Calendar"])
       );
@@ -124,8 +149,37 @@
         location: "Studio 4",
         details: "Sample event from the GCal Add Event demonstration.",
       });
+      const sampleSlot = el("div", { className: "demo-calendar-slot", "aria-label": "Thursday October 22, 2 PM" });
+      const place = el("button", { type: "button", className: "button ghost demo-place-event" }, [
+        "Place sample event",
+      ]);
+      const confirmation = el("p", { className: "demo-placement-status", role: "status" });
+      place.addEventListener("click", () => {
+        if (stage.dataset.placed === "true") return;
+        stage.dataset.placed = "true";
+        sampleSlot.append(
+          el("div", { className: "demo-placed-event" }, [
+            el("strong", {}, ["Design review"]),
+            el("span", {}, ["2:00–3:00 PM · Studio 4"]),
+          ])
+        );
+        place.disabled = true;
+        place.textContent = "✓ Placed in the demo";
+        confirmation.textContent = "Sample placed on Thursday. No event has been saved to your account.";
+      });
+      const calendar = el("div", { className: "demo-mini-calendar", "aria-label": "Sample calendar week" }, [
+        ...["Wed 21", "Thu 22", "Fri 23"].map((day, index) =>
+          el("div", { className: "demo-calendar-column" }, [
+            el("strong", {}, [day]),
+            index === 1 ? sampleSlot : el("div", { className: "demo-calendar-slot", "aria-hidden": "true" }),
+          ])
+        ),
+      ]);
       stage.replaceChildren(
         el("h3", { className: "demo-calendar-heading" }, ["Google Calendar"]),
+        calendar,
+        place,
+        confirmation,
         el("p", {}, ["Continue on the actual Google Calendar site with the sample event filled in."]),
         el(
           "a",
@@ -139,6 +193,7 @@
         )
       );
     }
+    if (dialog.open) stage.getAnimations().forEach((animation) => animation.cancel());
     if (!reduced())
       stage.animate(
         [

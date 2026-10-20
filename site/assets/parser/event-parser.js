@@ -101,6 +101,7 @@
     let endDate = "";
     let startTime = "";
     let endTime = "";
+    let durationAssumed = false;
 
     const dateTimeSpan = dateParser.findDateTimeSpan(whenText, now);
     if (dateTimeSpan) {
@@ -120,6 +121,7 @@
 
       const time = dateParser.findTimeRange(whenText);
       startTime = time.start ?? "";
+      durationAssumed = Boolean(time.start && !time.end);
       endTime = time.end ?? (time.start ? dateParser.addMinutes(time.start, DEFAULT_DURATION_MINUTES) : "");
       if (time.guessed && startTime) {
         const times = time.end ? `${clockLabel(startTime)}–${clockLabel(endTime)}` : clockLabel(startTime);
@@ -172,6 +174,7 @@
       details: original,
       repeat,
       checks,
+      ...(durationAssumed ? { durationAssumed: true } : {}),
     };
   }
 

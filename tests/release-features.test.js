@@ -211,3 +211,21 @@ test("operations alerts contain only fixed messages and aggregate codes", async 
   assert.ok(messages.length >= 2);
   assert.match(messages.join(" "), /rate limits/i);
 });
+
+test("duration preferences never move syllabus deadlines or overwrite imported end times", () => {
+  const syllabus = require("../src/lib/syllabus.js");
+  const [item] = syllabus.findItems("October 22, 2026 Assignment due 11:59pm", new Date(2026, 9, 20));
+  const deadline = syllabus.toDraft(item);
+  const [adjusted] = locale.apply([deadline], { duration: 120 });
+  assert.equal(adjusted.endTime, "23:59");
+  assert.equal(adjusted.endDate, "2026-10-22");
+  const imported = { ...draft, endTime: "16:00", details: "Review at 2pm" };
+  assert.equal(locale.apply([imported], { duration: 30 })[0].endTime, "16:00");
+  const [parsed] = locale.apply([parser.parseEvent("Review October 22, 2026 at 2pm")], { duration: 30 });
+  assert.equal(parsed.endTime, "14:30");
+  assert.equal(
+    locale.apply([parsed], { duration: 120 })[0].endTime,
+    "14:30",
+    "defaults apply once, not to reviewed drafts"
+  );
+});

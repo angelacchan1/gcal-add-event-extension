@@ -49,7 +49,7 @@
       return sanitize((await storageArea.get(STORAGE_KEY))[STORAGE_KEY]);
     }
 
-    return {
+    const store = {
       /**
        * @param {{ title?: unknown, date?: unknown }} event
        * @param {string} addedOn YYYY-MM-DD
@@ -83,6 +83,17 @@
         await storageArea.set({ [STORAGE_KEY]: [] });
       },
     };
+    // Chrome storage has no read/modify/write transaction: serialize mutations from overlapping captures.
+    let writes = Promise.resolve();
+    for (const name of ["remember", "forget", "clear"]) {
+      const write = store[name];
+      store[name] = (...args) => {
+        const next = writes.then(() => write(...args));
+        writes = next.catch(() => {});
+        return next;
+      };
+    }
+    return store;
   }
 
   const api = { createEventHistory, STORAGE_KEY, MAX_ENTRIES };

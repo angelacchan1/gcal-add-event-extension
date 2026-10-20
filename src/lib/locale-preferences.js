@@ -2,7 +2,6 @@
 (function (global) {
   "use strict";
   const KEY = "localePreferences";
-  const dateParser = typeof require === "function" ? require("./date-parser.js") : global.SnapCal.dateParser;
   const defaults = () => ({
     dateOrder: "auto",
     clock: "auto",
@@ -48,17 +47,13 @@
     return events.map((event) => {
       const next = { ...event, timeZone: event.timeZone || prefs.timeZone };
       // The parser flags an assumed duration. Explicit ranges are never shortened.
-      if (
-        !event.allDay &&
-        event.startTime &&
-        !dateParser.findTimeRange(event.details || originalText).end &&
-        !dateParser.findDateTimeSpan(event.details || originalText, new Date())
-      ) {
+      if (!event.allDay && event.startTime && event.durationAssumed === true) {
         const date = new Date(`${event.date}T${event.startTime}:00Z`);
         if (!Number.isNaN(date.getTime())) {
           date.setUTCMinutes(date.getUTCMinutes() + prefs.duration);
           next.endDate = date.toISOString().slice(0, 10);
           next.endTime = date.toISOString().slice(11, 16);
+          delete next.durationAssumed;
         }
       }
       if (originalText) next.details = originalText;

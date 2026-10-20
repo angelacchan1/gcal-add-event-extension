@@ -55,7 +55,7 @@
       box-shadow: var(--shadow-lg), 0 30px 80px -40px rgba(0, 0, 0, 0.45);
       font: 400 14px/1.45 var(--font);
       -webkit-font-smoothing: antialiased;
-      animation: spring-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: spring-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
       transform-origin: top right;
     }
     .card::before {
@@ -64,7 +64,7 @@
     }
     /* Fields arrive one after another as the card opens. */
     .card.entering form > * { animation: field-in 340ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 22ms + 60ms); }
-    @keyframes spring-in { from { opacity: 0; transform: translateY(-10px) scale(0.94); filter: blur(10px); } }
+    @keyframes spring-in { from { opacity: 0; transform: scale(0.98); } }
     @keyframes field-in { from { opacity: 0; transform: translateY(6px); filter: blur(2px); } }
     .card.embedded {
       position: relative; top: auto; right: auto; z-index: auto;
@@ -336,6 +336,13 @@
     .button.tonal:hover { border-color: var(--field-border); background: var(--surface-muted); }
     .button.primary { background: var(--primary); color: var(--on-primary); }
     .button.primary:hover { background: var(--primary-hover); }
+    .button:not(:disabled):hover { border-color: #4285f4; box-shadow: inset 0 1px 0 #ffffff26, 0 3px 10px #20447818; }
+    :is(button, input, select, textarea, summary):focus-visible { outline: 3px solid #4285f4; outline-offset: 3px; }
+    .card[data-save-state="saved"] { border-color: #34a853; box-shadow: var(--shadow-lg), 0 0 0 3px #34a85326; }
+    .card[data-save-state="saved"]::before { background: #34a853; }
+    .button.save-complete { background: light-dark(#e6f4ea, #173b26); color: light-dark(#137333, #81c995); border-color: #34a853; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .button { transition: none; } .button:active { transform: none; } }
+
     .button:disabled { opacity: 0.6; cursor: progress; }
     .read-report { border-top: 1px solid var(--hairline); padding-top: 12px; }
     .read-report summary { font-weight: 600; cursor: pointer; padding: 8px 0; }
@@ -352,7 +359,7 @@
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) {
       form.slide-next, form.slide-previous { animation: none; }
-      .button.busy::before { animation-duration: 2.4s; }
+      .button.busy::before { animation: none; }
     }
   `;
 
@@ -564,6 +571,7 @@
     closeActive?.();
     document.getElementById(HOST_ID)?.remove(); // one left behind by an older version of the extension
 
+    const opener = /** @type {HTMLElement|null} */ (document.activeElement);
     return new Promise((resolve) => {
       let events = drafts.map((draft) => ({ ...draft, added: false }));
       let index = 0;
@@ -573,6 +581,7 @@
       let submitting = false;
       let recoveryRequired = false;
       let closed = false;
+      let closing = false;
 
       const host = global.SnapCal.dom.uiHost(HOST_ID);
       const root = host.attachShadow({ mode: "closed" });
@@ -965,6 +974,14 @@
         global.SnapCal.calendarActions?.reportFeature?.("share");
       });
 
+      root.addEventListener("change", (event) => {
+        const field = event.target;
+        if (!event.isTrusted || !(field instanceof HTMLElement)) return;
+        if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        field.animate([{ backgroundColor: "rgba(66,133,244,.16)" }, { backgroundColor: "transparent" }], {
+          duration: 650,
+        });
+      });
       root.append(el("style", { textContent: STYLES }), card);
       (container ?? document.documentElement).append(host);
 
@@ -1284,15 +1301,27 @@
         errorNotice.hidden = !message;
       }
 
-      function setBusy(busy) {
+      function setBusy(busy, saves = oneClick) {
         submitting = busy;
         form.setAttribute("aria-busy", String(busy));
         submitButton.disabled = busy || recoveryRequired;
         addAllButton.disabled = busy || recoveryRequired;
         submitButton.classList.toggle("busy", busy);
+        if (busy) {
+          submitButton.textContent = saves ? "Saving…" : "Opening…";
+          addAllButton.textContent = saves ? "Saving…" : "Opening…";
+        } else {
+          delete card.dataset.saveState;
+          submitButton.classList.remove("save-complete");
+          addAllButton.classList.remove("save-complete");
+          updateWarnings();
+          syncPager();
+        }
       }
 
       function close() {
+        if (closing) return;
+        closing = true;
         clearTimeout(draftTimer);
         if (!closed) persistDraft();
         closed = true;
@@ -1304,8 +1333,31 @@
         clearTimeout(conflictTimer);
         duplicateRequest++;
         conflictRequest++;
-        host.remove();
-        resolve();
+        const ownedFocus = document.activeElement === host;
+        const finish = () => {
+          const wasCurrent = document.getElementById(HOST_ID) === host;
+          host.remove();
+          resolve();
+          if (ownedFocus && wasCurrent)
+            requestAnimationFrame(() => {
+              if (!document.getElementById(HOST_ID) && opener?.isConnected && document.activeElement === document.body)
+                opener.focus({ preventScroll: true });
+            });
+        };
+        const reduced =
+          matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          document.documentElement.classList.contains("motion-reduced");
+        if (reduced || document.visibilityState === "hidden" || !host.isConnected) return finish();
+        host.inert = true;
+        const exit = card.animate(
+          [
+            { opacity: 1, transform: "scale(1)" },
+            { opacity: 0, transform: "scale(.98)" },
+          ],
+          { duration: 160, easing: "ease-out", fill: "forwards" }
+        );
+        // Closing must still finish if the tab becomes hidden while its animation is running.
+        Promise.race([exit.finished.catch(() => {}), new Promise((resolve) => setTimeout(resolve, 220))]).then(finish);
       }
 
       /**
@@ -1327,13 +1379,18 @@
         },
       });
 
-      /** Turns into a calendar tile, flies to the toolbar, then closes. */
-      async function landAndClose(isoDate) {
-        try {
-          await cardWidgets.flyToCalendar(card, isoDate);
-        } finally {
-          close();
-        }
+      /** Confirm success only after the actual Calendar request resolves. */
+      async function confirmSave(saves, button = submitButton) {
+        if (closed) return;
+        card.dataset.saveState = saves ? "saved" : "opened";
+        button.classList.remove("busy");
+        button.classList.toggle("save-complete", saves);
+        button.textContent = saves ? "✓ Saved" : "✓ Opened";
+        statusNotice.hidden = false;
+        statusNotice.textContent = saves
+          ? "Saved to your calendar."
+          : "Opened in Google Calendar. Save it there to finish.";
+        if (document.visibilityState !== "hidden") await new Promise((resolve) => setTimeout(resolve, 650));
       }
 
       /** @param {{ openInstead?: boolean }} [choice] openInstead: a Calendar tab, even with one-click add */
@@ -1347,14 +1404,16 @@
           (!event.title ? fields.title : fields.date).focus();
           return;
         }
-        setBusy(true);
+        setBusy(true, saves);
         showError("");
         try {
           await onSubmit([event], saves ? submitOptions() : { ...submitOptions(), openOnly: true, saveOnly: false });
           events[index] = { ...event, added: true };
           persistDraft();
           const next = events.findIndex((candidate) => !candidate.added);
-          if (next === -1) return await landAndClose(event.date);
+          await confirmSave(saves);
+          if (closed) return;
+          if (next === -1) return close();
           show(next);
           statusNotice.textContent = `${saves ? "Saved" : "Opened"} “${event.title}”. ${pendingEvents().length} to go.`;
           statusNotice.hidden = false;
@@ -1403,7 +1462,8 @@
           );
           for (const event of events) event.added = true;
           persistDraft();
-          await landAndClose(pending[0]?.event.date);
+          await confirmSave(oneClick, addAllButton);
+          close();
         } catch (error) {
           if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))
             recoveryRequired = true;

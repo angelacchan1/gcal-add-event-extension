@@ -413,13 +413,22 @@
   const until = el("input", { type: "date", "aria-label": "History through date" });
   const exportButton = el("button", { type: "button", className: "button ghost" }, ["Export history"]);
   const resetFilters = el("button", { type: "button", className: "button ghost", hidden: true }, ["Clear filters"]);
-  const rows = el("div", { className: "history-rows", "aria-live": "polite" });
+  const historySort = el("select", { "aria-label": "History sort order" }, [
+    new Option("Latest event first", "newest"),
+    new Option("Earliest event first", "oldest"),
+  ]);
+  const historyCount = el("p", { role: "status", "aria-live": "polite", className: "list-section-count" });
+  const historyMore = el("button", { type: "button", className: "button ghost", hidden: true }, ["Show more history"]);
+  const rows = el("div", { className: "history-rows" });
+  let historyLimit = 20;
   const rangeStatus = el("p", { role: "alert", className: "history-filter-error", hidden: true });
   const history = el("section", { className: "account-history" }, [
     el("h2", { className: "section-title" }, ["Your history"]),
-    el("div", { className: "history-controls" }, [search, from, until, resetFilters, exportButton]),
+    el("div", { className: "history-controls" }, [search, from, until, historySort, resetFilters, exportButton]),
     rangeStatus,
+    historyCount,
     rows,
+    historyMore,
   ]);
   document.getElementById("activity-view").append(history);
   let records = [];
@@ -433,6 +442,8 @@
     exportButton.disabled = !records.length;
     if (invalidRange) {
       rows.replaceChildren();
+      historyCount.textContent = "";
+      historyMore.hidden = true;
       return;
     }
     const query = search.value.trim().toLowerCase();
@@ -448,9 +459,14 @@
       ...(filtered.length
         ? filtered
             .slice()
-            .sort((a, b) => b.eventDate.localeCompare(a.eventDate))
+            .sort((a, b) =>
+              historySort.value === "oldest"
+                ? a.eventDate.localeCompare(b.eventDate)
+                : b.eventDate.localeCompare(a.eventDate)
+            )
+            .slice(0, historyLimit)
             .map((r) =>
-              el("div", { className: "history-row" }, [
+              el("div", { className: "history-row", role: "listitem", tabIndex: -1 }, [
                 el("time", { dateTime: r.eventDate }, [r.eventDate]),
                 el("span", {}, [globalThis.SnapCal.categories.categoryLabel(r.category)]),
                 el("span", { className: "muted" }, [globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]]),
@@ -461,17 +477,32 @@
             el("a", { href: "../import/import.html", className: "link-button" }, ["Add an event"]),
           ])
     );
+    if (filtered.length) rows.setAttribute("role", "list");
+    else rows.removeAttribute("role");
+    historyCount.textContent = `${Math.min(historyLimit, filtered.length)} of ${filtered.length} events shown`;
+    historyMore.hidden = historyLimit >= filtered.length;
     exportButton.disabled = !records.length;
   }
-  [search, from, until].forEach((control) => control.addEventListener("input", renderHistory));
+  function resetHistoryPage() {
+    historyLimit = 20;
+    renderHistory();
+  }
+  [search, from, until].forEach((control) => control.addEventListener("input", resetHistoryPage));
+  historySort.addEventListener("change", resetHistoryPage);
+  historyMore.addEventListener("click", () => {
+    const previous = historyLimit;
+    historyLimit += 20;
+    renderHistory();
+    /** @type {HTMLElement} */ (rows.querySelectorAll(".history-row")[previous])?.focus({ preventScroll: true });
+  });
   resetFilters.addEventListener("click", () => {
     search.value = from.value = until.value = "";
-    renderHistory();
+    resetHistoryPage();
     search.focus();
   });
   document.addEventListener("accountrecords", (event) => {
     records = /** @type {CustomEvent} */ (event).detail;
-    renderHistory();
+    resetHistoryPage();
   });
   exportButton.addEventListener("click", () => {
     if (!records.length) return;

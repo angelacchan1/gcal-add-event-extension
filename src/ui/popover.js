@@ -15,13 +15,16 @@
    * @returns {{ close: () => void }}
    */
   function attach(button, panel) {
+    panel.classList.add("popover-panel");
     button.setAttribute("aria-expanded", "false");
     button.setAttribute("aria-controls", panel.id);
     panel.hidden = true;
+    panel.inert = true;
 
     function close({ returnFocus = false } = {}) {
       if (panel.hidden) return;
       panel.hidden = true;
+      panel.inert = true;
       button.setAttribute("aria-expanded", "false");
       open.delete(close);
       if (returnFocus) button.focus();
@@ -30,6 +33,7 @@
     function show() {
       for (const other of open) other();
       panel.hidden = false;
+      panel.inert = false;
       button.setAttribute("aria-expanded", "true");
       open.add(close);
       const first = /** @type {HTMLElement|null} */ (

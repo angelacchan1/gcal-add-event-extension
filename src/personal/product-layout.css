@@ -814,3 +814,44 @@ details[open] > summary .disclosure-symbol::before {
     grid-column: 1 / -1;
   }
 }
+
+/* Three quiet resource columns, followed by the version and back-to-top link. */
+.product-footer {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px 64px;
+}
+.product-footer .footer-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+.product-footer .footer-group h2 {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+.product-footer .footer-group a,
+.product-footer .footer-top-link {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 4px 0;
+}
+.product-footer a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.product-footer .footer-bottom {
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-top: 24px;
+}
+@media (max-width: 600px) {
+  .product-footer {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}

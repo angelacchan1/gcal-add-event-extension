@@ -39,6 +39,8 @@
   // old overlay or card, and an older snap still reading an image won't open its card late.
   const runId = (SnapCal.runCount = (SnapCal.runCount ?? 0) + 1);
   const isLatestRun = () => SnapCal.runCount === runId;
+  // A previous completion pill must not appear in a new screenshot.
+  document.getElementById?.("snapcal-progress")?.remove();
 
   const request = SnapCal.pendingRequest ?? { mode: "screenshot" };
   delete SnapCal.pendingRequest;
@@ -264,6 +266,7 @@
     return progress
       .withProgress("Reading the text in the image…", () => calendarActions.readTextInImage(imageDataUrl), {
         theme: await themeChoice,
+        successMessage: "Image read complete",
       })
       .catch((error) => {
         console.warn(LOG_PREFIX, "OCR failed:", error);

@@ -61,7 +61,7 @@
       .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name) => {
         if (name[0] === "#") {
           const code = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-          return Number.isFinite(code) ? String.fromCodePoint(code) : entity;
+          return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
         }
         return ENTITIES[name.toLowerCase()] ?? entity;
       })
@@ -126,9 +126,12 @@
     if (!match) return null;
     const [, year, month, day, hour, minute, second = "0", offset] = match;
     const date = `${year}-${month}-${day}`;
-    if (Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return null;
+    const dayInstant = new Date(`${date}T00:00:00Z`);
+    if (Number.isNaN(dayInstant.getTime()) || dayInstant.toISOString().slice(0, 10) !== date) return null;
     if (hour === undefined) return { date, time: "" };
+    if (Number(hour) > 23 || Number(minute) > 59 || Number(second) > 59) return null;
     if (!offset) return { date, time: `${hour}:${minute}`, floating: true };
+    if (offset.toUpperCase() !== "Z" && (Number(offset.slice(1, 3)) > 23 || Number(offset.slice(-2)) > 59)) return null;
 
     const offsetMinutes =
       offset.toUpperCase() === "Z"

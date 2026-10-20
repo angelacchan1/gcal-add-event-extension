@@ -665,7 +665,7 @@ npm run accuracy     # accuracy report on the tuning set (add -- --holdout or --
 npm run typecheck    # TypeScript check of all the JavaScript
 npm run lint         # ESLint
 npm run format       # Prettier
-npm run check        # lint + format check + typecheck + tests (run before committing; CI runs this too)
+npm run check        # lint + format check + typecheck + tests + bundled licenses (run before committing; CI runs this too)
 npm run vendor       # copy the OCR engine, fonts, PDF.js, and the QR encoder into vendor/ (after updating them)
 npm run site:parser  # copy the parser into site/assets/parser/ for the homepage playground (a test checks it)
 npm run package      # zip the extension into site/downloads/

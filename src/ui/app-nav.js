@@ -564,6 +564,7 @@
     const setOpen = (open) => {
       if (open) fill();
       menu.hidden = !open;
+      menu.inert = !open;
       button.setAttribute("aria-expanded", String(open));
       if (open) /** @type {HTMLElement} */ (menu.querySelector("a, button"))?.focus();
     };
@@ -592,24 +593,13 @@
 
   // ---------- Start ----------
 
-  /**
-   * A refresh starts at the top of the page, while Back and Forward still return to where you were.
-   * Only a refresh turns off Chrome's scroll memory, and leaving the page turns it back on (it's kept per
-   * history entry, so leaving it off would also stop Back from restoring this page).
-   */
+  /** Start every page visit at the top, including history navigation and refreshes. */
   function startRefreshAtTop() {
-    const history = global.history;
-    if (!("scrollRestoration" in history)) return;
-    global.addEventListener("pagehide", () => (history.scrollRestoration = "auto"));
-    const [entry] = /** @type {PerformanceNavigationTiming[]} */ (
-      global.performance?.getEntriesByType?.("navigation") ?? []
-    );
-    if (entry?.type !== "reload") return;
-    history.scrollRestoration = "manual";
-    const top = () => global.scrollTo(0, 0);
+    if ("scrollRestoration" in global.history) global.history.scrollRestoration = "manual";
+    const top = () => global.scrollTo({ top: 0, left: 0, behavior: "instant" });
     top();
     document.addEventListener("DOMContentLoaded", top, { once: true });
-    global.addEventListener("load", () => global.requestAnimationFrame(top), { once: true });
+    global.addEventListener("pageshow", top);
   }
 
   /**
@@ -649,6 +639,22 @@
     document.body.prepend(nav);
     document.documentElement.classList.add("has-app-nav");
     highlight(nav);
+    nav.addEventListener("click", (event) => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = /** @type {HTMLElement} */ (event.target).closest("a");
+      if (link?.href === location.href) {
+        event.preventDefault();
+        global.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      }
+    });
     syncAccount(nav);
     global.addEventListener("hashchange", () => highlight(nav));
     global.chrome.storage?.onChanged?.addListener((changes, area) => {
@@ -660,6 +666,7 @@
       if (!menu || menu.hidden || nav.querySelector(".app-nav-account").contains(/** @type {Node} */ (event.target)))
         return;
       menu.hidden = true;
+      menu.inert = true;
       document.getElementById("app-account-button")?.setAttribute("aria-expanded", "false");
     });
     document.addEventListener("keydown", (event) => {

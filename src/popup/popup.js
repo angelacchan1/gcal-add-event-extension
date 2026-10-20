@@ -206,6 +206,7 @@
   /** @type {any} */
   let lastAdded = null;
   let reviewNext = false;
+  let submitting = false;
 
   /** One-click add straight from the popup; false when it should open for review instead. */
   async function addDirectly(text) {
@@ -233,11 +234,13 @@
 
   $("quick-form").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (recoveryRequired) return;
+    if (recoveryRequired || submitting) return;
     const text = $("quick-input").value.trim();
     if (!text) return $("quick-input").focus();
     const review = reviewNext;
     reviewNext = false;
+    submitting = true;
+    $("quick-input").readOnly = true;
     $("quick-submit").disabled = true;
     try {
       if (review || !(await addDirectly(text))) await openImportPage({ kind: "text", text });
@@ -248,12 +251,14 @@
       }
       showError(error.message);
     } finally {
+      submitting = false;
+      $("quick-input").readOnly = false;
       $("quick-submit").disabled = recoveryRequired;
     }
   });
   // Shift+Enter always opens the card to review first.
   $("quick-input").addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.shiftKey) {
+    if (event.key === "Enter" && event.shiftKey && !submitting) {
       reviewNext = true;
       event.preventDefault();
       $("quick-form").requestSubmit();

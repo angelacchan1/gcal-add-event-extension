@@ -430,6 +430,12 @@
    Opening a page fresh (a new tab, a refresh) gets the same entrance (src/ui/app-nav.js adds
    html.page-enter). Jumps to a section of the same page scroll smoothly. With reduced motion, pages just
    switch. */
+html {
+  scrollbar-gutter: stable;
+}
+::view-transition-group(root) {
+  animation-duration: 0s;
+}
 @view-transition {
   navigation: auto;
 }
@@ -614,4 +620,419 @@ html.has-app-nav {
 .has-app-nav .login-gate,
 .has-app-nav .gate {
   min-height: calc(100vh - var(--app-nav-height));
+}
+
+/* Search floats in a readable glass panel; its native dialog keeps focus contained. */
+.app-palette {
+  background: var(--app-nav-surface);
+  border-color: light-dark(#ffffffcc, #a8cfff40);
+  box-shadow:
+    0 28px 80px #071b4540,
+    inset 0 1px 0 #ffffff26;
+}
+.app-palette::backdrop {
+  background: #07172d66;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+@supports (backdrop-filter: blur(24px)) {
+  .app-palette {
+    background: color-mix(in srgb, var(--app-nav-surface) 94%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app-palette {
+    background: var(--app-nav-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .app-palette::backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .app-palette {
+    background: Canvas;
+    color: CanvasText;
+    border-color: CanvasText;
+  }
+}
+
+/* Quiet depth: ordinary surfaces sit still; actions and overlays earn elevation. */
+:is(.ui, body[data-section]) .card {
+  border-color: var(--hairline);
+}
+:is(.ui, body[data-section]) dialog {
+  box-shadow:
+    0 24px 80px rgb(0 0 0 / 24%),
+    0 2px 12px rgb(0 0 0 / 8%);
+}
+:is(.ui, body[data-section]) :is(.button, .action, .glass-button, .capture-option, .app-nav-toggle) {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+}
+@media (hover: hover) {
+  :is(.ui, body[data-section])
+    :is(.button, .action, .glass-button, .capture-option, .app-nav-toggle):not(:disabled):hover {
+    border-color: color-mix(in srgb, #4285f4 55%, var(--hairline-strong));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 22%),
+      0 3px 10px rgb(30 65 110 / 10%);
+    background-image: linear-gradient(rgb(255 255 255 / 7%), rgb(255 255 255 / 7%));
+  }
+}
+:is(.ui, body[data-section])
+  :is(.button, .action, .glass-button, .capture-option, .app-nav-toggle):not(:disabled):active {
+  transform: scale(0.98);
+}
+:is(.ui, body[data-section]) :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid #4285f4;
+  outline-offset: 3px;
+}
+.sliding-tabs {
+  position: relative;
+  isolation: isolate;
+}
+.sliding-tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: -1;
+  border-radius: 10px;
+  background: light-dark(rgb(66 133 244 / 11%), rgb(66 133 244 / 22%));
+  box-shadow: inset 0 -2px 0 #4285f4;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 220ms ease,
+    height 220ms ease;
+}
+.sliding-tabs [role="tab"][aria-selected="true"] {
+  background: transparent;
+  color: var(--text);
+  border-bottom-color: transparent;
+}
+.sliding-tabs #nav-indicator {
+  display: none;
+}
+/* Native discrete transitions keep dialogs in the top layer until their exit finishes. */
+@supports (transition-behavior: allow-discrete) {
+  :is(.ui, body[data-section]) dialog {
+    opacity: 0;
+    transform: scale(0.98);
+    animation: none;
+    transition:
+      opacity 160ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+  :is(.ui, body[data-section]) dialog[open] {
+    opacity: 1;
+    transform: scale(1);
+  }
+  :is(.ui, body[data-section]) dialog::backdrop {
+    opacity: 0;
+    transition:
+      opacity 180ms ease,
+      display 180ms allow-discrete,
+      overlay 180ms allow-discrete;
+  }
+  :is(.ui, body[data-section]) dialog[open]::backdrop {
+    opacity: 1;
+  }
+  :is(.ui, body[data-section]) :is(.popover-panel, #app-account-menu) {
+    opacity: 1;
+    transform: scale(1);
+    transform-origin: top right;
+    transition:
+      opacity 140ms ease,
+      transform 160ms ease,
+      display 160ms allow-discrete;
+  }
+  :is(.ui, body[data-section]) :is(.popover-panel, #app-account-menu)[hidden] {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  @starting-style {
+    :is(.ui, body[data-section]) dialog[open],
+    :is(.ui, body[data-section]) :is(.popover-panel, #app-account-menu):not([hidden]) {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+    :is(.ui, body[data-section]) dialog[open]::backdrop {
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui, body[data-section]) dialog,
+  :is(.ui, body[data-section]) dialog::backdrop,
+  :is(.ui, body[data-section]) :is(.popover-panel, #app-account-menu),
+  .sliding-tab-indicator,
+  :is(.ui, body[data-section]) :is(.button, .action, .glass-button, .capture-option, .app-nav-toggle) {
+    transition: none;
+    animation: none;
+  }
+  :is(.ui, body[data-section]) :is(.button, .action, .glass-button, .capture-option, .app-nav-toggle):active {
+    transform: none;
+  }
+}
+.motion-reduced :is(dialog, .popover-panel, #app-account-menu, .sliding-tab-indicator, .button, .action) {
+  transition: none;
+  animation: none;
+}
+.motion-reduced :is(.button, .action):active {
+  transform: none;
+}
+@media (forced-colors: active) {
+  .sliding-tab-indicator {
+    background: transparent;
+    border-bottom: 3px solid Highlight;
+    box-shadow: none;
+  }
+}
+
+.motion-reduced dialog::backdrop {
+  transition: none;
+  animation: none;
+}
+:is(.popover-panel, #app-account-menu)[hidden] {
+  pointer-events: none;
+}
+
+/* Consistent spacing and content-driven disclosure. */
+:is(.ui, body[data-section]) details {
+  interpolate-size: allow-keywords;
+}
+@supports (content-visibility: auto) {
+  :is(.ui, body[data-section]) details::details-content {
+    height: 0;
+    opacity: 0;
+    overflow: clip;
+    transition:
+      height 220ms ease,
+      opacity 180ms ease,
+      content-visibility 220ms allow-discrete;
+  }
+  :is(.ui, body[data-section]) details[open]::details-content {
+    height: auto;
+    opacity: 1;
+  }
+}
+.app-nav.is-scrolled {
+  background: light-dark(rgb(255 255 255 / 96%), rgb(18 22 30 / 96%));
+  border-bottom-color: var(--hairline-strong);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 6%);
+}
+.app-nav {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.field-updated {
+  animation: field-update-highlight 650ms ease;
+}
+@keyframes field-update-highlight {
+  from {
+    background-color: light-dark(#e8f0fe, #183358);
+  }
+}
+.image-comparison {
+  position: relative;
+  min-width: 0;
+}
+.image-comparison > img {
+  display: block;
+}
+.image-comparison .comparison-original {
+  display: none;
+}
+.image-comparison.has-original .comparison-original {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  clip-path: inset(0 calc(100% - var(--comparison-split, 50%)) 0 0);
+}
+.image-comparison.has-original::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--comparison-split, 50%);
+  width: 2px;
+  background: #4285f4;
+  pointer-events: none;
+}
+.comparison-control {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  font-size: 0.85rem;
+}
+.comparison-control input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: #4285f4;
+}
+.comparison-control output {
+  color: var(--text-secondary);
+}
+#workspace-view {
+  position: relative;
+}
+.dashboard-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 24px;
+  background: var(--bg);
+  pointer-events: none;
+}
+.loading-placeholder {
+  height: 88px;
+  margin-bottom: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: linear-gradient(90deg, var(--surface-muted), var(--surface), var(--surface-muted));
+}
+.illustrated-empty {
+  padding: 28px;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+}
+.empty-calendar-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--hairline-strong);
+  border-top: 3px solid #4285f4;
+  border-radius: 12px;
+  color: #4285f4;
+  font-size: 28px;
+}
+.saved-calendar-events {
+  margin-top: 48px;
+  display: grid;
+  gap: 16px;
+}
+.saved-calendar-events > .button {
+  justify-self: start;
+}
+.saved-calendar-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+}
+.saved-event-tile {
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 18px;
+  padding: 20px;
+  background: var(--surface);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.saved-event-tile h3 {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.saved-event-tile:hover,
+.saved-event-tile:focus-within {
+  border-color: var(--hairline-strong);
+  box-shadow: var(--shadow-sm);
+}
+.saved-event-tile.is-dragging {
+  opacity: 0.5;
+}
+.saved-event-preview {
+  padding: 12px;
+  background: var(--surface-muted);
+  border-radius: 12px;
+  font-size: 0.85rem;
+  line-height: 1.7;
+}
+.saved-event-move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.saved-event-move input {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+}
+#week-grid [data-drop-target] {
+  outline: 3px solid #4285f4;
+  outline-offset: 3px;
+  background: light-dark(#e8f0fe, #183358);
+}
+.record-peek .peek-context {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.ui, body[data-section]) details::details-content,
+  .app-nav {
+    transition: none;
+  }
+  .field-updated {
+    animation: none;
+  }
+}
+.motion-reduced details::details-content,
+.motion-reduced .app-nav {
+  transition: none;
+}
+.motion-reduced .field-updated {
+  animation: none;
+}
+@media (forced-colors: active) {
+  #week-grid [data-drop-target],
+  .saved-event-tile:focus-within {
+    outline: 3px solid Highlight;
+  }
+}
+@supports (transition-behavior: allow-discrete) {
+  .dashboard-loading {
+    opacity: 1;
+    transition:
+      opacity 180ms ease,
+      display 180ms allow-discrete;
+  }
+  .dashboard-loading[hidden] {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-loading {
+    transition: none;
+  }
+}
+.motion-reduced .dashboard-loading {
+  transition: none;
 }

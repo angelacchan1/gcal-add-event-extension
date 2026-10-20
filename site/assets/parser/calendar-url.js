@@ -230,7 +230,13 @@
     const result = { ...event };
     if (!result.startTime && raw.requireTime === true)
       throw new Error("Your preferences require a start time. Capture a time, or change it in Preferences on Home.");
-    if (result.startTime && !dateParser.findTimeRange(result.details || "").end && isRealDate(result.date)) {
+    if (
+      result.startTime &&
+      !result.fromPage &&
+      !dateParser.findTimeRange(result.details || "").end &&
+      !dateParser.findDateTimeSpan(result.details || "", new Date()) &&
+      isRealDate(result.date)
+    ) {
       const end = dateParser.shiftDateTime(result.date, result.startTime, duration);
       result.endTime = end.time;
       result.endDate = end.date;

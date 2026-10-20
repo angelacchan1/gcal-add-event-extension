@@ -540,14 +540,24 @@ async function handleCalendarConflicts(message) {
   return { message: googleCalendar.conflictMessage(conflicts, { timeZone }), count: conflicts.length };
 }
 
+// Keep concurrent saves and Undo from overwriting each other's authorization records.
+let undoWrites = Promise.resolve();
+function updateUndoable(update) {
+  const next = undoWrites.then(async () => {
+    const stored = (await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY];
+    const entries = (Array.isArray(stored) ? stored : []).filter((entry) => Date.now() - entry.at < UNDO_WINDOW_MS);
+    await chrome.storage.local.set({ [UNDO_KEY]: update(entries) });
+  });
+  undoWrites = next.catch(() => {});
+  return next;
+}
+
 /** @param {Array<{ id: string, calendarId: string }>} created @param {string} email */
 async function rememberUndoable(created, email) {
   const now = Date.now();
-  const stored = (await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY];
-  const kept = (Array.isArray(stored) ? stored : []).filter((entry) => now - entry.at < UNDO_WINDOW_MS);
-  await chrome.storage.local.set({
-    [UNDO_KEY]: [...kept, ...created.map(({ id, calendarId }) => ({ id, calendarId, email, at: now }))].slice(-500),
-  });
+  await updateUndoable((kept) =>
+    [...kept, ...created.map(({ id, calendarId }) => ({ id, calendarId, email, at: now }))].slice(-500)
+  );
 }
 
 /**
@@ -811,9 +821,9 @@ async function handleUndoAdd(message) {
   await calendarAccess.withToken(async (token) => {
     for (const item of toDelete) await calendarClient.deleteEvent(token, item.calendarId, item.id);
   });
-  await chrome.storage.local.set({
-    [UNDO_KEY]: undoable.filter((entry) => !toDelete.some((item) => item.id === entry.id)),
-  });
+  await updateUndoable((entries) =>
+    entries.filter((entry) => !toDelete.some((item) => item.id === entry.id && item.calendarId === entry.calendarId))
+  );
   await recovery.undo(toDelete);
 
   const recordIds = new Set(owningReceipts.flatMap((receipt) => receipt.recordIds || []));
@@ -917,10 +927,10 @@ async function recoveryMessage(message, sender) {
     changes.description = message.event.details || "";
     changes.location = message.event.location || "";
     delete changes.recurrence; // Recurring series must be edited in Calendar, not overwritten by the simple editor.
-    await calendarAccess.withToken((token) =>
+    const updated = await calendarAccess.withToken((token) =>
       calendarClient.updateEvent(token, event.calendarId, event.id, changes, message.etag)
     );
-    return {};
+    return { event: updated };
   }
   return {};
 }

@@ -18,9 +18,15 @@
     <link rel="stylesheet" href="../ui/navigation.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
     <link rel="stylesheet" href="../ui/typography.css" />
+    <link rel="stylesheet" href="home-glass.css" />
+    <link rel="stylesheet" href="product-interactions.css" />
+    <link rel="stylesheet" href="../ui/modern-surfaces.css" />
+    <link rel="stylesheet" href="../../site/download-flow.css" />
   </head>
   <body>
     <script src="../ui/app-nav.js"></script>
+    <script src="../ui/interaction-motion.js"></script>
+    <script src="../ui/experience-refinements.js"></script>
     <div id="reading-progress" aria-hidden="true"></div>
     <header class="topbar">
       <a id="section-title" class="brand" href="personal.html#overview"><strong>Home</strong></a>
@@ -162,11 +168,13 @@
             </h1>
             <p class="product-free"><strong>No subscription required</strong></p>
             <div class="product-actions">
-              <a href="../import/import.html" class="button primary">Capture now</a>
-              <button id="get-started" class="button ghost" type="button">Get started with Google</button
-              ><button id="explore-planner" class="product-link" type="button">
-                About the extension <span aria-hidden="true">&#8599;</span>
-              </button>
+              <a
+                href="../../site/downloads/gcal-add-event-extension.zip"
+                class="button primary"
+                data-local-download
+                download
+                >Download now</a
+              >
             </div>
           </div>
           <div class="product-scene">
@@ -176,9 +184,6 @@
               fetchpriority="high"
             />
           </div>
-          <button id="see-capture" class="product-link" type="button">
-            Capture methods <span aria-hidden="true">&#8595;</span>
-          </button>
         </section>
         <section class="capture-showcase" aria-labelledby="capture-title">
           <div class="showcase-heading">
@@ -476,7 +481,10 @@
             <button id="show-week" class="link-button" type="button" hidden>Show full week</button>
           </div>
           <div id="agenda" class="agenda" aria-live="polite"></div>
-          <p class="source-note">Sent events only. Saving, changes, and deletions in Google Calendar are not synced.</p>
+          <p class="source-note">
+            Capture activity above records sent events. Use Saved calendar events below to view current details or move
+            confirmed saves.
+          </p>
         </section>
         <section id="activity-view" class="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
           <div class="section-head">
@@ -509,23 +517,34 @@
       <p id="status" class="message error" role="alert" hidden></p>
     </main>
     <footer class="product-footer">
-      <div class="footer-group">
-        <h2 class="page-kicker">Product</h2>
-        <a href="#overview">Overview</a><a href="#about">About</a
-        ><a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener">GitHub</a>
-      </div>
-      <div class="footer-group">
-        <h2 class="page-kicker">Resources</h2>
-        <a href="#support">Support</a><a href="../settings/settings.html">Settings</a
-        ><a class="admin-link" href="../dashboard/dashboard.html" hidden>Admin</a
-        ><a href="../../site/privacy.html">Privacy</a
-        ><a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
-      </div>
+      <nav class="footer-group" aria-labelledby="footer-product-title">
+        <h2 id="footer-product-title">Product</h2>
+        <a href="#overview">Home</a>
+        <a href="../import/import.html">Add an event</a>
+        <a href="#planner">My dashboard</a>
+        <a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-help-title">
+        <h2 id="footer-help-title">Help</h2>
+        <a href="#support">Support &amp; FAQs</a>
+        <a href="../settings/settings.html">Settings</a>
+        <a href="https://github.com/angelacchan1/gcal-add-event-extension/issues" target="_blank" rel="noopener"
+          >Report an issue</a
+        >
+        <a class="admin-link" href="../dashboard/dashboard.html" hidden>Admin</a>
+      </nav>
+      <nav class="footer-group" aria-labelledby="footer-about-title">
+        <h2 id="footer-about-title">About &amp; privacy</h2>
+        <a href="#about">About the extension</a>
+        <a href="../../site/privacy.html">Privacy policy</a>
+        <a href="../workspace/workspace.html">Saved work &amp; data controls</a>
+        <a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener"
+          >Source code</a
+        >
+      </nav>
       <div class="footer-bottom">
         <span id="product-version"></span
-        ><button id="back-to-top" class="product-link" type="button">
-          Back to top <span aria-hidden="true">&#8593;</span>
-        </button>
+        ><a id="back-to-top" href="#" class="footer-top-link"> Back to top <span aria-hidden="true">&#8593;</span> </a>
       </div>
     </footer>
     <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-dialog-title">
@@ -585,9 +604,12 @@
     <script src="../lib/recurrence.js"></script>
     <script src="../lib/calendar-url.js"></script>
     <script src="feature-demo.js"></script>
+    <script src="../../site/download-flow.js"></script>
     <script src="personal.js"></script>
+    <script src="home-cta.js"></script>
     <script src="recap.js"></script>
     <script src="interface-polish.js"></script>
     <script src="../ui/record-peek.js"></script>
+    <script src="planner-events.js"></script>
   </body>
 </html>

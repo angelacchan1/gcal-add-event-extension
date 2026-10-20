@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.4
+
+- GitHub checks use the current versions of the standard steps (checkout, setup-node, upload-artifact v7), which run
+  on Node.js 24, so GitHub's Node.js 20 retirement warning is gone.
+- `npm run check` now includes the license check, so a missing font license is caught before pushing (it failed the
+  0.10.2 dependency check on GitHub; 0.10.3 fixed the list).
+
 ## 0.10.3
 
 - Plus Jakarta Sans is now the one font for everything: every extension page, the top bar, the toolbar menu, the

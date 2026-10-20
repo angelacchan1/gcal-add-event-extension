@@ -43,19 +43,11 @@
 
   const nav = document.getElementById("nav");
   const spec = document.querySelector(".spec");
-  const dock = document.getElementById("dock");
-  const getSection = document.getElementById("get");
 
   function updateChrome() {
     nav.classList.toggle("scrolled", scrollY > 8);
     const specRect = spec.getBoundingClientRect();
     nav.classList.toggle("on-dark", specRect.top <= nav.offsetHeight && specRect.bottom >= nav.offsetHeight);
-    const pastStory = story.getBoundingClientRect().bottom < innerHeight * 0.6;
-    const beforeGet = getSection.getBoundingClientRect().top > innerHeight * 0.85;
-    const show = pastStory && beforeGet;
-    dock.classList.toggle("show", show);
-    dock.setAttribute("aria-hidden", String(!show));
-    dock.querySelector("a").tabIndex = show ? 0 : -1;
   }
 
   let frame = 0;

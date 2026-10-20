@@ -210,3 +210,24 @@ describe("applyPageEvents", () => {
     assert.equal(drafts[0].timeZone, "America/Chicago");
   });
 });
+
+test("malformed numeric HTML entities cannot break event extraction", () => {
+  const { plainText } = require("../src/lib/structured-data.js");
+  assert.equal(plainText("Meeting &#999999999; and &#x110000;"), "Meeting &#999999999; and &#x110000;");
+  assert.equal(plainText("Music &#x1f3b5;"), "Music 🎵");
+  assert.equal(fromJson({ ...JAZZ, name: "Jazz &#999999999;" }).length, 1);
+});
+
+test("schema dates reject impossible days, wall-clock times and offsets", () => {
+  for (const value of [
+    "2026-02-30",
+    "2026-02-30T14:00:00Z",
+    "2026-10-22T25:00",
+    "2026-10-22T14:99",
+    "2026-10-22T14:00:99Z",
+    "2026-10-22T14:00:00+25:00",
+    "2026-10-22T14:00:00+05:99",
+  ])
+    assert.equal(parseSchemaDate(value, ZONE), null, value);
+  assert.deepEqual(parseSchemaDate("2028-02-29", ZONE), { date: "2028-02-29", time: "" });
+});

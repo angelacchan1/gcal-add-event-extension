@@ -78,7 +78,15 @@
       await storageArea.set({ [STORAGE_KEY]: [] });
     }
 
-    return { list, add, forget, clear };
+    let writes = Promise.resolve();
+    const serialize =
+      (write) =>
+      (...args) => {
+        const next = writes.then(() => write(...args));
+        writes = next.catch(() => {});
+        return next;
+      };
+    return { list, add: serialize(add), forget: serialize(forget), clear: serialize(clear) };
   }
 
   const api = { STORAGE_KEY, MAX_ITEMS, sanitize, createRecentCaptures };

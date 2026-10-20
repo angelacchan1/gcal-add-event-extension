@@ -263,7 +263,7 @@ test.describe("22. Refresh, and Settings that respond", () => {
     }
   });
 
-  test("Back still returns to where you were scrolled (only a refresh starts at the top)", async ({ page }) => {
+  test("Back and Forward also start each page at the top", async ({ page }) => {
     test.skip(Boolean(process.env.E2E_DATE), "needs the real navigation timing");
     await page.goto("/src/settings/settings.html");
     await page.evaluate(() => window.scrollTo(0, 600));
@@ -272,7 +272,10 @@ test.describe("22. Refresh, and Settings that respond", () => {
     await expect(page).toHaveURL(/import\.html$/);
     await page.goBack();
     await expect(page).toHaveURL(/settings\.html$/);
-    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(600);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
+    await page.goForward();
+    await expect(page).toHaveURL(/import\.html$/);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
   });
 
   test("an arrow key onto Save straight away doesn't open Google's sign-in", async ({ page }) => {
@@ -566,7 +569,8 @@ test.describe("27. Smooth motion", () => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await watchMotion(page);
     await page.goto("/src/settings/settings.html");
-    await page.waitForTimeout(1000);
+    await expect.poll(() => page.evaluate(() => window.__motion.pageIn)).toContain("MAIN");
+    await expect(page.locator("html")).not.toHaveClass(/page-enter/);
     const motion = await page.evaluate(() => window.__motion);
     expect(motion.pageIn).toContain("MAIN");
     expect(new Set(motion.pageIn).size).toBe(motion.pageIn.length); // each part moves once
@@ -594,5 +598,38 @@ test.describe("27. Smooth motion", () => {
     await expect(page.locator("#about-view")).toBeVisible();
     motion = await page.evaluate(() => window.__motion);
     expect(motion.viewChanges).toBe(1);
+  });
+});
+
+test.describe("Navigation scroll resets", () => {
+  test("dashboard, support and Home switch at the top, including quick switches", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/src/personal/personal.html#overview");
+    await page.waitForTimeout(1600);
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }));
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.evaluate(() => (location.hash = "planner"));
+    await expect(page.locator("#dashboard-signin")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.evaluate(() => (location.hash = "support"));
+    await page.evaluate(() => (location.hash = "about"));
+    await expect(page.locator("#about-view")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    await page.evaluate(() => (location.hash = "overview"));
+    await expect(page.locator("#overview-view")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  });
+
+  test("every Add event tab resets scroll without moving focus down the page", async ({ page }) => {
+    await page.goto("/src/import/import.html#text");
+    for (const tab of ["image", "syllabus", "ics", "text"]) {
+      await page.evaluate(() => {
+        document.body.style.minHeight = "2400px";
+        window.scrollTo({ top: 600, behavior: "instant" });
+      });
+      await page.locator(`#tab-${tab}`).evaluate((button) => button.click());
+      await expect(page.locator(`#${tab}-pane`)).toBeVisible();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    }
   });
 });
