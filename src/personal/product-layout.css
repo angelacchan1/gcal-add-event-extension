@@ -84,7 +84,7 @@
 .brand strong,
 #about-view .page-intro h1,
 #support-view .page-intro h1 {
-  font-family: "Product Jakarta", sans-serif;
+  font-family: var(--font);
   font-weight: 800;
   font-style: normal;
 }
@@ -549,7 +549,7 @@ details[open] > summary .disclosure-symbol::before {
 .showcase-heading h2,
 .account-overview h2,
 .explorer-heading h2 {
-  font-family: "Product Jakarta", sans-serif;
+  font-family: var(--font);
   font-size: 48px;
   font-weight: 800;
   line-height: 1.15;
@@ -562,7 +562,7 @@ details[open] > summary .disclosure-symbol::before {
   padding-bottom: 56px;
 }
 .product-workflow h3 {
-  font-family: "Product Jakarta", sans-serif;
+  font-family: var(--font);
   font-weight: 800;
   font-size: 32px;
   line-height: 1.2;
@@ -579,7 +579,7 @@ details[open] > summary .disclosure-symbol::before {
   margin: 32px auto 40px;
 }
 .capture-paths summary {
-  font-family: "Product Jakarta", sans-serif;
+  font-family: var(--font);
   font-size: 24px;
   font-weight: 700;
   line-height: 1.4;
@@ -625,7 +625,7 @@ details[open] > summary .disclosure-symbol::before {
   margin-top: 24px;
 }
 .method-meta h3 {
-  font-family: "Product Jakarta", sans-serif;
+  font-family: var(--font);
   font-size: 28px;
   font-weight: 800;
   line-height: 1.25;

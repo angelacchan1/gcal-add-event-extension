@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.2
+
+- One type system: every page (Home, My dashboard, Add event, Saved work, Settings, Welcome, the toolbar menu,
+  Admin, Service status), the top bar, and the website use one font (Geist), and page titles, the small labels
+  above them, intro lines, section titles, and buttons are the same size everywhere (`src/ui/typography.css`).
+  "Turn anything into an event." is no longer smaller than the others; About and Support start on the left like
+  the other pages; the website's highlighted words and card stripes are Google blue instead of four colors.
+- Removed four fonts nothing uses anymore (Inter, Plus Jakarta Sans, Instrument Serif, Syne), so the download is
+  smaller.
+
 ## 0.10.1
 
 - The admin dashboard no longer scrolls sideways on phones when a chart ends on a long date (like "Oct 19").

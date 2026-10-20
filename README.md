@@ -600,6 +600,7 @@ src/personal/                   Public product page, personal dashboard, and sim
 src/dashboard/                  Admin analytics page (verified admin access)
 src/ui/theme.js                 Colors (light and dark), fonts, corners, and shadows, shared by every surface
 src/ui/apply-theme.js           Adds the fonts, colors, and saved theme to extension pages
+src/ui/typography.css           One type system: the same font and title sizes on every extension page
 src/ui/base.css                 Shared look for the popup and image page
 src/ui/insights.css             Heatmap, stat-card trend lines, smooth tab changes (both dashboards)
 src/ui/app-nav.js, app-nav.css  The bar at the top of every page: Home, Add event, My dashboard, Settings (Admin for admins),
@@ -612,7 +613,7 @@ site/                           Homepage (index.html, home.css, home.js), privac
                                 assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
 vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), copied by `npm run vendor`
-vendor/fonts/                   Geist and Geist Mono (all pages; also in site/assets/fonts), Nunito and DM Sans (dashboard)
+vendor/fonts/                   Geist and Geist Mono, the only fonts (every page; also in site/assets/fonts)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
                                 evaluate-accuracy.js (accuracy report), set-usage-server.js (npm run usage-server)
 server/                         The usage server (Cloudflare Worker + D1): worker.js, schema.sql, migrations/, wrangler.toml

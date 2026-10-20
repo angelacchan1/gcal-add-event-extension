@@ -433,3 +433,54 @@ test.describe("24. Long dates", () => {
     }
   });
 });
+
+test.describe("25. One type system", () => {
+  test("every page uses one font, and its title, label, intro, and section titles are the same size", async ({
+    page,
+  }) => {
+    const styles = [];
+    const pages = [
+      "/src/personal/personal.html#overview",
+      "/src/personal/personal.html#about",
+      "/src/personal/personal.html#support",
+      "/src/personal/personal.html#planner",
+      "/src/import/import.html",
+      "/src/workspace/workspace.html",
+      "/src/settings/settings.html",
+      "/src/welcome/welcome.html",
+    ];
+    for (const path of pages) {
+      await page.goto(path);
+      await expect(page.locator(".page-title:visible").first()).toBeVisible();
+      styles.push(
+        await page.evaluate(() => {
+          const visible = (el) => el.getClientRects().length > 0;
+          const look = (selector) => {
+            const el = [...document.querySelectorAll(selector)].find(visible);
+            if (!el) return null;
+            const s = getComputedStyle(el);
+            return `${s.fontFamily.split(",")[0]} ${s.fontSize} ${s.fontWeight} ${s.letterSpacing}`;
+          };
+          // Every bit of visible text is in the theme's fonts (Geist, or Geist Mono for small labels).
+          const families = new Set(
+            [...document.querySelectorAll("body *")]
+              .filter((el) => visible(el) && [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+              .map((el) => getComputedStyle(el).fontFamily.split(",")[0].replace(/"/g, ""))
+          );
+          return {
+            title: look(".page-title"),
+            kicker: look(".page-kicker"),
+            lead: look(".page-lead"),
+            section: look(".section-title"),
+            families: [...families].sort().join(","),
+          };
+        })
+      );
+    }
+    for (const key of ["title", "kicker", "lead", "section"]) {
+      const seen = new Set(styles.map((style) => style[key]).filter(Boolean));
+      expect(seen.size, `${key}: ${[...seen].join(" | ")}`).toBe(1);
+    }
+    for (const style of styles) expect(style.families).toMatch(/^GCal Add Event (Mono,GCal Add Event )?Sans$/);
+  });
+});

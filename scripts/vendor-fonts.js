@@ -1,9 +1,7 @@
 /**
  * Copies the fonts (SIL Open Font License) from node_modules so no page ever
- * downloads a font from the network:
- *  - Geist and Geist Mono → vendor/fonts/ (the extension) and site/assets/fonts/ (the website)
- *  - Plus Jakarta Sans, the admin dashboard's headings → vendor/fonts/ only
- *  - Syne, the website's display face → site/assets/fonts/ only
+ * downloads a font from the network: Geist and Geist Mono, the one type family for every
+ * extension page and the website → vendor/fonts/ (the extension) and site/assets/fonts/ (the website).
  *
  * Only the Latin and Latin Extended files are copied. Text in other scripts
  * falls back to the system font.
@@ -19,26 +17,6 @@ const SITE_DIR = path.join(ROOT, "site", "assets", "fonts");
 
 /** @type {Array<[source: string, name: string, dirs: string[]]>} [source in node_modules, file name, folders] */
 const FILES = [
-  ...[400, 500, 600, 700].map(
-    (weight) =>
-      /** @type {[string, string, string[]]} */ ([
-        `@fontsource/inter/files/inter-latin-${weight}-normal.woff2`,
-        `inter-${weight}.woff2`,
-        [EXTENSION_DIR],
-      ])
-  ),
-  ["@fontsource/inter/LICENSE", "OFL-Inter.txt", [EXTENSION_DIR]],
-  [
-    "@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2",
-    "instrument-serif.woff2",
-    [EXTENSION_DIR],
-  ],
-  [
-    "@fontsource/instrument-serif/files/instrument-serif-latin-400-italic.woff2",
-    "instrument-serif-italic.woff2",
-    [EXTENSION_DIR],
-  ],
-  ["@fontsource/instrument-serif/LICENSE", "OFL-Instrument-Serif.txt", [EXTENSION_DIR]],
   ["@fontsource-variable/geist/files/geist-latin-wght-normal.woff2", "geist-latin.woff2", [EXTENSION_DIR, SITE_DIR]],
   [
     "@fontsource-variable/geist/files/geist-latin-ext-wght-normal.woff2",
@@ -56,20 +34,6 @@ const FILES = [
     [EXTENSION_DIR, SITE_DIR],
   ],
   ["@fontsource-variable/geist/LICENSE", "OFL-Geist.txt", [EXTENSION_DIR, SITE_DIR]],
-  [
-    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2",
-    "plus-jakarta-sans-latin.woff2",
-    [EXTENSION_DIR],
-  ],
-  [
-    "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-ext-wght-normal.woff2",
-    "plus-jakarta-sans-latin-ext.woff2",
-    [EXTENSION_DIR],
-  ],
-  ["@fontsource-variable/plus-jakarta-sans/LICENSE", "OFL-Plus-Jakarta-Sans.txt", [EXTENSION_DIR]],
-  ["@fontsource-variable/syne/files/syne-latin-wght-normal.woff2", "syne-latin.woff2", [SITE_DIR]],
-  ["@fontsource-variable/syne/files/syne-latin-ext-wght-normal.woff2", "syne-latin-ext.woff2", [SITE_DIR]],
-  ["@fontsource-variable/syne/LICENSE", "OFL-Syne.txt", [SITE_DIR]],
 ];
 
 /**

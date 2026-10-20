@@ -209,7 +209,7 @@
         >
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">Overview</h2>
+              <h2 class="panel-title section-title">Overview</h2>
               <p class="muted"><span id="range-caption">Last 14 days</span> · Event activity in this browser</p>
             </div>
           </div>
@@ -226,14 +226,14 @@
           <div class="admin-analysis">
             <section class="admin-trend" aria-labelledby="overview-trend-title">
               <div class="card-head">
-                <h3 id="overview-trend-title">Events added per day</h3>
+                <h3 id="overview-trend-title" class="subsection-title">Events added per day</h3>
                 <p class="muted small" id="trend-caption"></p>
               </div>
               <div id="trend-chart" class="chart"></div>
             </section>
             <section class="admin-capture" aria-labelledby="overview-capture-title">
               <div class="card-head">
-                <h3 id="overview-capture-title">Capture methods</h3>
+                <h3 id="overview-capture-title" class="subsection-title">Capture methods</h3>
                 <button class="link-button" type="button" data-goto="breakdown">View breakdown</button>
               </div>
               <table class="table capture-table">
@@ -250,7 +250,7 @@
           </div>
           <section class="card admin-year" aria-labelledby="overview-year-title">
             <div class="card-head">
-              <h3 id="overview-year-title">The year at a glance</h3>
+              <h3 id="overview-year-title" class="subsection-title">The year at a glance</h3>
               <p class="muted small" id="year-caption"></p>
             </div>
             <div id="admin-heatmap"></div>
@@ -262,7 +262,7 @@
           <div class="panel-head">
             <div>
               <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Users · live</p>
-              <h2 class="panel-title">Who's <span class="gradient-text">using</span> it.</h2>
+              <h2 class="panel-title section-title">Who's <span class="gradient-text">using</span> it.</h2>
               <p class="muted">
                 Counted anonymously by the usage server. Active means the extension was used that day.
               </p>
@@ -297,38 +297,38 @@
             <div class="analytics-grid">
               <article class="card analytics-card span-2">
                 <div class="card-head">
-                  <h3 class="analytics-title">Active users per day</h3>
+                  <h3 class="analytics-title subsection-title">Active users per day</h3>
                   <p class="chip-note">UTC days</p>
                 </div>
                 <div id="users-chart" class="chart"></div>
               </article>
               <article class="card analytics-card">
                 <div class="card-head">
-                  <h3 class="analytics-title">Feature adoption</h3>
+                  <h3 class="analytics-title subsection-title">Feature adoption</h3>
                   <p class="chip-note">of active users</p>
                 </div>
                 <div id="feature-adoption" class="bar-list"></div>
               </article>
               <article class="card analytics-card span-2">
                 <div class="card-head">
-                  <h3 class="analytics-title">Retention by install week</h3>
+                  <h3 class="analytics-title subsection-title">Retention by install week</h3>
                   <p class="chip-note">% active each week after installing</p>
                 </div>
                 <div id="retention-grid" class="retention-grid"></div>
               </article>
               <article class="card analytics-card">
                 <div class="card-head">
-                  <h3 class="analytics-title">Onboarding funnel</h3>
+                  <h3 class="analytics-title subsection-title">Onboarding funnel</h3>
                   <p class="chip-note">installs this period</p>
                 </div>
                 <ol id="funnel" class="funnel"></ol>
               </article>
               <article class="card analytics-card">
-                <div class="card-head"><h3 class="analytics-title">Devices</h3></div>
+                <div class="card-head"><h3 class="analytics-title subsection-title">Devices</h3></div>
                 <div id="platforms" class="bar-list"></div>
               </article>
               <article class="card analytics-card span-2">
-                <div class="card-head"><h3 class="analytics-title">Versions in use</h3></div>
+                <div class="card-head"><h3 class="analytics-title subsection-title">Versions in use</h3></div>
                 <div id="versions-stack" class="version-stack" role="img"></div>
                 <div id="versions-list" class="versions"></div>
               </article>
@@ -341,7 +341,7 @@
           <div class="panel-head">
             <div>
               <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Calendar</p>
-              <h2 class="panel-title">Event calendar</h2>
+              <h2 class="panel-title section-title">Event calendar</h2>
               <p class="muted">
                 By each event's own date. Choose a day to see its events. <span id="calendar-outside"></span>
               </p>
@@ -374,7 +374,7 @@
           <div class="panel-head">
             <div>
               <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Breakdown</p>
-              <h2 class="panel-title">What, when, and <span class="gradient-text">how</span>.</h2>
+              <h2 class="panel-title section-title">What, when, and <span class="gradient-text">how</span>.</h2>
               <p class="muted">
                 Choose a category in the donut or the cards to filter every tab. Choose it again to show all.
               </p>
@@ -405,7 +405,7 @@
           <div class="panel-head">
             <div>
               <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Activity</p>
-              <h2 class="panel-title">Activity</h2>
+              <h2 class="panel-title section-title">Activity</h2>
               <p class="muted">Every event in the filters above, without titles or text.</p>
             </div>
           </div>
@@ -527,6 +527,7 @@
     <script src="../ui/popover.js"></script>
     <script src="charts.js"></script>
     <link rel="stylesheet" href="../ui/interface-polish.css" />
+    <link rel="stylesheet" href="../ui/typography.css" />
     <script src="dashboard.js"></script>
     <script src="../ui/record-peek.js"></script>
   </body>

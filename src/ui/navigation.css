@@ -268,7 +268,6 @@ body[data-section="home"] > .topbar {
   min-height: 44px;
   padding: 0 22px;
   border-radius: 999px;
-  font-weight: 650;
 }
 .signin-skip {
   display: inline-block;

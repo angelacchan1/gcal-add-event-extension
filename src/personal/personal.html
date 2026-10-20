@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="recap.css" />
     <link rel="stylesheet" href="../ui/navigation.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
+    <link rel="stylesheet" href="../ui/typography.css" />
   </head>
   <body>
     <script src="../ui/app-nav.js"></script>
@@ -107,8 +108,10 @@
       <!-- My dashboard while signed out: its own page about what signing in gives you, not the home page. -->
       <section id="dashboard-signin" class="dashboard-signin" aria-labelledby="dashboard-signin-title" hidden>
         <div class="signin-hero">
-          <h1 id="dashboard-signin-title">Your week,<br /><span class="accent">all in one place.</span></h1>
-          <p class="signin-lead">
+          <h1 id="dashboard-signin-title" class="page-title">
+            Your week,<br /><span class="accent">all in one place.</span>
+          </h1>
+          <p class="signin-lead page-lead">
             See everything you've added, plan the week ahead, and get your Semester Wrapped. Sign in with the Google
             account you use for Calendar.
           </p>
@@ -153,8 +156,10 @@
       <section id="overview-view" role="tabpanel" aria-labelledby="tab-overview">
         <section class="product-hero">
           <div class="product-heading">
-            <p class="product-label">Chrome extension</p>
-            <h1><span class="product-wordmark">GCal Add</span> <em class="editorial-word">Event</em></h1>
+            <p class="product-label page-kicker">Chrome extension</p>
+            <h1 class="page-title">
+              <span class="product-wordmark">GCal Add</span> <em class="editorial-word accent">Event</em>
+            </h1>
             <p class="product-free"><strong>No subscription required</strong></p>
             <div class="product-actions">
               <a href="../import/import.html" class="button primary">Capture now</a>
@@ -177,7 +182,7 @@
         </section>
         <section class="capture-showcase" aria-labelledby="capture-title">
           <div class="showcase-heading">
-            <h2 id="capture-title" tabindex="-1">Capture methods</h2>
+            <h2 id="capture-title" class="section-title" tabindex="-1">Capture methods</h2>
           </div>
           <div class="capture-modes" role="group" aria-label="Capture examples">
             <button type="button" data-demo="image" aria-pressed="true">Image</button>
@@ -257,7 +262,7 @@
         </section>
         <section class="account-overview" aria-labelledby="account-overview-title">
           <div class="showcase-heading">
-            <h2 id="account-overview-title">Your account</h2>
+            <h2 id="account-overview-title" class="section-title">Your account</h2>
           </div>
           <div class="account-overview-links">
             <button type="button" data-account-entry>
@@ -275,9 +280,9 @@
       <section id="about-view" class="public-page" role="tabpanel" aria-labelledby="tab-about" hidden>
         <div class="page-intro">
           <img src="../../icons/icon-128.png" alt="" width="72" height="72" />
-          <p class="product-kicker">About GCal Add Event</p>
-          <h1>GCal Add Event</h1>
-          <p>
+          <p class="product-kicker page-kicker">About GCal Add Event</p>
+          <h1 class="page-title">GCal Add Event</h1>
+          <p class="page-lead">
             Plans are everywhere. In messages, on flyers, and on the pages you already browse. Getting them into your
             calendar should feel natural.
           </p>
@@ -285,7 +290,7 @@
         <div class="about-principles">
           <section>
             <span class="principle-number">01</span>
-            <h2>Built around your day.</h2>
+            <h2 class="section-title">Built around your day.</h2>
             <p>
               GCal Add Event turns event text and images into details you can review before opening Google Calendar. You
               keep the final say: review before opening Google Calendar, or explicitly save to your connected Calendar
@@ -294,7 +299,7 @@
           </section>
           <section>
             <span class="principle-number">02</span>
-            <h2>Personal means personal.</h2>
+            <h2 class="section-title">Personal means personal.</h2>
             <p>
               Your dashboard belongs to your verified Google account. Images are processed on your computer. Dashboard
               history contains event dates, categories, and capture methods, not event titles, images, or locations.
@@ -305,7 +310,7 @@
           </section>
           <section>
             <span class="principle-number">03</span>
-            <h2>A companion. Not another calendar.</h2>
+            <h2 class="section-title">A companion. Not another calendar.</h2>
             <p>
               Google Calendar stays your calendar. Your dashboard tracks events sent through this extension; it does not
               read or synchronize your complete Google Calendar.
@@ -319,9 +324,9 @@
       </section>
       <section id="support-view" class="public-page" role="tabpanel" aria-labelledby="tab-support" hidden>
         <div class="page-intro">
-          <p class="product-kicker">GCal Add Event Support</p>
-          <h1>Support</h1>
-          <p>Answers about your account, your events, and your privacy.</p>
+          <p class="product-kicker page-kicker">GCal Add Event Support</p>
+          <h1 class="page-title">Support</h1>
+          <p class="page-lead">Answers about your account, your events, and your privacy.</p>
         </div>
         <div class="support-questions">
           <label class="support-search"
@@ -402,9 +407,11 @@
       <div id="workspace-view" hidden>
         <section class="intro">
           <div>
-            <p class="eyebrow"><span class="workspace-dot"></span><span id="workspace-state">Public workspace</span></p>
-            <h1 id="greeting">Your week, in focus.</h1>
-            <p class="muted" id="workspace-description">A clear space for what's next.</p>
+            <p class="eyebrow page-kicker">
+              <span class="workspace-dot"></span><span id="workspace-state">Public workspace</span>
+            </p>
+            <h1 id="greeting" class="page-title">Your week,<br /><span class="accent">in focus.</span></h1>
+            <p class="muted page-lead" id="workspace-description">A clear space for what's next.</p>
           </div>
           <div class="intro-actions">
             <button id="wrapped-button" class="button wrapped-cta" type="button">Your semester, wrapped</button
@@ -443,7 +450,7 @@
         <section id="planner-view" class="planner" role="tabpanel" aria-labelledby="tab-planner" hidden>
           <div class="section-head">
             <div>
-              <h2 id="planner-title">Your week</h2>
+              <h2 id="planner-title" class="section-title">Your week</h2>
               <p class="muted small" id="week-label"></p>
             </div>
             <div class="week-controls">
@@ -464,7 +471,7 @@
           <div id="category-filter" class="categories" role="group" aria-label="Filter by category"></div>
           <div id="week-grid" class="week-grid" role="group" aria-label="Choose a day"></div>
           <div class="agenda-head">
-            <h3 id="agenda-title">This week's events</h3>
+            <h3 id="agenda-title" class="subsection-title">This week's events</h3>
             <button id="show-week" class="link-button" type="button" hidden>Show full week</button>
           </div>
           <div id="agenda" class="agenda" aria-live="polite"></div>
@@ -472,7 +479,7 @@
         </section>
         <section id="activity-view" class="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
           <div class="section-head">
-            <h2 id="activity-title">Your activity</h2>
+            <h2 id="activity-title" class="section-title">Your activity</h2>
             <div class="range-control" role="group" aria-label="Activity period">
               <button type="button" data-range="7">7 days</button
               ><button type="button" data-range="30" aria-pressed="true">30 days</button>
@@ -481,7 +488,7 @@
           <div class="activity-layout">
             <div><div id="activity-chart" class="chart"></div></div>
             <div class="insights">
-              <h3>Your patterns</h3>
+              <h3 class="subsection-title">Your patterns</h3>
               <p id="capture-insight"></p>
               <p id="category-insight"></p>
               <p id="rhythm-insight"></p>
@@ -490,7 +497,7 @@
           <section class="year" aria-labelledby="year-title">
             <div class="section-head">
               <div>
-                <h3 id="year-title">Your year in events</h3>
+                <h3 id="year-title" class="subsection-title">Your year in events</h3>
                 <p id="year-summary" class="muted small"></p>
               </div>
             </div>
@@ -502,12 +509,12 @@
     </main>
     <footer class="product-footer">
       <div class="footer-group">
-        <h2>Product</h2>
+        <h2 class="page-kicker">Product</h2>
         <a href="#overview">Overview</a><a href="#about">About</a
         ><a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener">GitHub</a>
       </div>
       <div class="footer-group">
-        <h2>Resources</h2>
+        <h2 class="page-kicker">Resources</h2>
         <a href="#support">Support</a><a href="../settings/settings.html">Settings</a
         ><a class="admin-link" href="../dashboard/dashboard.html" hidden>Admin</a
         ><a href="../../site/privacy.html">Privacy</a

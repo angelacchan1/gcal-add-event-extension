@@ -1,6 +1,7 @@
 /*
  * Homepage. Apple-style: huge type, one idea per screen, a pinned scroll story, a bento grid,
- * a black spec sheet, and frosted glass. Black-and-white, with the four Google colors as accents.
+ * a black spec sheet, and frosted glass. Black-and-white, with Google blue as the one accent (the same as the
+ * extension: a headline's highlighted words, the card's stripe, the Wrapped number).
  *
  * Motion only runs when home.js adds `motion` to <html> (it doesn't when the reader prefers reduced
  * motion); without it, every section shows its finished state.
@@ -128,11 +129,9 @@ code {
   font-weight: 600;
   color: var(--muted);
 }
+/* The highlighted words of a headline: Google blue, like the extension's pages. */
 .gradient-text {
-  background: linear-gradient(90deg, var(--blue), var(--red) 38%, var(--yellow) 68%, var(--green));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: light-dark(#1a73e8, #8ab4f8);
 }
 .muted-text {
   color: var(--muted);
@@ -288,10 +287,11 @@ html.motion .stage {
   justify-items: center;
   gap: 14px;
 }
+/* The same page title as the extension's pages. */
 .hero-copy h1 {
-  font-size: clamp(44px, 8.4vw, 112px);
-  font-weight: 750;
-  line-height: 0.98;
+  font-size: clamp(44px, 10vw, 88px);
+  font-weight: 800;
+  line-height: 0.95;
   letter-spacing: -0.055em;
 }
 .hero-sub {
@@ -429,7 +429,7 @@ html.motion .hero-copy {
 .mini-stripe {
   height: 4px;
   margin: 0 -20px 6px;
-  background: linear-gradient(90deg, var(--blue) 0 25%, var(--red) 25% 50%, var(--yellow) 50% 75%, var(--green) 75%);
+  background: #1a73e8; /* the card's stripe: Google blue, like the extension's */
 }
 .mini-label {
   font: 500 11px var(--mono);
@@ -1073,10 +1073,7 @@ html.motion .stage[data-step="0"] .scroll-hint {
   font-weight: 800;
   line-height: 0.9;
   letter-spacing: -0.06em;
-  background: linear-gradient(120deg, var(--blue), var(--red), var(--yellow));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: light-dark(#1a73e8, #8ab4f8);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1154,7 +1151,7 @@ html.motion .stage[data-step="0"] .scroll-hint {
 .play-stripe {
   height: 5px;
   margin: 0 -26px 8px;
-  background: linear-gradient(90deg, var(--blue) 0 25%, var(--red) 25% 50%, var(--yellow) 50% 75%, var(--green) 75%);
+  background: #1a73e8; /* the card's stripe: Google blue, like the extension's */
 }
 .play-label {
   font: 500 12px var(--mono);

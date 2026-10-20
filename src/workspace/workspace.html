@@ -12,17 +12,18 @@
     <link rel="stylesheet" href="../ui/components.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
     <link rel="stylesheet" href="workspace.css" />
+    <link rel="stylesheet" href="../ui/typography.css" />
   </head>
   <body class="ui">
     <script src="../ui/app-nav.js"></script>
     <main class="ui-main">
       <header class="hero">
-        <p class="kicker">On this device</p>
-        <h1>
+        <p class="kicker page-kicker">On this device</p>
+        <h1 class="page-title">
           Saved work
           <span class="accent">&amp; privacy.</span>
         </h1>
-        <p class="lead">
+        <p class="lead page-lead">
           Drafts you haven't finished, what you've saved, and what this extension keeps on your computer.
         </p>
         <div class="hero-actions"><a class="button primary" href="../import/import.html">Add an event</a></div>
@@ -34,12 +35,12 @@
       <p id="status" class="notice-line" role="status" aria-live="polite">Loading saved work…</p>
       <p id="error" class="notice-line error" role="alert" hidden></p>
       <section id="drafts" class="group" aria-labelledby="drafts-title">
-        <h2 id="drafts-title">Unfinished drafts</h2>
+        <h2 id="drafts-title" class="section-title">Unfinished drafts</h2>
         <p class="group-note">Kept on this computer for 7 days. No text or images are sent to our server.</p>
         <div id="draft-list" class="card"></div>
       </section>
       <section id="batches" class="group" aria-labelledby="batches-title">
-        <h2 id="batches-title">Batch progress</h2>
+        <h2 id="batches-title" class="section-title">Batch progress</h2>
         <p class="group-note">
           Resume checks the original event IDs to avoid creating another copy. Recovery requires the same Google
           account.
@@ -47,7 +48,7 @@
         <div id="batch-list" class="card"></div>
       </section>
       <section id="receipts" class="group" aria-labelledby="receipts-title">
-        <h2 id="receipts-title">Save history</h2>
+        <h2 id="receipts-title" class="section-title">Save history</h2>
         <p class="group-note">
           Receipts stay on this device for 30 days. Undo is available for 30 minutes after saving. Opening a Calendar
           tab is not proof of saving.
@@ -55,7 +56,7 @@
         <div id="receipt-list" class="card"></div>
       </section>
       <section id="privacy" class="group" aria-labelledby="privacy-title">
-        <h2 id="privacy-title">Privacy &amp; data</h2>
+        <h2 id="privacy-title" class="section-title">Privacy &amp; data</h2>
         <div class="card">
           <div class="row">
             <div class="row-main">

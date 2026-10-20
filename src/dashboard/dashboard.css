@@ -1,10 +1,4 @@
 /* Admin analytics workspace. Tokens are local to the dashboard. */
-@font-face {
-  font-family: "Plus Jakarta Sans";
-  src: url("../../vendor/fonts/plus-jakarta-sans-latin.woff2") format("woff2");
-  font-weight: 200 800;
-  font-display: swap;
-}
 :root {
   --canvas: light-dark(#f7f8fa, #101114);
   --card-bg: light-dark(#ffffff, #191b20);
@@ -23,7 +17,7 @@
   --amber: light-dark(#b06000, #efc75e);
   --series: light-dark(#1a73e8, #8ab4f8);
   --primary-gradient: #1a73e8;
-  --heading: "Plus Jakarta Sans", var(--font), system-ui, sans-serif;
+  --heading: var(--font), system-ui, sans-serif;
   --body: var(--font), system-ui, sans-serif;
   --shadow-card: none;
   --shadow-card-hover: 0 4px 16px light-dark(#15192312, #00000030);

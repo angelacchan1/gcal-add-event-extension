@@ -114,9 +114,9 @@
     { rootMargin: "-15% 0px -35% 0px", threshold: [0, 0.1, 0.3] }
   );
   const workflow = el("div", { className: "product-workflow", "aria-label": "Event workflow" }, [
-    el("div", {}, [el("h3", {}, ["Capture"]), el("p", {}, ["Text, images, web pages"])]),
-    el("div", {}, [el("h3", {}, ["Review"]), el("p", {}, ["Editable event details"])]),
-    el("div", {}, [el("h3", {}, ["Calendar"]), el("p", {}, ["Confirm and save"])]),
+    el("div", {}, [el("h3", { className: "subsection-title" }, ["Capture"]), el("p", {}, ["Text, images, web pages"])]),
+    el("div", {}, [el("h3", { className: "subsection-title" }, ["Review"]), el("p", {}, ["Editable event details"])]),
+    el("div", {}, [el("h3", { className: "subsection-title" }, ["Calendar"]), el("p", {}, ["Confirm and save"])]),
   ]);
   sectionNav.after(workflow);
   const methods = [
@@ -228,7 +228,11 @@
       setupStatus.textContent = "Couldn't save progress. Try again.";
     }
   }
-  setup.append(el("h2", { id: "setup-title" }, ["Getting started"]), progress, progressLabel);
+  setup.append(
+    el("h2", { id: "setup-title", className: "section-title" }, ["Getting started"]),
+    progress,
+    progressLabel
+  );
   [
     "Pin GCal Add Event in Chrome's Extensions menu",
     "Try capturing text or an image",
@@ -406,7 +410,7 @@
   const rows = el("div", { className: "history-rows", "aria-live": "polite" });
   const rangeStatus = el("p", { role: "alert", className: "history-filter-error", hidden: true });
   const history = el("section", { className: "account-history" }, [
-    el("h2", {}, ["Your history"]),
+    el("h2", { className: "section-title" }, ["Your history"]),
     el("div", { className: "history-controls" }, [search, from, until, resetFilters, exportButton]),
     rangeStatus,
     rows,

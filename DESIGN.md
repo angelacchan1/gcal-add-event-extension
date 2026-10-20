@@ -8,11 +8,25 @@ and one light sky-blue accent for what's selected or in focus.
 
 ## Type
 
-| Role                         | Font               | Style                                                                  |
-| ---------------------------- | ------------------ | ---------------------------------------------------------------------- |
-| Text, titles, buttons        | **Geist**          | 13.5–14px body; titles 22–80px at weight 600 with tight letter-spacing |
-| Small labels, numbers, hints | **Geist Mono**     | 10.5–12px, uppercase, letter-spacing 0.08em, muted color               |
-| Fallback (other alphabets)   | the system UI font | SF Pro on Mac, Segoe UI on Windows                                     |
+| Role                         | Font               | Style                                                    |
+| ---------------------------- | ------------------ | -------------------------------------------------------- |
+| Text, titles, buttons        | **Geist**          | see "One type system" below                              |
+| Small labels, numbers, hints | **Geist Mono**     | 10.5–12px, uppercase, letter-spacing 0.08em, muted color |
+| Fallback (other alphabets)   | the system UI font | SF Pro on Mac, Segoe UI on Windows                       |
+
+**One type system, on every page.** Every extension page (Home, My dashboard, Add event, Saved work, Settings,
+Welcome, the toolbar menu, Admin, Service status), the top bar, and the website use Geist only, at the same sizes,
+set in one place (`src/ui/typography.css`, loaded last on each page) through five classes:
+
+| Class               | Use                                         | Style                                                                       |
+| ------------------- | ------------------------------------------- | --------------------------------------------------------------------------- |
+| `.page-title`       | the page's one title                        | 800, 88px (44px on phones), line-height 0.95, -0.055em; second line in blue |
+| `.page-kicker`      | the small label above a title, footer heads | 600, 13px, uppercase, 0.08em, muted                                         |
+| `.page-lead`        | the line or two under a title               | 400, 19px (17px on phones), line-height 1.45, secondary text                |
+| `.section-title`    | a section's title                           | 750, 22px, -0.03em                                                          |
+| `.subsection-title` | a title inside a section                    | 650, 16px, -0.01em                                                          |
+
+Buttons are 13.5px at 600 everywhere. No page sets a font of its own.
 
 Geist and Geist Mono are free under the SIL Open Font License. They're **bundled inside the extension**
 (`vendor/fonts/`, about 85 KB for Latin and Latin Extended) and the website (`site/assets/fonts/`), so no page
@@ -74,8 +88,8 @@ an accent. To make the button sky blue again, change `primary`, `primaryHover`, 
   large type. It stays put while the page scrolls. The toolbar menu's logo and footer lead to the same places, and the
   privacy page gets the same bar when opened from the extension. A new page adds `src/ui/app-nav.js` (first in
   `<body>`) and `app-nav.css`, and never builds its own way home.
-- **The bar is identical on every page, from its first frame.** It uses the system font (never the page's, which may
-  still be loading) and its own colors. The account is drawn right away from the account the bar last showed (just an
+- **The bar is identical on every page, from its first frame.** It uses the theme's font (Geist, set up in each page's
+  `<head>`) and its own colors. The account is drawn right away from the account the bar last showed (just an
   initial and whether it's an admin, kept on this device), then corrected once the sign-in is read, so nothing pops
   in or shifts. Moving between pages, the bar doesn't fade or move; only the page under it cross-fades.
 - **Search and the account live in the bar, on every page.** Search (⌘K / Ctrl+K) finds every page and action;
@@ -140,8 +154,8 @@ like a phone's settings: each row has a blue icon tile, a title, and one line sa
 setting is a switch, and the whole row flips it. Choices move with the arrow keys, a chip keeps focus after it saves,
 and a problem shows under its own section. On phones the control goes under the words, full width.
 
-**Add event page.** The shared headline ("Turn anything into an event.", a little smaller than other pages' so the
-drop zone stays in view) and a two-column workspace of glass panels: Image, Text, Syllabus, and Calendar file in the
+**Add event page.** The shared page title ("Turn anything into an event.", the same size as every page's) and a
+two-column workspace of glass panels: Image, Text, Syllabus, and Calendar file in the
 shared segmented control on the left, with a drop zone or the text box (Templates is a small menu on its label's
 line); the result on the right. The result panel shows one thing at a time: a placeholder, the event card (with no
 box around it), the syllabus timeline, or "done". Stacked on narrow screens, the empty placeholder is left out.
@@ -152,8 +166,7 @@ otherwise Download .ics). Welcoming and clear about privacy.
 **Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas
 (`#f4f1fa`), with a dark "clay at night" version (`#15121d`) that follows the Auto/Light/Dark setting. Candy accents:
 violet `#7c3aed` (the main color and buttons), pink `#db2777`, sky `#0ea5e9`, emerald `#10b981`, and amber `#f59e0b`,
-with category colors from `theme.js`. **Nunito** (weights up to 900) for headings and numbers, **DM Sans** for text,
-both bundled in `vendor/fonts/`.
+with category colors from `theme.js`. Geist, like every page (see "One type system").
 
 - **Clay physics:** every card has a four-layer shadow (outer depth, top-left highlight, inner bounce light, inner
   rim). Cards float up on hover; buttons lift on hover and squish (`scale(0.92)`) with a pressed-in shadow when
@@ -167,9 +180,10 @@ both bundled in `vendor/fonts/`.
 - Text never goes lighter than `#635f69` (light) or `#a9a3b4` (dark); `tests/dashboard-colors.test.js` checks every
   text and chart color against every background. Gradient text is used only for the giant number.
 
-**Website.** Apple-style: huge type (Geist, 750 weight, tight tracking), one idea per screen, generous space, and
-frosted glass. Black-and-white (light `#fbfbfd` / dark `#000000`, following the system), with the four Google colors
-only in the gradient headline, the spec numbers, and small accents.
+**Website.** Apple-style: huge type (Geist, with page titles the same as the extension's: 800 weight, 88px, tight
+tracking), one idea per screen, generous space, and frosted glass. Black-and-white (light `#fbfbfd` / dark `#000000`,
+following the system), with Google blue as the one accent: the headline's highlighted words, the card's stripe, and
+the Wrapped number. The privacy page uses the same Geist type.
 
 - **Scroll story:** a pinned stage over about four screens. As you scroll, the flyer's details are highlighted, the
   card slides out and fills in field by field, then shrinks into a week view where the event lands on Friday with a

@@ -1,0 +1,73 @@
+/*
+ * One type system for every extension page: Home, My dashboard, Add event, Saved work, Settings, Welcome,
+ * the toolbar menu, Admin, and Service status all use the same font, and their page titles, small labels
+ * above titles, intro lines, section titles, and buttons are the same size everywhere (see DESIGN.md).
+ *
+ * Loaded after each page's own styles. Some pages still carry older, more specific heading rules, so the
+ * classes below mark their type properties !important: this file is the one place these sizes are set.
+ */
+:root {
+  /* The theme's font (Geist, bundled and set up by src/ui/apply-theme.js), never a page's own. */
+  --type-font:
+    "GCal Add Event Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+body {
+  --font: var(--type-font);
+  font-family: var(--type-font);
+}
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* The page's title: one per page, two lines, the second in Google blue (.accent). */
+.page-title {
+  font: 800 clamp(44px, 10vw, 88px) / 0.95 var(--type-font) !important;
+  letter-spacing: -0.055em !important;
+  text-wrap: balance;
+}
+.page-title :is(span, em, strong, b, i) {
+  font: inherit !important;
+  letter-spacing: inherit !important;
+}
+
+/* The small label above a title, and footer column labels. */
+.page-kicker {
+  font: 600 13px / 1.3 var(--type-font) !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* The line or two under a title. */
+.page-lead {
+  max-width: 34em;
+  font: 400 19px / 1.45 var(--type-font) !important;
+  letter-spacing: 0 !important;
+  color: var(--text-secondary);
+}
+
+/* A section's title, and the titles inside it. */
+.section-title {
+  font: 750 22px / 1.25 var(--type-font) !important;
+  letter-spacing: -0.03em !important;
+}
+.subsection-title {
+  font: 650 16px / 1.35 var(--type-font) !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* Buttons read the same on every page. */
+.button {
+  font-family: var(--type-font);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .page-lead {
+    font-size: 17px !important;
+  }
+}

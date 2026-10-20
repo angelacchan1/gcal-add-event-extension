@@ -62,6 +62,16 @@
   }
   // The views that make up "My dashboard" in the global bar (src/ui/app-nav.js); the rest are Home.
   const WORKSPACE_VIEWS = ["planner", "activity"];
+  /**
+   * The page title, two lines like every page's: the second line in Google blue.
+   * @param {string} first
+   * @param {string} second
+   */
+  function setGreeting(first, second) {
+    const title = $("greeting");
+    if (!second) return title.replaceChildren(first.replace(/,$/, "."));
+    title.replaceChildren(`${first} `, document.createElement("br"), el("span", { className: "accent" }, [second]));
+  }
   let signInChecked = false; // true once the saved Google sign-in has been checked
   function selectView(view, addHistory = true) {
     if (!["overview", "about", "support", "planner", "activity"].includes(view)) view = "overview";
@@ -422,7 +432,7 @@
     const real = state.records.filter((r) => !r.sample);
     const chosen = real.filter((r) => state.category === "all" || r.category === state.category);
     const summary = analytics.summarize(real, { now, days: 30 });
-    $("greeting").textContent = state.profile.name ? `${state.profile.name}'s week, in focus.` : "Your week, in focus.";
+    setGreeting(state.profile.name ? `${state.profile.name}'s week,` : "Your week,", "in focus.");
     $("week-count").textContent = String(summary.thisWeek);
     $("week-change").textContent = `${summary.lastWeek} sent last week`;
     $("upcoming-count").textContent = String(analytics.upcoming(real, { now, days: 7 }).length);
@@ -457,7 +467,7 @@
     $("workspace-description").textContent = account
       ? "Your event activity, connected to your Google account."
       : "A clear space for what's next.";
-    if (activeView === "activity") $("greeting").textContent = account ? "Your activity, in focus." : "Your activity.";
+    if (activeView === "activity") setGreeting("Your activity,", account ? "in focus." : "");
     if (!account) {
       ["week-count", "upcoming-count", "top-category", "goal-value"].forEach((id) => ($(id).textContent = "—"));
       $("week-change").textContent = "Account activity";
