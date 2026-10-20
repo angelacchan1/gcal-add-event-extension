@@ -156,8 +156,24 @@
     opacity 200ms,
     transform 200ms;
 }
+/* Not picked (past dates, class topics, or unticked): grayed out but still readable. Fading the whole row
+   would drop its small text below a readable contrast. */
 .timeline-item:has(input[type="checkbox"]:not(:checked)) {
-  opacity: 0.55;
+  border-left-color: var(--hairline-strong);
+  background: var(--surface-muted);
+}
+.timeline-item:has(input[type="checkbox"]:not(:checked)) .item-date {
+  background: var(--surface-sunken);
+}
+.timeline-item:has(input[type="checkbox"]:not(:checked)) .item-date small,
+.timeline-item:has(input[type="checkbox"]:not(:checked)) .kind-pill {
+  color: var(--text-muted);
+}
+.timeline-item:has(input[type="checkbox"]:not(:checked)) .kind-pill {
+  background: var(--surface-sunken);
+}
+.timeline-item:has(input[type="checkbox"]:not(:checked)) .item-title {
+  color: var(--text-secondary);
 }
 .timeline-item:hover {
   transform: translateX(2px);

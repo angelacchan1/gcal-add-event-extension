@@ -146,7 +146,7 @@ shared segmented control on the left, with a drop zone or the text box (Template
 line); the result on the right. The result panel shows one thing at a time: a placeholder, the event card (with no
 box around it), the syllabus timeline, or "done". Stacked on narrow screens, the empty placeholder is left out.
 Syllabus mode widens the right column into a timeline grouped by month, each row color-coded by kind (exam red, quiz
-amber, deadline blue, day off green, lecture gray); its main button is filled (Save to Calendar when connected,
+amber, deadline blue, day off green, lecture gray), and rows not picked turn gray but stay readable; its main button is filled (Save to Calendar when connected,
 otherwise Download .ics). Welcoming and clear about privacy.
 
 **Admin dashboard.** High-fidelity **Claymorphism**: soft, inflatable "clay" surfaces on a pale lavender canvas

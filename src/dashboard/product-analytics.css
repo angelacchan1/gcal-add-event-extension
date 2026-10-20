@@ -310,10 +310,22 @@
   }
 }
 
-/* Chart dates show in full ("Sep 8"); only every few columns has one, so they don't collide. */
+/* Chart dates show in full ("Sep 8"); only every few columns has one, so they don't collide. Each date is
+   centered under its column, the first starts at the chart's left edge and the last ends at its right edge,
+   so a long date ("Oct 19") never pokes past the chart and makes a phone screen scroll sideways. */
 #users-chart .x-axis span,
 #trend-chart .x-axis span {
+  display: flex;
+  justify-content: center;
   overflow: visible;
+}
+#users-chart .x-axis span:first-child,
+#trend-chart .x-axis span:first-child {
+  justify-content: flex-start;
+}
+#users-chart .x-axis span:last-child,
+#trend-chart .x-axis span:last-child {
+  justify-content: flex-end;
 }
 
 /* Overview: six numbers in two even rows of three, under a one-sentence summary. */

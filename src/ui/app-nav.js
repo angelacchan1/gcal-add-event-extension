@@ -593,15 +593,19 @@
   // ---------- Start ----------
 
   /**
-   * A refresh starts at the top of the page. (Chrome would scroll back to where you were, or to a section
-   * named in the address; following a link to a section still goes to it.)
+   * A refresh starts at the top of the page, while Back and Forward still return to where you were.
+   * Only a refresh turns off Chrome's scroll memory, and leaving the page turns it back on (it's kept per
+   * history entry, so leaving it off would also stop Back from restoring this page).
    */
   function startRefreshAtTop() {
-    if ("scrollRestoration" in global.history) global.history.scrollRestoration = "manual";
+    const history = global.history;
+    if (!("scrollRestoration" in history)) return;
+    global.addEventListener("pagehide", () => (history.scrollRestoration = "auto"));
     const [entry] = /** @type {PerformanceNavigationTiming[]} */ (
       global.performance?.getEntriesByType?.("navigation") ?? []
     );
     if (entry?.type !== "reload") return;
+    history.scrollRestoration = "manual";
     const top = () => global.scrollTo(0, 0);
     top();
     document.addEventListener("DOMContentLoaded", top, { once: true });

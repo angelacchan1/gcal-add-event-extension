@@ -201,6 +201,9 @@
     const radios = /** @type {HTMLElement[]} */ ([...group.querySelectorAll('[role="radio"]')]);
     const next = radios[(radios.indexOf(current) + step + radios.length) % radios.length];
     next.focus();
+    // "Save to Calendar" while not connected would open Google's sign-in window: an arrow key only moves
+    // there, and Enter or a click chooses it.
+    if (next.getAttribute("data-mode") === "direct" && !account.connected) return;
     next.click();
   });
 

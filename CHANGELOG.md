@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.10.0 (Unreleased)
+## 0.10.1
+
+- The admin dashboard no longer scrolls sideways on phones when a chart ends on a long date (like "Oct 19").
+- Back and Forward return to where you were scrolled again; only a refresh starts at the top.
+- In Settings, an arrow key onto "Save to Calendar" no longer opens Google's sign-in; Enter or a click chooses it.
+- Syllabus dates you haven't picked (past dates, class topics) are grayed out but stay readable, instead of faded
+  below a readable contrast.
+- Browser tests can run as if it were any date (`E2E_DATE=2026-12-31T23:30:00 npm run test:e2e`).
+
+## 0.10.0
 
 - Clear review, open, and save action names; Direct capture opens Google Calendar without the review card.
 - Local draft recovery, persistent receipts, safe batch recovery, and original-event updates.

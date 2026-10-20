@@ -5,6 +5,9 @@ const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
+    // E2E_DATE=2026-12-31T23:30:00 runs every test as if it were that moment, to catch date-dependent
+    // bugs (month and year ends, the clock change, leap days, long dates like "Oct 19").
+    if (process.env.E2E_DATE) await page.clock.setFixedTime(new Date(process.env.E2E_DATE));
     await page.addInitScript({ path: require.resolve("../../src/lib/recovery-store.js") });
     await page.addInitScript(
       ({ manifest }) => {

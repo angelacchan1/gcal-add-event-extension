@@ -122,7 +122,11 @@ test("an authorized admin can load and refresh private operations after sign-in"
 test("syllabus selections and edited titles can be recovered as an editable draft", async ({ page }) => {
   await page.goto("/src/import/import.html");
   await page.locator("#tab-syllabus").click();
-  await page.locator("#syllabus-text").fill("CS 101\nOctober 22, 2027: Midterm exam\nOctober 29, 2027: Homework due");
+  // Next year's dates, so they're always upcoming (and picked), whatever today is.
+  const year = (await page.evaluate(() => new Date().getFullYear())) + 1;
+  await page
+    .locator("#syllabus-text")
+    .fill(`CS 101\nOctober 22, ${year}: Midterm exam\nOctober 29, ${year}: Homework due`);
   await page.getByRole("button", { name: "Find every date" }).click();
   await expect(page.locator("#timeline .item-title")).toHaveCount(2);
   await page.locator("#timeline .item-title").first().fill("Renamed midterm exam");

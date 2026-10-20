@@ -13,6 +13,14 @@ The runner starts and stops a loopback-only static server. It checks desktop (14
 GitHub Actions installs Chromium and runs these tests alongside unit checks, saving failure screenshots and traces.
 For a locally installed Chrome, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to its executable path.
 
+To check date-dependent behavior (month and year ends, the clock change, leap days, long dates), run every test as
+if it were a given moment. The two refresh and Back tests are skipped then, because a fake clock hides the browser's
+record of how a page was opened.
+
+```bash
+E2E_DATE=2026-12-31T23:30:00 npm run test:e2e
+```
+
 Suites cover public navigation, capture selectors/carousels, Review/Direct walkthroughs and pause, Google login UI,
 cancelled consent, dashboard gates, planner/activity details, account-switch races, templates/ICS export, opt-in
 wrong-read reports, welcome/practice, popup validation, Calendar settings, admin tabs/menus, and site/privacy assets.

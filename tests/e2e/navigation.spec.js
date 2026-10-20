@@ -252,6 +252,8 @@ test.describe("21. Add event: one result at a time, and a card that fits", () =>
 
 test.describe("22. Refresh, and Settings that respond", () => {
   test("a refresh starts at the top of the page", async ({ page }) => {
+    // A fake clock (E2E_DATE) also hides the browser's record of how the page was opened.
+    test.skip(Boolean(process.env.E2E_DATE), "needs the real navigation timing");
     for (const path of ["/src/settings/settings.html", "/src/workspace/workspace.html#receipts"]) {
       await page.goto(path);
       await page.evaluate(() => window.scrollTo(0, 500));
@@ -259,6 +261,30 @@ test.describe("22. Refresh, and Settings that respond", () => {
       await page.waitForLoadState("load");
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     }
+  });
+
+  test("Back still returns to where you were scrolled (only a refresh starts at the top)", async ({ page }) => {
+    test.skip(Boolean(process.env.E2E_DATE), "needs the real navigation timing");
+    await page.goto("/src/settings/settings.html");
+    await page.evaluate(() => window.scrollTo(0, 600));
+    // Clicked like a person would (the test tool's own click first scrolls the sticky bar's link "into view").
+    await page.evaluate(() => /** @type {HTMLElement} */ (document.querySelector('.app-nav [data-nav="add"]')).click());
+    await expect(page).toHaveURL(/import\.html$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/settings\.html$/);
+    await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(600);
+  });
+
+  test("an arrow key onto Save to Calendar doesn't open Google's sign-in", async ({ page }) => {
+    await page.goto("/src/settings/settings.html");
+    await page.getByRole("radio", { name: "Open in Calendar" }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Save to Calendar" })).toBeFocused();
+    await expect(page.getByRole("radio", { name: "Open in Calendar" })).toHaveAttribute("aria-checked", "true");
+    expect(await page.evaluate(() => window.__mock.messages.some((m) => m.type === "CALENDAR_CONNECT"))).toBe(false);
+    // Choosing it on purpose still connects.
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#connection-title")).toContainText("tester@example.com");
   });
 
   test("every row has an icon, on/off settings are switches, and the whole row flips them", async ({ page }) => {
@@ -385,5 +411,25 @@ test.describe("23. One bar, the same on every page", () => {
     await expect(page.locator("#profile-dialog")).toBeVisible();
     await page.locator("#profile-cancel").click();
     await signOut(page);
+  });
+});
+
+test.describe("24. Long dates", () => {
+  test("a long date at the end of a chart never makes the admin dashboard scroll sideways", async ({ page }) => {
+    // "Dec 28" is one of the widest dates; on a phone it used to poke past the chart's right edge.
+    await page.clock.setFixedTime(new Date("2026-12-28T12:00:00"));
+    await page.goto("/src/dashboard/dashboard.html");
+    await page.evaluate(() => {
+      window.__mock.user.role = "admin";
+    });
+    await page.locator(".login-gate button").click();
+    await expect(page.locator("#app")).toBeVisible();
+    await page.locator("#more-button").click();
+    await page.locator("#sample-button").click();
+    for (const tab of ["overview", "users"]) {
+      await page.locator(`#tab-${tab}`).click();
+      await expect(page.locator(`#panel-${tab}`)).toBeVisible();
+      await noOverflow(page);
+    }
   });
 });
