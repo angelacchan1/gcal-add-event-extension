@@ -16,7 +16,8 @@
 (function (global) {
   "use strict";
 
-  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, cardWidgets } = global.SnapCal;
+  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, cardWidgets, eventParser } =
+    global.SnapCal;
   // Optional helpers: pages that don't load them simply don't show those parts.
   const { alternatives, travel, reminders, googleCalendar } = global.SnapCal;
 
@@ -158,7 +159,9 @@
     .notice.info { background: var(--accent-softer); color: var(--on-accent-soft); }
     .notice.good { background: var(--good-bg); color: var(--good-text); }
     .notice.error { background: var(--error-bg); color: var(--error-text); }
-    .notice[hidden] { display: none; }
+    .notice[hidden], .notice.with-icon[hidden] { display: none; }
+    .notice.with-icon { display: flex; gap: 8px; align-items: flex-start; }
+    .notice.with-icon svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
     .checks {
       display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: var(--radius-md);
       background: var(--warn-bg); color: var(--warn-text);
@@ -853,6 +856,11 @@
         source === "highlight"
           ? "Couldn't read the highlighted text. Fill in the details below."
           : "Couldn't find any text in that area. Fill in the details below.";
+      // Text was read, but nothing in it resembles an event or a plan.
+      const noEventFound = foundText && !drafts.some(eventParser.looksLikeEvent);
+      const noEventMessage = `No event found. The ${
+        source === "highlight" ? "highlighted text" : "text"
+      } doesn't look like an event. Fill in the details below, or try capturing the event again.`;
 
       const field = (label, control, className = "field") =>
         el("label", { className }, [el("span", { className: "label" }, [label]), control]);
@@ -879,8 +887,15 @@
         fields.startTime.classList.remove("unsure");
       });
 
+      const noEventNotice = noEventFound
+        ? el("p", { className: "notice error with-icon", role: "alert" }, [
+            svgIcon(ALERT_ICON),
+            el("span", {}, [noEventMessage]),
+          ])
+        : null;
       const form = el("form", { noValidate: true }, [
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
+        noEventNotice,
         readFromImage
           ? el("p", { className: "notice info" }, ["Read from the image. Double-check the details."])
           : null,
@@ -1062,12 +1077,15 @@
       }
 
       function updateWarnings() {
-        const warnings = currentWarnings();
+        const currentEvent = { ...events[index], ...readEvent() };
+        if (noEventNotice) noEventNotice.hidden = eventParser.looksLikeEvent(currentEvent);
+        const warnings = currentWarnings(currentEvent);
         checksList.replaceChildren(
           el("li", { className: "checks-title" }, ["Check before adding"]),
           ...warnings.map((warning) => el("li", {}, [svgIcon(ALERT_ICON), el("span", {}, [warning.message])]))
         );
-        checksList.hidden = warnings.length === 0;
+        // "No event found" already says what's missing, until the user starts filling in the card.
+        checksList.hidden = warnings.length === 0 || (noEventFound && editedFields.size === 0);
         submitButton.textContent = oneClick ? "Save to Calendar" : "Open in Calendar";
         const fieldsWithWarnings = new Set(warnings.map((warning) => warning.field));
         fields.title.setAttribute("aria-invalid", String(fieldsWithWarnings.has("title")));

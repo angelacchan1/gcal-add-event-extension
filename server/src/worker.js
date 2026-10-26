@@ -18,6 +18,7 @@
 import { authenticate, requireAdmin, AuthError } from "./google-auth.js";
 import { recordStatus, flushStatus, readOperations } from "./operations.js";
 import { allowRequest, connectionKey, limited } from "./rate-limit.js";
+import { validateInput, reserveAiRequest, generatePlan } from "./ai-assistant.js";
 
 // A version 4 UUID, which is what crypto.randomUUID() makes in the extension.
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -441,6 +442,7 @@ export async function readStats(db, now, rawFilters = {}) {
  */
 export async function pruneOldRows(db, now) {
   await db.prepare("DELETE FROM daily WHERE day < ?").bind(daysBefore(now, RETENTION_DAYS)).run();
+  await db.prepare("DELETE FROM ai_daily_usage WHERE day < ?").bind(daysBefore(now, 7)).run();
 }
 
 /**
@@ -601,10 +603,43 @@ const worker = {
     if (request.method === "OPTIONS") return empty(204);
     try {
       if (
-        ["/v1/auth/me", "/v1/me/events", "/v1/stats", "/v1/ops", "/v1/health", "/v1/service-status"].includes(pathname)
+        [
+          "/v1/auth/me",
+          "/v1/me/events",
+          "/v1/stats",
+          "/v1/ops",
+          "/v1/health",
+          "/v1/service-status",
+          "/v1/ai/plan",
+        ].includes(pathname)
       ) {
         const connection = await connectionKey(request);
         if (connection && (await limited(env.REQUEST_LIMITER, `auth:${connection}`, 600))) return tooMany();
+      }
+      if (pathname === "/v1/ai/plan" && request.method === "POST") {
+        const user = await authenticate(request, env);
+        const allowed = String(env.AI_ALLOWED_EMAILS || "")
+          .split(",")
+          .map((email) => email.trim().toLowerCase())
+          .filter(Boolean);
+        if (allowed.length && !allowed.includes(user.email.toLowerCase()))
+          throw new AuthError(
+            "AI assistance is currently in a limited preview. Local import is available to everyone.",
+            403
+          );
+        if (await limited(env.AI_LIMITER, `ai:${user.id}`, 5)) return tooMany();
+        if (!env.GEMINI_API_KEY)
+          throw new AuthError("AI assistance is not enabled on this server yet. Local import is still available.", 503);
+        let body;
+        try {
+          body = JSON.parse(await readLimitedBody(request, 90000));
+        } catch (error) {
+          if (error instanceof AuthError) throw error;
+          throw new AuthError("Not valid JSON.", 400);
+        }
+        const input = validateInput(body);
+        await reserveAiRequest(env.DB, user.id, env);
+        return json(await generatePlan(input, env));
       }
       if (pathname === "/v1/ops" && request.method === "GET") {
         const user = await authenticate(request, env);

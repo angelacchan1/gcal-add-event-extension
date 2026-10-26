@@ -64,6 +64,12 @@ The image/text import page includes local saved templates and **Export .ics**. S
 reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions, with or without the card;
 its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
 
+### Optional AI assistant
+
+The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and locally extracted text from PDFs/images. Explicit cloud-processing consent is required before selected text is sent through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Local import remains available without AI.
+
+The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [AI_ASSISTANT_SETUP.md](AI_ASSISTANT_SETUP.md) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
+
 ### Recovery and import tools
 
 **Settings → Saved work & privacy** collects unfinished drafts, batch progress, persistent receipts, Undo, and local data controls. Drafts and batch journals expire after 7 days (cleaned on next use); receipts expire after 30 days. These contain parsed event details on this device, not on the dashboard server. Draft recovery can be disabled; save journals and receipts still remain locally for safe recovery and Undo until deleted or expired. Opening a Calendar tab produces an **Opened** receipt, never a false save confirmation.
@@ -637,8 +643,7 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
   Direct requires an event name and valid date, and optionally a start time.
 - **Privacy by design.** Analytics keep only dates, categories, and capture types. Duplicate checks and learned
   categories use salted fingerprints. Signed-in dashboard records store dates, categories, and capture methods
-  under the verified Google account ID. Event titles, locations, source text, and images are not sent to the dashboard
-  server. Google receives event details when Calendar opens. Anonymous usage counting is optional and separate.
+  under the verified Google account ID. Ordinary local capture does not send event titles, locations, source text, or images to the dashboard server. Optional AI assistance sends only the text explicitly approved by the user through that server to Gemini; AI prompts and proposals are not stored in our database. Google receives event details when Calendar opens. Anonymous usage counting is optional and separate.
 - **OCR stays on the device.** Tesseract.js and its English model ship inside the extension (about 7 MB).
 - **Safe rendering.** Page text is only set via `textContent` / `value`, never `innerHTML`. UI lives in a closed shadow
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.

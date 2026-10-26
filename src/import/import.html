@@ -4,7 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Add event · GCal Add Event</title>
-    <link rel="icon" href="../../icons/icon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="../../icons/logo.svg?v=2" />
+    <link rel="icon" href="../../icons/icon-32.png?v=2" />
     <script src="../lib/settings.js"></script>
     <script src="../ui/theme.js"></script>
     <script src="../ui/apply-theme.js"></script>
@@ -16,6 +17,9 @@
     <link rel="stylesheet" href="../ui/interface-polish.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
     <link rel="stylesheet" href="../ui/typography.css" />
+    <link rel="stylesheet" href="assistant.css" />
+    <script src="assistant-embed.js"></script>
+    <link rel="stylesheet" href="assistant-embed.css" />
   </head>
   <body class="ui">
     <script src="../ui/app-nav.js"></script>
@@ -44,6 +48,9 @@
             </button>
             <button id="tab-ics" role="tab" type="button" aria-selected="false" aria-controls="ics-pane">
               Calendar file
+            </button>
+            <button id="tab-ai" role="tab" type="button" aria-selected="false" aria-controls="ai-pane">
+              AI assistant
             </button>
           </div>
 
@@ -150,6 +157,8 @@
             </form>
             <p id="syllabus-status" class="status" role="status"></p>
           </div>
+
+          <div id="ai-pane" role="tabpanel" aria-labelledby="tab-ai" hidden></div>
 
           <p id="input-error" class="message error" role="alert" hidden></p>
           <button id="retry-image" class="button ghost" type="button" hidden>Retry image reading</button>
@@ -262,6 +271,9 @@
     <script src="../content/event-panel.js"></script>
     <script src="syllabus-mode.js"></script>
     <script src="../lib/practice-event.js"></script>
+    <script src="../lib/auth-config.js"></script>
+    <script src="../lib/google-auth.js"></script>
     <script src="import.js"></script>
+    <script src="assistant.js"></script>
   </body>
 </html>

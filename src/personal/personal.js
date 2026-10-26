@@ -71,6 +71,9 @@
     viewTransition?.skipTransition();
     if (!arrived || motionOff() || !document.startViewTransition) return update();
     viewTransition = document.startViewTransition(update);
+    // Skipping a transition (a quick second switch) rejects its promises; that's expected, not an error.
+    viewTransition.ready.catch(() => {});
+    viewTransition.finished.catch(() => {});
   }
   // The views that make up "My dashboard" in the global bar (src/ui/app-nav.js); the rest are Home.
   const WORKSPACE_VIEWS = ["planner", "activity"];

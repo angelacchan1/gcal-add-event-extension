@@ -117,7 +117,9 @@
     // straight away (only while Google Calendar is connected; otherwise the card shows instead).
     const after = calendar.preferences?.afterCapture ?? "card";
     if (after === "open" || (after === "save" && calendar.connected)) {
-      await addWithoutCard(drafts, { source, save: after === "save", calendar, theme });
+      // Text was read, but nothing in it resembles an event or a plan.
+      const noEventFound = Boolean(text) && !usedPageData && !drafts.some(SnapCal.eventParser.looksLikeEvent);
+      await addWithoutCard(drafts, { source, save: after === "save", calendar, theme, noEventFound });
       return;
     }
     await SnapCal.eventPanel.openEventPanel(drafts, {
@@ -154,16 +156,21 @@
   /**
    * Adds the captured events without the card (Settings → After a capture): a filled-in Calendar tab for
    * each, or saved straight to the connected calendar, with the reminders and travel block the card would
-   * add, and Undo. Without a title and a valid date, nothing opens; a short note says so.
+   * add, and Undo. Without a title and a valid date, or when the text isn't an event, nothing opens;
+   * a short note says so.
    * @param {any[]} drafts
-   * @param {{ source: string, save: boolean, calendar: any, theme: string }} options
+   * @param {{ source: string, save: boolean, calendar: any, theme: string, noEventFound?: boolean }} options
    */
-  async function addWithoutCard(drafts, { source, save, calendar, theme }) {
+  async function addWithoutCard(drafts, { source, save, calendar, theme, noEventFound = false }) {
     const notify = (/** @type {string} */ message) => {
       if (!message || !isLatestRun()) return;
       const notice = progress.showProgress(message, { theme, loading: false });
       setTimeout(() => notice.close(), 6500);
     };
+    if (noEventFound) {
+      notify("No event found. The captured text doesn't look like an event. Try selecting the event again.");
+      return;
+    }
     if (!drafts.length || !drafts.every(SnapCal.calendarUrl.canOpenDirectly)) {
       notify(
         "This needs an event name and a valid date. Capture text with both, or choose “Show the card” in Settings."

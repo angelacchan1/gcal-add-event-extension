@@ -98,10 +98,14 @@
     if (retryImage) readImage(retryImage);
   });
 
-  const TABS = ["image", "text", "syllabus", "ics"];
+  const TABS = ["image", "text", "syllabus", "ics", "ai"];
 
-  /** @param {"image"|"text"|"syllabus"|"ics"} name */
+  /** @param {"image"|"text"|"syllabus"|"ics"|"ai"} name */
   function selectTab(name) {
+    if (name === "ai" && new URLSearchParams(location.search).get("assistant") !== "widget") {
+      document.dispatchEvent(new Event("open-ai-assistant"));
+      return;
+    }
     const changed = activeTab() !== name;
     for (const tab of TABS) {
       $(`tab-${tab}`).setAttribute("aria-selected", String(tab === name));
@@ -354,7 +358,7 @@
     event.target.value = "";
     if (file) importIcs(file);
   });
-  async function showRecovered(events, recoveryId) {
+  async function showRecovered(events, recoveryId, expectedOwner = null) {
     const revision = ++reviewRevision;
     const [calendar, drafts, theme] = await Promise.all([
       calendarActions.calendarStatus(),
@@ -362,6 +366,7 @@
       calendarActions.loadTheme(),
     ]);
     if (revision !== reviewRevision) return;
+    if (expectedOwner && (await globalThis.SnapCal.googleAuth.session())?.user.id !== expectedOwner) return;
     const syllabusOpen = !$("syllabus-review").hidden;
     $("syllabus-review").hidden = true;
     $("placeholder").hidden = true;
@@ -388,6 +393,26 @@
     }
   }
 
+  document.addEventListener("ai-review", (event) => {
+    const drafts = /** @type {CustomEvent} */ (event).detail;
+    if (
+      !Array.isArray(drafts) ||
+      !drafts.length ||
+      drafts.length > 20 ||
+      drafts.some((draft) => !calendarActions || !globalThis.SnapCal.calendarUrl.canOpenDirectly(draft))
+    )
+      return;
+    document.querySelector(".workspace").classList.remove("ai-active");
+    globalThis.SnapCal.googleAuth
+      .session()
+      .then((session) => {
+        if (!session || document.getElementById("ai-pane").hidden) return;
+        return showRecovered(drafts, null, session.user.id);
+      })
+      .catch((error) => showError(error.message))
+      .finally(() => document.dispatchEvent(new Event("ai-review-closed")));
+  });
+
   /** @param {string} text */
   async function readText(text) {
     setStatus("");
@@ -401,13 +426,14 @@
 
   // ---------- Input ----------
 
-  for (const [index, name] of TABS.entries()) {
+  for (const name of TABS) {
     $(`tab-${name}`).addEventListener("click", () => selectTab(/** @type {any} */ (name)));
     $(`tab-${name}`).addEventListener("keydown", (event) => {
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       if (!step) return;
       event.preventDefault();
-      const next = TABS[(index + step + TABS.length) % TABS.length];
+      const visibleTabs = TABS.filter((tab) => getComputedStyle($(`tab-${tab}`)).display !== "none");
+      const next = visibleTabs[(visibleTabs.indexOf(name) + step + visibleTabs.length) % visibleTabs.length];
       selectTab(/** @type {any} */ (next));
       $(`tab-${next}`).focus({ preventScroll: true });
     });

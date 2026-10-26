@@ -1,0 +1,401 @@
+/* An optional cloud assistant. All proposals enter the existing editable review flow. */
+(function () {
+  "use strict";
+  const {
+    dom: { el },
+    googleAuth: auth,
+    dateParser: dates,
+    timeZones,
+    calendarUrl,
+  } = globalThis.SnapCal;
+  const pane = document.getElementById("ai-pane");
+  const composer = el("form", { className: "ai-composer", noValidate: true });
+  const modes = el("div", { className: "ai-tasks", role: "group", "aria-label": "Assistant task" });
+  const input = el("textarea", {
+    id: "ai-source",
+    rows: document.documentElement.classList.contains("assistant-embedded") ? 4 : 8,
+    maxLength: 20000,
+    placeholder: "Paste event details, a syllabus, or an exam date and the study sessions you’d like to plan…",
+  });
+  const count = el("span", { className: "ai-count" }, ["0 / 20,000"]);
+  const consent = el("input", { id: "ai-consent", type: "checkbox" });
+  const generate = el("button", { type: "submit", className: "button primary ai-generate" }, ["Generate proposal"]);
+  const cancel = el("button", { type: "button", className: "button ghost", hidden: true }, ["Cancel"]);
+  const login = el("button", { type: "button", className: "button ghost ai-login" }, ["Sign in for AI"]);
+  const status = el("p", { className: "ai-status", role: "status", "aria-live": "polite", "aria-atomic": "true" });
+  const error = el("p", { className: "ai-error", role: "alert", hidden: true });
+  const results = el("section", { className: "ai-results", hidden: true, "aria-labelledby": "ai-results-title" });
+  const attachment = el("input", { type: "file", accept: "application/pdf,image/*,.txt", id: "ai-file" });
+  const review = el("button", { type: "button", className: "button primary", disabled: true }, [
+    "Review selected events",
+  ]);
+  const local = el("button", { type: "button", className: "button ghost" }, ["Use local import instead"]);
+  let mode = "extract",
+    revision = 0,
+    controller = null,
+    events = [],
+    accountId = null,
+    reviewing = false;
+  const selected = new Set();
+  const workspace = document.querySelector(".workspace");
+  function layout() {
+    workspace.classList.toggle("ai-active", !pane.hidden && !reviewing);
+    workspace.classList.toggle("ai-reviewing", reviewing);
+  }
+  layout();
+  function invalidate(clear = false) {
+    revision++;
+    controller?.abort();
+    controller = null;
+    events = [];
+    selected.clear();
+    results.hidden = true;
+    results.replaceChildren();
+    hint.hidden = false;
+    review.disabled = true;
+    composer.setAttribute("aria-busy", "false");
+    generate.disabled = false;
+    attachment.disabled = false;
+    cancel.hidden = true;
+    generate.textContent = "Generate proposal";
+    error.hidden = true;
+    status.textContent = "";
+    if (clear) {
+      input.value = "";
+      consent.checked = false;
+      count.textContent = "0 / 20,000";
+    }
+  }
+  for (const [value, label] of [
+    ["extract", "Find events"],
+    ["study", "Plan study time"],
+    ["clarify", "Check details"],
+  ]) {
+    const button = el("button", { type: "button", "aria-pressed": String(mode === value) }, [label]);
+    button.addEventListener("click", () => {
+      invalidate();
+      mode = value;
+      consent.checked = false;
+      modes.querySelectorAll("button").forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
+    });
+    modes.append(button);
+  }
+  composer.append(
+    el("div", { className: "ai-source-label" }, [
+      el("label", { htmlFor: input.id }, ["What would you like to plan?"]),
+      count,
+    ]),
+    input,
+    el("details", { className: "ai-attachment" }, [
+      el("summary", {}, ["Attach a PDF, image, or text file"]),
+      el("label", { htmlFor: attachment.id }, ["Read a file on this device first"]),
+      attachment,
+      el("p", { className: "muted" }, [
+        "Review the extracted text above before sending it to AI. Files are not uploaded.",
+      ]),
+    ]),
+    el("label", { className: "ai-consent", htmlFor: consent.id }, [
+      consent,
+      el("span", {}, [
+        "Send this text and task through the extension’s server to Google Gemini. AI may make mistakes; I’ll review the proposal.",
+      ]),
+    ]),
+    el("div", { className: "ai-actions" }, [generate, cancel, login]),
+    status,
+    error,
+    el("p", { className: "ai-privacy" }, [
+      "Cloud processing is optional. Requests are not saved by our server. ",
+      el("a", { href: "../../site/privacy.html#ai", target: "_blank", rel: "noopener" }, ["How AI uses your data"]),
+    ])
+  );
+  const hint = el("aside", { className: "ai-plan-hint", "aria-label": "Your proposal" }, [
+    el("span", { className: "ai-hint-icon", "aria-hidden": "true" }, ["✦"]),
+    el("h3", { className: "subsection-title" }, ["A little context. A clearer plan."]),
+    el("p", {}, ["Your event proposals appear here. You choose what to review, edit, and save."]),
+    el("ol", {}, [
+      el("li", {}, ["Share the details you choose"]),
+      el("li", {}, ["Check dates and assumptions"]),
+      el("li", {}, ["Review before adding to Calendar"]),
+    ]),
+  ]);
+  pane.append(
+    el("div", { className: "ai-heading" }, [
+      el("span", { className: "ai-mark", "aria-hidden": "true" }, ["✦"]),
+      el("div", {}, [
+        el("p", { className: "ai-eyebrow" }, ["AI ASSISTANT · OPTIONAL"]),
+        el("h2", { className: "section-title" }, ["From a thought to a plan."]),
+        el("p", { className: "ai-intro" }, [
+          "Find the dates. Shape your study time. Review every detail before saving.",
+        ]),
+      ]),
+    ]),
+    modes,
+    composer,
+    results,
+    hint,
+    local
+  );
+  async function syncAccount() {
+    const session = await auth.session();
+    const next = session?.user?.id || null;
+    if (next !== accountId) {
+      if (reviewing) globalThis.SnapCal.eventPanel.closeOpenPanel();
+      invalidate(accountId !== null);
+      accountId = next;
+    }
+    login.hidden = Boolean(next);
+  }
+  login.addEventListener("click", async () => {
+    login.disabled = true;
+    try {
+      await auth.signIn();
+      await syncAccount();
+      status.textContent = "Signed in. Your text is ready when you are.";
+    } catch (failure) {
+      error.hidden = false;
+      error.textContent = failure.message;
+    } finally {
+      login.disabled = false;
+    }
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === "session" && changes.googleDashboardSession) syncAccount().catch(() => invalidate(true));
+  });
+  syncAccount().catch(() => {
+    login.hidden = false;
+  });
+  input.addEventListener("input", () => {
+    invalidate();
+    consent.checked = false;
+    count.textContent = `${input.value.length.toLocaleString()} / 20,000`;
+  });
+  cancel.addEventListener("click", () => {
+    invalidate();
+    status.textContent = "Cancelled. Your text is still here.";
+  });
+  local.addEventListener("click", () => {
+    invalidate();
+    /** @type {HTMLTextAreaElement} */ (document.getElementById("text-input")).value = input.value;
+    document.getElementById("tab-text").click();
+  });
+  attachment.addEventListener("change", async () => {
+    const file = /** @type {HTMLInputElement} */ (attachment).files?.[0];
+    if (!file) return;
+    invalidate();
+    consent.checked = false;
+    const current = revision;
+    generate.disabled = true;
+    attachment.disabled = true;
+    cancel.hidden = false;
+    status.textContent = "Reading the file on your device…";
+    try {
+      if (file.size > 25 * 1024 * 1024) throw new Error("Choose a file smaller than 25 MB.");
+      let text;
+      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name))
+        text = (
+          await globalThis.SnapCal.pdfText.readPdf(file, {
+            onScannedPage: async (data) => globalThis.SnapCal.calendarActions.readTextInImage(data, 20),
+          })
+        ).text;
+      else if (globalThis.SnapCal.imageInput.isImageFile(file))
+        text = await globalThis.SnapCal.calendarActions.readTextInImage(
+          await globalThis.SnapCal.imageInput.toDataUrl(file),
+          20
+        );
+      else if (file.type.startsWith("text/") || /\.txt$/i.test(file.name)) text = await file.text();
+      else throw new Error("Choose a PDF, image, or .txt file.");
+      if (current !== revision) return;
+      if (text.length > 20000)
+        throw new Error("This file contains more than 20,000 characters. Paste the relevant section instead.");
+      input.value = text;
+      count.textContent = `${text.length.toLocaleString()} / 20,000`;
+      status.textContent = text.trim()
+        ? "Text extracted locally. Check it, then choose whether to send it to AI."
+        : "No readable text found. Try another file or paste the details.";
+    } catch (failure) {
+      if (current === revision) {
+        error.hidden = false;
+        error.textContent = failure.message;
+      }
+    } finally {
+      if (current === revision) {
+        generate.disabled = false;
+        attachment.disabled = false;
+        cancel.hidden = true;
+        /** @type {HTMLInputElement} */ (attachment).value = "";
+      }
+    }
+  });
+  function render(plan) {
+    hint.hidden = true;
+    results.hidden = false;
+    results.replaceChildren(
+      el("p", { className: "ai-eyebrow" }, ["PROPOSAL · NOTHING SAVED"]),
+      el("h3", { id: "ai-results-title", className: "subsection-title" }, ["Your plan, ready to review"]),
+      el("p", { className: "ai-summary" }, [plan.summary])
+    );
+    if (plan.questions.length)
+      results.append(
+        el("div", { className: "ai-questions" }, [
+          el("strong", {}, ["A little more detail would help"]),
+          el(
+            "ul",
+            {},
+            plan.questions.map((question) => el("li", {}, [question]))
+          ),
+          el("p", {}, ["Add your answers above, agree to send the revised text, then generate again."]),
+        ])
+      );
+    const list = el("div", { className: "ai-event-list" });
+    events.forEach((event, index) => {
+      const pick = el("input", { type: "checkbox", checked: true, "aria-label": `Include ${event.title}` });
+      selected.add(index);
+      pick.addEventListener("change", () => {
+        if (pick.checked) selected.add(index);
+        else selected.delete(index);
+        review.disabled = !selected.size;
+        review.textContent = `Review ${selected.size} ${selected.size === 1 ? "event" : "events"}`;
+      });
+      list.append(
+        el("label", { className: "ai-event" }, [
+          pick,
+          el("div", {}, [
+            el("strong", {}, [event.title]),
+            el("p", {}, [
+              `${event.date} · ${event.allDay ? "All day" : `${event.startTime}–${event.endTime}`} · ${event.location || "No location"}`,
+            ]),
+          ]),
+          el("span", { className: "ai-draft-badge" }, ["Draft"]),
+        ])
+      );
+    });
+    results.append(list);
+    review.disabled = !events.length;
+    review.textContent = `Review ${events.length} ${events.length === 1 ? "event" : "events"}`;
+    if (events.length) results.append(review);
+  }
+  composer.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (controller || generate.disabled) return;
+    if (!input.value.trim()) {
+      error.hidden = false;
+      error.textContent = "Add the event details first.";
+      input.focus();
+      return;
+    }
+    if (!consent.checked) {
+      error.hidden = false;
+      error.textContent = "Agree to cloud processing before generating a proposal.";
+      consent.focus();
+      return;
+    }
+    const pending = revision;
+    generate.disabled = true;
+    const session = await auth.session().catch(() => null);
+    if (pending !== revision || pane.hidden) return;
+    if (!session) {
+      generate.disabled = false;
+      error.hidden = false;
+      error.textContent = "Sign in with Google to use AI. Local import works without sign-in.";
+      login.focus();
+      return;
+    }
+    invalidate();
+    const current = revision,
+      owner = session.user.id;
+    controller = new AbortController();
+    generate.disabled = true;
+    attachment.disabled = true;
+    cancel.hidden = false;
+    composer.setAttribute("aria-busy", "true");
+    generate.textContent = "Planning…";
+    status.textContent = "Preparing your proposal. Nothing will be saved automatically.";
+    try {
+      const plan = await auth.api("/v1/ai/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+        body: JSON.stringify({
+          mode,
+          text: input.value,
+          today: dates.formatIsoDate(new Date()),
+          timeZone: timeZones.browserTimeZone(),
+          consent: true,
+        }),
+      });
+      if (current !== revision || (await auth.session())?.user.id !== owner) return;
+      if (
+        !plan ||
+        typeof plan.summary !== "string" ||
+        !Array.isArray(plan.questions) ||
+        plan.questions.some((q) => typeof q !== "string") ||
+        !Array.isArray(plan.events) ||
+        plan.events.length > 20
+      )
+        throw new Error("AI returned an incomplete proposal. Try again.");
+      events = plan.events.map((draft) => {
+        const clean = {
+          title: String(draft.title || "").slice(0, 500),
+          date: draft.date,
+          endDate: draft.endDate,
+          startTime: draft.startTime,
+          endTime: draft.endTime,
+          allDay: draft.allDay === true,
+          location: String(draft.location || "").slice(0, 500),
+          details: String(draft.details || "").slice(0, 3000),
+          timeZone: draft.timeZone || timeZones.browserTimeZone(),
+          checks: [{ field: "title", message: "AI suggestion: verify all details before saving." }],
+        };
+        if (!calendarUrl.canOpenDirectly(clean) || calendarUrl.checkEvent(clean).length)
+          throw new Error("AI returned event details that need clarification. Refine your request and try again.");
+        return clean;
+      });
+      render(plan);
+      status.textContent = events.length
+        ? `${events.length} draft ${events.length === 1 ? "event" : "events"} proposed. Review before saving.`
+        : "Add the missing details above to continue.";
+    } catch (failure) {
+      if (current === revision) {
+        events = [];
+        selected.clear();
+        results.hidden = true;
+        error.hidden = false;
+        error.textContent = failure.message || "AI couldn’t respond. Your text is still here.";
+        status.textContent = "";
+      }
+    } finally {
+      if (current === revision) {
+        controller = null;
+        generate.disabled = false;
+        attachment.disabled = false;
+        cancel.hidden = true;
+        generate.textContent = "Generate proposal";
+        composer.setAttribute("aria-busy", "false");
+      }
+    }
+  });
+  review.addEventListener("click", () => {
+    const picked = events.filter((_, index) => selected.has(index));
+    if (picked.length) {
+      reviewing = true;
+      review.disabled = true;
+      layout();
+      document.dispatchEvent(new CustomEvent("ai-review", { detail: picked }));
+    }
+  });
+  document.addEventListener("ai-review-closed", () => {
+    reviewing = false;
+    review.disabled = !selected.size;
+    layout();
+  });
+  consent.addEventListener("change", () => {
+    if (!consent.checked && controller) invalidate();
+  });
+  new MutationObserver(() => {
+    if (pane.hidden) {
+      invalidate();
+      reviewing = false;
+    }
+    layout();
+  }).observe(pane, { attributes: true, attributeFilter: ["hidden"] });
+})();

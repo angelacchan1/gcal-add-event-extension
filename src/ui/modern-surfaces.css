@@ -32,8 +32,8 @@
   gap: 8px;
 }
 .list-layout-options button[aria-pressed="true"] {
-  background: light-dark(#e8f0fe, #183358);
-  border-color: #4285f4;
+  background: var(--brand-soft);
+  border-color: var(--brand);
 }
 .saved-work-tools {
   display: grid;
@@ -119,10 +119,10 @@
     border-color 160ms ease;
 }
 .saved-work-tools button:hover {
-  border-color: #4285f4;
+  border-color: var(--brand);
 }
 .saved-work-tools :focus-visible {
-  outline: 3px solid #4285f4;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 @media (max-width: 700px) {
@@ -161,7 +161,7 @@
   border-color: var(--field-border);
 }
 .history-row:focus-visible {
-  outline: 3px solid #4285f4;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 @media (prefers-reduced-transparency: reduce) {

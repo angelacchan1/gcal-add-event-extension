@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const calendarUrl = require("../src/lib/calendar-url.js");
+const { looksLikeEvent } = require("../src/lib/event-parser.js");
 const script = fs.readFileSync(require.resolve("../src/content/main.js"), "utf8");
 
 /**
@@ -24,7 +25,7 @@ async function capture(
     pendingRequest: { mode: "highlight", fromFrame: true, selectionText: "Event" },
     calendarUrl,
     travel: { looksOffCampus: (location) => /street|avenue|\d+ /i.test(location) },
-    eventParser: { parseEvents: () => [draft] },
+    eventParser: { parseEvents: () => [draft], looksLikeEvent },
     pageEvents: { collectPageEvents: () => ({ jsonLd: [], microdata: [] }) },
     structuredData: {
       eventsFromStructuredData: () => [],
@@ -105,6 +106,18 @@ test("skipping the card without a date shows a message, never a card", async () 
   assert.equal(result.cards, 0);
   assert.equal(result.sent, 0);
   assert.match(result.messages[0], /valid date/);
+});
+test("skipping the card for text with no sign of an event says no event was found", async () => {
+  const result = await capture({
+    title: "Hello the grass is green",
+    date: "",
+    startTime: "",
+    repeat: null,
+    checks: [],
+  });
+  assert.equal(result.cards, 0);
+  assert.equal(result.sent, 0);
+  assert.match(result.messages[0], /No event found/);
 });
 test("a Calendar failure never falls back to the edit card", async () => {
   const result = await capture(meeting, { fail: true });

@@ -6,7 +6,8 @@
     <title>Privacy · GCal Add Event</title>
     <meta name="description" content="What GCal Add Event reads, what it stores, and what it never does." />
     <meta name="theme-color" content="#0a0c0e" />
-    <link rel="icon" href="assets/icon-32.png" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg?v=2" />
+    <link rel="icon" href="assets/icon-32.png?v=2" />
     <link rel="stylesheet" href="site.css" />
     <script src="extension-nav.js"></script>
   </head>
@@ -24,21 +25,41 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 8, 2026 · applies to version 0.10</p>
+      <p class="updated">Last updated October 20, 2026 · applies to version 0.10</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
           Capturing an event does not require an account. Dashboards require Google sign-in. Images and PDFs are read on
           your computer. While signed in, event dates, categories, and capture methods are stored on the dashboard
-          server under your Google account ID. Event titles, text, locations, and images are not sent to that server. If
-          you turn on one-click add, the extension talks to Google Calendar directly, from your browser. The separate
-          anonymous usage count can be turned off. Parsed drafts, save receipts and batch recovery now stay locally in
-          this Chrome profile for recovery; they can be deleted in Saved work & privacy. Images are not stored in
-          recovery.
+          server under your Google account ID. Ordinary local capture does not send event titles, text, locations, or
+          images to that server. Optional AI assistance sends only the text you explicitly choose to submit through the
+          server to Google Gemini. If you turn on one-click add, the extension talks to Google Calendar directly, from
+          your browser. The separate anonymous usage count can be turned off. Parsed drafts, save receipts and batch
+          recovery now stay locally in this Chrome profile for recovery; they can be deleted in Saved work & privacy.
+          Images are not stored in recovery.
         </p>
       </div>
 
+      <h2 id="ai">Optional AI assistance</h2>
+      <p>
+        AI assistance requires Google sign-in and an explicit cloud-processing choice for each new or edited source.
+        When you choose Generate proposal, the text in the assistant, the selected task, today’s date, and your time
+        zone pass through our server to Google Gemini. This may include event titles, locations, and any personal
+        information present in the text. Remove details you do not want to share before submitting.
+      </p>
+      <p>
+        PDF and image reading still happens on your computer; only the extracted text you review and approve is sent.
+        Your Calendar access token, live Calendar contents, original files, and images are not sent to the AI provider.
+        AI only proposes new drafts; Calendar actions require your review and an explicit action.
+      </p>
+      <p>
+        We do not save AI prompts or proposals in our database. We keep your account ID, UTC date, and request count for
+        up to seven days to enforce usage limits. Requests use Gemini’s stateless mode with interaction storage
+        disabled; Google’s processing and service data policies still apply. See
+        <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a>. Drafts you
+        open for review follow the existing local draft-recovery settings.
+      </p>
       <h2>What happens when you add an event</h2>
       <p>
         By default, the extension builds a link to Google Calendar's "new event" page with the event's title, date and
@@ -288,7 +309,10 @@
       <h2>What it never does</h2>
       <ul>
         <li>No tracking, ads, or selling data.</li>
-        <li>No event text or images sent to the dashboard server.</li>
+        <li>
+          No event text sent during local capture. Optional AI assistance sends only text you explicitly approve; images
+          are not uploaded.
+        </li>
         <li>
           No access to your Google Calendar unless you connect it. Connected access is used only for chosen events,
           duplicate/conflict checks, nearby scheduling suggestions and updating extension-created events. No access to

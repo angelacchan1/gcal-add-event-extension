@@ -228,9 +228,6 @@ code {
   font-weight: 600;
   text-decoration: none;
 }
-.brand img {
-  border-radius: 6px;
-}
 .nav nav {
   display: flex;
   align-items: center;
@@ -1392,9 +1389,6 @@ html.motion .lock {
 }
 .dock.show {
   transform: translate(-50%, 0);
-}
-.dock img {
-  border-radius: 6px;
 }
 .dock span {
   display: grid;

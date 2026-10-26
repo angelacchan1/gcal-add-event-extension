@@ -5,7 +5,7 @@
   overflow: hidden;
   border: 0;
   color: #fff;
-  background: #1a73e8;
+  background: var(--brand-solid);
 }
 .wrapped-cta:hover {
   background: #1765cc;
@@ -150,7 +150,7 @@
   border: 4px solid rgba(255, 255, 255, 0.85);
 }
 .tone-blue {
-  background: radial-gradient(120% 80% at 80% 10%, #8ab4f8 0%, transparent 55%), #1a73e8;
+  background: radial-gradient(120% 80% at 80% 10%, #8ab4f8 0%, transparent 55%), var(--brand-solid);
 }
 .tone-red {
   background: radial-gradient(120% 80% at 10% 90%, #f6aea9 0%, transparent 55%), #d93025;

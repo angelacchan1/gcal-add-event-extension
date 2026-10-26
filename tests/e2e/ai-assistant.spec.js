@@ -1,0 +1,144 @@
+const { test, expect, noOverflow } = require("./fixtures");
+async function openAssistant(page) {
+  await page.goto("/src/import/import.html?assistant=widget#ai");
+  await expect(page.locator("#tab-ai")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Sign in for AI" }).click();
+  await expect(page.getByRole("button", { name: "Sign in for AI" })).toBeHidden();
+  await page.evaluate(() => {
+    window.__aiCalls = [];
+    const send = window.chrome.runtime.sendMessage;
+    window.chrome.runtime.sendMessage = async (message) => {
+      if (message.type === "AUTH_SIGN_OUT") {
+        await window.SnapCal.googleAuth.signOut();
+        return { ok: true };
+      }
+      return send(message);
+    };
+    const api = window.SnapCal.googleAuth.api;
+    window.SnapCal.googleAuth.api = async (path, init) => {
+      if (path !== "/v1/ai/plan") return api(path, init);
+      window.__aiCalls.push(JSON.parse(init.body));
+      if (window.__aiPending) return new Promise((resolve) => (window.__finishAi = () => resolve(window.__aiPlan)));
+      if (window.__aiFail) throw new Error("AI is temporarily unavailable. Local import is still available.");
+      return window.__aiPlan;
+    };
+    window.__aiPlan = {
+      summary: "One event found. Verify its details.",
+      questions: [],
+      events: [
+        {
+          title: "Design review",
+          date: "2027-04-22",
+          endDate: "2027-04-22",
+          startTime: "14:00",
+          endTime: "15:00",
+          allDay: false,
+          timeZone: "UTC",
+          location: "Studio 4",
+          details: "Review the design.",
+        },
+      ],
+    };
+  });
+}
+async function compose(page) {
+  await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm at Studio 4");
+  await page.locator("#ai-consent").check();
+}
+test("AI requires consent and proposals open editable review cards without saving", async ({ page }) => {
+  await openAssistant(page);
+  await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm");
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-error")).toContainText("Agree to cloud processing");
+  expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
+  await page.locator("#ai-consent").check();
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-event")).toContainText("Design review");
+  await expect(page.locator(".ai-eyebrow").last()).toContainText("NOTHING SAVED");
+  await noOverflow(page);
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Design review");
+  expect(
+    await page.evaluate(() => window.__mock.messages.some((m) => ["ADD_EVENTS", "OPEN_CALENDAR"].includes(m.type)))
+  ).toBe(false);
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator(".workspace")).toHaveClass(/ai-active/);
+});
+test("source edits and cancellation discard stale AI responses", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(() => (window.__aiPending = true));
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.evaluate(() => window.__finishAi());
+  await expect(page.locator(".ai-results")).toBeHidden();
+  await expect(page.getByLabel("What would you like to plan?")).not.toHaveValue("");
+  await expect(page.getByRole("button", { name: "Generate proposal" })).toBeEnabled();
+});
+test("AI failures preserve text and local import remains available", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(() => (window.__aiFail = true));
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-error")).toContainText("temporarily unavailable");
+  await page.getByRole("button", { name: "Use local import instead" }).click();
+  await expect(page.locator("#text-input")).toHaveValue(/Design review/);
+  await expect(page.locator("#tab-text")).toHaveAttribute("aria-selected", "true");
+  await noOverflow(page);
+});
+test("AI displays clarification questions and never executes model markup", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(
+    () =>
+      (window.__aiPlan = { summary: "<script>alert(1)</script>", questions: ["Which year is the exam?"], events: [] })
+  );
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-questions")).toContainText("Which year");
+  await expect(page.locator(".ai-summary")).toHaveText("<script>alert(1)</script>");
+  await expect(page.locator(".ai-results script")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Review \d/ })).toHaveCount(0);
+});
+test("file text is read locally and requires fresh consent before cloud processing", async ({ page }) => {
+  await openAssistant(page);
+  await page.getByText("Attach a PDF, image, or text file", { exact: true }).click();
+  await page.locator("#ai-file").setInputFiles({
+    name: "event.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Design review April 22 2027 2pm"),
+  });
+  await expect(page.locator("#ai-source")).toHaveValue("Design review April 22 2027 2pm");
+  await expect(page.locator("#ai-consent")).not.toBeChecked();
+  expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
+  await noOverflow(page);
+});
+test("sign-out clears private text and discards pending proposals", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(() => (window.__aiPending = true));
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect.poll(() => page.evaluate(() => typeof window.__finishAi)).toBe("function");
+  await page.evaluate(() => window.SnapCal.googleAuth.signOut());
+  await page.evaluate(() => window.__finishAi());
+  await expect(page.locator("#ai-source")).toHaveValue("");
+  await expect(page.locator(".ai-results")).toBeHidden();
+});
+
+test("AI prevents duplicate generation and source edits require fresh consent", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(() => (window.__aiPending = true));
+  await page.evaluate(() => {
+    const form = document.querySelector(".ai-composer");
+    form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+    form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+  });
+  await expect.poll(() => page.evaluate(() => window.__aiCalls.length)).toBe(1);
+  await page.getByLabel("What would you like to plan?").fill("Changed request with a different date");
+  await expect(page.locator("#ai-consent")).not.toBeChecked();
+  await page.evaluate(() => window.__finishAi());
+  await expect(page.locator(".ai-results")).toBeHidden();
+  await noOverflow(page);
+});

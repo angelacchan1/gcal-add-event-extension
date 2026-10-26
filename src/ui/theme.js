@@ -42,6 +42,12 @@
     seriesHover: "#0369a1",
     shadow: "rgba(10, 13, 20, 0.14)",
     scrim: "rgba(10, 13, 20, 0.2)",
+    // Google blue: headline highlights, the card stripe, selected tabs, and the main buttons on Home.
+    brand: "#4285f4",
+    brandSolid: "#1a73e8",
+    brandStrong: "#1a73e8",
+    brandText: "#1967d2",
+    brandSoft: "#e8f0fe",
   });
 
   const DARK = Object.freeze({
@@ -75,6 +81,11 @@
     seriesHover: "#7dd3fc",
     shadow: "rgba(0, 0, 0, 0.6)",
     scrim: "rgba(0, 0, 0, 0.42)",
+    brand: "#4285f4",
+    brandSolid: "#1a73e8",
+    brandStrong: "#8ab4f8",
+    brandText: "#8ab4f8",
+    brandSoft: "#183358",
   });
 
   /** Category colors: a validated, color-blind-safe palette in a fixed order. */
@@ -222,6 +233,9 @@
     ["warnText", "warnBg", 4.5],
     ["errorText", "errorBg", 4.5],
     ["goodText", "goodBg", 4.5],
+    ["brandText", "surface", 4.5],
+    ["brandText", "bg", 4.5],
+    ["brandStrong", "surface", 4.5],
     // Non-text: field outlines, focus rings, chart bars, and the main button need 3:1 (WCAG 1.4.11).
     ["fieldBorder", "surface", 3],
     ["focus", "surface", 3],

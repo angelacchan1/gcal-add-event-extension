@@ -1,0 +1,94 @@
+html:not(.assistant-embedded) #tab-ai {
+  display: none;
+}
+.assistant-embedded .app-nav,
+.assistant-embedded body > nav,
+.assistant-embedded .hero,
+.assistant-embedded .segmented {
+  display: none !important;
+}
+.assistant-embedded body {
+  min-width: 0;
+  padding: 0;
+}
+.assistant-embedded .page {
+  width: 100%;
+  max-width: none;
+  padding: 16px;
+  margin: 0;
+}
+.assistant-embedded .workspace {
+  display: block;
+  margin: 0;
+}
+.assistant-embedded .input-panel,
+.assistant-embedded .result-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  min-width: 0;
+}
+.assistant-embedded .workspace.ai-active #ai-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+}
+.assistant-embedded .ai-heading {
+  gap: 10px;
+}
+.assistant-embedded .ai-heading .section-title {
+  font-size: 22px;
+  line-height: 1.25;
+}
+.assistant-embedded .ai-mark {
+  width: 36px;
+  height: 36px;
+  font-size: 22px;
+  border-radius: 12px;
+}
+.assistant-embedded .ai-intro {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+.assistant-embedded .ai-eyebrow {
+  font-size: 9px;
+}
+.assistant-embedded .ai-composer {
+  padding: 16px;
+  gap: 12px;
+  border-radius: 18px;
+}
+.assistant-embedded #ai-source {
+  min-height: 130px;
+}
+.assistant-embedded .ai-tasks {
+  gap: 6px;
+}
+.assistant-embedded .ai-tasks button {
+  padding: 8px 10px;
+  font-size: 11px;
+}
+.assistant-embedded .ai-plan-hint {
+  display: none;
+}
+.assistant-embedded .ai-results {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.assistant-embedded .workspace.ai-reviewing .input-panel {
+  display: none;
+}
+.assistant-embedded .workspace:not(.ai-active) .result-panel {
+  display: block;
+}
+.assistant-embedded .card-slot {
+  min-width: 0;
+}
+
+.assistant-embedded .input-panel:has(#ai-pane[hidden]) .segmented {
+  display: flex !important;
+}

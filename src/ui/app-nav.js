@@ -17,6 +17,12 @@
 (function (global) {
   "use strict";
 
+  if (typeof document !== "undefined" && new URLSearchParams(location.search).get("assistant") !== "widget") {
+    const widget = document.createElement("script");
+    widget.src = new URL("assistant-widget.js", /** @type {HTMLScriptElement} */ (document.currentScript).src).href;
+    document.head.append(widget);
+  }
+
   const SESSION_KEY = "googleDashboardSession"; // the Google sign-in session (see google-auth.js)
   const url = (path) => global.chrome?.runtime?.getURL?.(path) ?? `/${path}`;
   // The logo is Home, so Home isn't repeated as a link.
@@ -41,6 +47,7 @@
       path: "src/import/import.html#image",
       keywords: "screenshot photo flyer picture poster",
     },
+    { label: "AI assistant", path: "src/import/import.html#ai", keywords: "ai assistant study plan extract events" },
     { label: "Add a syllabus", path: "src/import/import.html#syllabus", keywords: "pdf course class schedule term" },
     { label: "Import an .ics file", path: "src/import/import.html#ics", keywords: "calendar file ical import" },
     { label: "Try a practice event", path: "src/import/import.html?practice=1", keywords: "tutorial demo learn" },
@@ -129,7 +136,7 @@
   function build() {
     const nav = make("nav", { className: "app-nav", "aria-label": "GCal Add Event" });
     const brand = make("a", { className: "app-nav-brand", href: HOME, title: "GCal Add Event home" }, [
-      make("img", { src: url("icons/icon-32.png"), alt: "", width: 22, height: 22 }),
+      make("img", { src: url("icons/logo.svg"), alt: "", width: 22, height: 22 }),
       make("span", {}, ["GCal Add Event"]),
     ]);
     const links = make(
@@ -609,19 +616,23 @@
    */
   function enterSmoothly() {
     const root = document.documentElement;
-    global.addEventListener(
-      "pagereveal",
-      (event) => {
-        const reduced = global.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        if (/** @type {any} */ (event).viewTransition || reduced) return;
-        root.classList.add("page-enter");
-        // Done as soon as the entrance finishes (or soon after, if it never runs).
-        const done = () => root.classList.remove("page-enter");
-        document.addEventListener("animationend", (end) => end.animationName === "page-in" && done());
-        global.setTimeout(done, 1500);
-      },
-      { once: true }
-    );
+    /** @param {boolean} viaTransition */
+    const enter = (viaTransition) => {
+      const reduced = global.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (viaTransition || reduced) return;
+      root.classList.add("page-enter");
+      // Done as soon as the entrance finishes (or soon after, if it never runs).
+      const done = () => root.classList.remove("page-enter");
+      document.addEventListener("animationend", (end) => end.animationName === "page-in" && done());
+      global.setTimeout(done, 1500);
+    };
+    // The page may already be revealed (src/ui/apply-theme.js noted it); the content below this script
+    // hasn't been drawn yet, so it still gets its entrance.
+    const revealed = global.SnapCal?.revealed;
+    if (revealed) return enter(revealed.viewTransition);
+    global.addEventListener("pagereveal", (event) => enter(Boolean(/** @type {any} */ (event).viewTransition)), {
+      once: true,
+    });
   }
 
   /** @type {HTMLElement | null} */

@@ -32,7 +32,7 @@
       headers: { ...init.headers, Authorization: `Bearer ${token}` },
       credentials: "omit",
       cache: "no-store",
-      signal: AbortSignal.timeout(15000),
+      signal: init.signal ?? AbortSignal.timeout(path === "/v1/ai/plan" ? 30000 : 15000),
     }).catch((error) => {
       report(0);
       throw error;
@@ -44,6 +44,8 @@
         await chrome.storage.session.remove(SESSION_KEY);
         await chrome.identity.removeCachedAuthToken({ token });
       }
+      if (path === "/v1/ai/plan" && response.status === 404)
+        throw new Error("AI assistance isn’t available yet. Local import still works.");
       throw new Error(body.error ?? `The server answered ${response.status}.`);
     }
     return response.status === 204 ? null : response.json();

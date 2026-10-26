@@ -4,7 +4,12 @@ name = "gcal-add-event-usage"
 main = "src/worker.js"
 compatibility_date = "2026-09-01"
 
+# Set GEMINI_API_KEY using `wrangler secret put`, never in this file.
 [vars]
+AI_MODEL = "gemini-3.8-flash"
+AI_DAILY_REQUEST_LIMIT = "100"
+# Initially limit AI to the owner; remove this variable to allow all verified accounts.
+AI_ALLOWED_EMAILS = "angelacchan1@gmail.com"
 ADMIN_EMAILS = "angelacchan1@gmail.com"
 GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com"
 
@@ -38,3 +43,8 @@ binding = "DB"
 database_name = "gcal-add-event-usage"
 # Paste the database_id that `npx --yes wrangler d1 create gcal-add-event-usage` prints:
 database_id = "b683109a-45a7-4397-9c6b-1761597e493e"
+
+[[ratelimits]]
+name = "AI_LIMITER"
+namespace_id = "1004"
+simple = { limit = 5, period = 60 }

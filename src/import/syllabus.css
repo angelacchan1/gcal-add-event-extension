@@ -68,7 +68,7 @@
 .syllabus-review {
   --kind-exam: #ea4335;
   --kind-quiz: #f29900;
-  --kind-due: #4285f4;
+  --kind-due: var(--brand);
   --kind-no-class: #34a853;
   --kind-class: #80868b;
 }
