@@ -2,7 +2,7 @@ button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 3px solid #1a73e8;
+  outline: 3px solid var(--brand-solid);
   outline-offset: 3px;
 }
 .record-peek {

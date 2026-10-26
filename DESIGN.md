@@ -46,24 +46,31 @@ All colors live in [`src/ui/theme.js`](src/ui/theme.js), with a light and a dark
 follow the system theme unless the admin picks Light or Dark in the dashboard. The website has its own dark
 palette (see **Website** below), kept in `site/site.css` because it's deployed on its own.
 
-| Role                        | Light                                                  | Dark                  | Used for                                               |
-| --------------------------- | ------------------------------------------------------ | --------------------- | ------------------------------------------------------ |
-| `bg`                        | `#f6f7f9`                                              | `#0b0c0f`             | page background                                        |
-| `surface`                   | `#ffffff`                                              | `#131519`             | cards, panels, inputs                                  |
-| `surface-muted`             | `#f3f4f6`                                              | `#1a1d22`             | the summary, pagers, table headers, hover fills        |
-| `text`                      | `#0b0d12`                                              | `#eceef2`             | main text                                              |
-| `text-secondary` / `-muted` | `#3b404a` / `#5c626e`                                  | `#bcc1cb` / `#959ba7` | supporting text, labels                                |
-| `primary` + `on-primary`    | `#0b0d12` + `#ffffff`                                  | `#f2f3f5` + `#0b0c0f` | the main button, labels on the page, the featured tile |
-| `accent`                    | `#38bdf8`                                              | `#38bdf8`             | dots, the selection outline, selected chips, progress  |
-| `accent-strong`             | `#0369a1`                                              | `#7dd3fc`             | links and accent text                                  |
-| `accent-soft` / `-softer`   | `#e0f2fe` / `#f0f9ff`                                  | `#0e2a3b` / `#0f1d27` | selected chips, "in 12 days", sample tags              |
-| `field-border`              | `#868c97`                                              | `#6f7682`             | input outlines                                         |
-| `focus`                     | `#0284c7`                                              | `#7dd3fc`             | focus rings                                            |
-| `series`                    | `#0284c7`                                              | `#38bdf8`             | chart bars                                             |
-| category colors             | fixed, color-blind-safe palette, same order everywhere |                       | category dots and charts                               |
+| Role                        | Light                                                  | Dark                  | Used for                                                |
+| --------------------------- | ------------------------------------------------------ | --------------------- | ------------------------------------------------------- |
+| `bg`                        | `#f6f7f9`                                              | `#0b0c0f`             | page background                                         |
+| `surface`                   | `#ffffff`                                              | `#131519`             | cards, panels, inputs                                   |
+| `surface-muted`             | `#f3f4f6`                                              | `#1a1d22`             | the summary, pagers, table headers, hover fills         |
+| `text`                      | `#0b0d12`                                              | `#eceef2`             | main text                                               |
+| `text-secondary` / `-muted` | `#3b404a` / `#5c626e`                                  | `#bcc1cb` / `#959ba7` | supporting text, labels                                 |
+| `primary` + `on-primary`    | `#0b0d12` + `#ffffff`                                  | `#f2f3f5` + `#0b0c0f` | the main button, labels on the page, the featured tile  |
+| `accent`                    | `#38bdf8`                                              | `#38bdf8`             | dots, the selection outline, selected chips, progress   |
+| `accent-strong`             | `#0369a1`                                              | `#7dd3fc`             | links and accent text                                   |
+| `accent-soft` / `-softer`   | `#e0f2fe` / `#f0f9ff`                                  | `#0e2a3b` / `#0f1d27` | selected chips, "in 12 days", sample tags               |
+| `field-border`              | `#868c97`                                              | `#6f7682`             | input outlines                                          |
+| `focus`                     | `#0284c7`                                              | `#7dd3fc`             | focus rings                                             |
+| `series`                    | `#0284c7`                                              | `#38bdf8`             | chart bars                                              |
+| `brand` / `brand-solid`     | `#4285f4` / `#1a73e8`                                  | same                  | Google blue: stripes, selected tabs, Home's buttons     |
+| `brand-strong`              | `#1a73e8`                                              | `#8ab4f8`             | headline highlights, blue accents that follow the theme |
+| `brand-text`                | `#1967d2`                                              | `#8ab4f8`             | blue text and links on Home and the toolbar menu        |
+| `brand-soft`                | `#e8f0fe`                                              | `#183358`             | selected rows and tabs                                  |
+| category colors             | fixed, color-blind-safe palette, same order everywhere |                       | category dots and charts                                |
 
 The main button is ink (white in dark mode), not blue: it reads as the one clear action, and the sky blue stays
 an accent. To make the button sky blue again, change `primary`, `primaryHover`, and `onPrimary` in `theme.js`.
+The Google-blue accents on extension pages all come from the `brand*` tokens, so a new accent color is a change
+in `theme.js` alone. The admin dashboard keeps its own palette in `dashboard.css` (checked by
+`tests/dashboard-colors.test.js`), and the website keeps its own in `site/site.css`.
 
 ## Rules
 

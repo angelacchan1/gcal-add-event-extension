@@ -23,7 +23,7 @@
   height: 10px;
   flex: none;
   border-radius: 50%;
-  background: #4285f4;
+  background: var(--brand);
   box-shadow: 0 0 0 3px #4285f419;
 }
 .demo-journey li:nth-child(2) .journey-dot {
@@ -115,7 +115,7 @@
     box-shadow 160ms ease;
 }
 #week-grid .day:focus-visible {
-  outline: 3px solid light-dark(#1967d2, #8ab4f8);
+  outline: 3px solid var(--brand-text);
   outline-offset: 3px;
   z-index: 2;
 }
@@ -280,7 +280,7 @@ html.motion-reduced #week-grid .day {
   right: 0;
   bottom: 0;
   height: 2px;
-  background: linear-gradient(to right, #4285f4 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+  background: linear-gradient(to right, var(--brand) 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
   clip-path: inset(0 calc(100% - var(--journey-progress, 0%)) 0 0);
   transition: clip-path 260ms ease;
 }
@@ -289,7 +289,7 @@ html.motion-reduced #week-grid .day {
   border-radius: 10px;
 }
 .demo-journey li[aria-current="step"] {
-  background: light-dark(#e8f0fe, #183358);
+  background: var(--brand-soft);
 }
 .feature-demo-stage {
   border: 1px solid var(--hairline);
@@ -298,7 +298,7 @@ html.motion-reduced #week-grid .day {
     box-shadow 220ms ease;
 }
 .feature-demo-stage[data-phase="0"] {
-  border-color: color-mix(in srgb, #4285f4 45%, var(--hairline));
+  border-color: color-mix(in srgb, var(--brand) 45%, var(--hairline));
 }
 .feature-demo-stage[data-phase="1"] {
   border-color: color-mix(in srgb, #ea4335 45%, var(--hairline));

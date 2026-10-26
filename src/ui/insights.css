@@ -55,16 +55,16 @@
   transform: scale(1.35);
 }
 .heatmap-cell.level-1 {
-  background: color-mix(in srgb, #4285f4 28%, var(--surface));
+  background: color-mix(in srgb, var(--brand) 28%, var(--surface));
 }
 .heatmap-cell.level-2 {
-  background: color-mix(in srgb, #4285f4 52%, var(--surface));
+  background: color-mix(in srgb, var(--brand) 52%, var(--surface));
 }
 .heatmap-cell.level-3 {
-  background: color-mix(in srgb, #4285f4 76%, var(--surface));
+  background: color-mix(in srgb, var(--brand) 76%, var(--surface));
 }
 .heatmap-cell.level-4 {
-  background: #4285f4;
+  background: var(--brand);
 }
 .heatmap-cell.future {
   opacity: 0.25;

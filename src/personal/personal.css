@@ -1,5 +1,5 @@
 :root {
-  --primary: #1a73e8;
+  --primary: var(--brand-solid);
   --primary-hover: #174ea6;
   --on-primary: #fff;
   --radius-lg: 8px;
@@ -84,8 +84,8 @@ nav a {
   color: var(--text-muted);
 }
 nav .current {
-  border-bottom-color: #4285f4;
-  color: light-dark(#1967d2, #8ab4f8);
+  border-bottom-color: var(--brand);
+  color: var(--brand-text);
 }
 main {
   padding: 36px 40px;
@@ -142,7 +142,7 @@ main {
   font-size: 30px;
   font-weight: 650;
   overflow-wrap: anywhere;
-  color: light-dark(#1967d2, #8ab4f8);
+  color: var(--brand-text);
 }
 .metrics > div:nth-child(2) strong {
   color: light-dark(#188038, #81c995);
@@ -237,7 +237,7 @@ h3 {
 .range-control button[aria-pressed="true"] {
   background: light-dark(#e8f0fe, #243554);
   color: light-dark(#174ea6, #aecbfa);
-  border-color: #4285f4;
+  border-color: var(--brand);
 }
 .week-grid {
   display: grid;
@@ -267,7 +267,7 @@ h3 {
     box-shadow 160ms;
 }
 .day.today {
-  box-shadow: inset 0 3px #4285f4;
+  box-shadow: inset 0 3px var(--brand);
 }
 .day.today .day-date {
   font-weight: 750;
@@ -286,7 +286,7 @@ h3 {
   font-weight: 700;
 }
 :focus-visible {
-  outline: 2px solid #4285f4;
+  outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
 body[data-account="public"] .source-note {
@@ -297,7 +297,7 @@ body[data-account="public"] .planner {
 }
 .day[aria-pressed="true"] {
   background: light-dark(#e8f0fe, #243554);
-  box-shadow: inset 0 -3px #4285f4;
+  box-shadow: inset 0 -3px var(--brand);
 }
 .day.today .day-date {
   color: light-dark(#1967d2, #aecbfa);
@@ -422,7 +422,7 @@ body[data-account="public"] .planner {
 .bar {
   width: 70%;
   max-width: 32px;
-  background: light-dark(#1967d2, #8ab4f8);
+  background: var(--brand-text);
   border-radius: 3px 3px 0 0;
 }
 .bar-slot:hover,
@@ -595,7 +595,7 @@ select {
   top: 0;
   left: 0;
   height: 2px;
-  background: #4285f4;
+  background: var(--brand);
   pointer-events: none;
   transition:
     transform 350ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -673,7 +673,7 @@ main[data-view="activity"] .intro-actions {
   border: 0;
   background: none;
   font: 500 14px var(--font);
-  color: light-dark(#1967d2, #8ab4f8);
+  color: var(--brand-text);
   padding: 12px 0;
   cursor: pointer;
 }
@@ -760,8 +760,8 @@ main[data-view="activity"] .intro-actions {
   cursor: pointer;
 }
 .capture-modes button[aria-pressed="true"] {
-  color: light-dark(#1967d2, #8ab4f8);
-  border-bottom-color: #4285f4;
+  color: var(--brand-text);
+  border-bottom-color: var(--brand);
 }
 .capture-demo {
   margin: 0 auto;
@@ -825,7 +825,7 @@ main[data-view="activity"] .intro-actions {
   left: 0;
   right: 0;
   height: 3px;
-  background: #1a73e8;
+  background: var(--brand-solid);
   transform: scaleX(0);
   transform-origin: left;
   pointer-events: none;
@@ -893,7 +893,7 @@ main[data-view="activity"] .intro-actions {
   padding-left: 24px;
 }
 .feature-number {
-  color: light-dark(#1967d2, #8ab4f8);
+  color: var(--brand-text);
   font-size: 12px;
 }
 .account-overview-links strong {
@@ -901,7 +901,7 @@ main[data-view="activity"] .intro-actions {
   flex: 1;
 }
 .account-overview-links > * > span:last-child {
-  color: light-dark(#1967d2, #8ab4f8);
+  color: var(--brand-text);
   font-size: 24px;
 }
 .support-search {
@@ -1040,7 +1040,7 @@ main[data-view="activity"] .intro-actions {
   top: 42px;
   font-size: 26px;
   font-weight: 600;
-  color: #4285f4;
+  color: var(--brand);
 }
 .about-principles h2 {
   font-size: 28px;
@@ -1283,7 +1283,7 @@ body[data-account="public"] #workspace-view {
 .editorial-word {
   font-family: inherit;
   font-weight: 400;
-  color: light-dark(#1a73e8, #8ab4f8); /* the same blue as every page's highlighted words */
+  color: var(--brand-strong); /* the same blue as every page's highlighted words */
 }
 .product-label {
   color: #51636d;

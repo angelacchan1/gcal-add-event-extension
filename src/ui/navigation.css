@@ -24,7 +24,7 @@
   padding: 2px;
   border: 0;
   border-radius: 50%;
-  background: #1a73e8;
+  background: var(--brand-solid);
   cursor: pointer;
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -35,7 +35,7 @@
   transform: scale(0.96);
 }
 .account-button[aria-expanded="true"] {
-  box-shadow: 0 0 0 4px color-mix(in srgb, #4285f4 30%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 30%, transparent);
 }
 .avatar {
   display: grid;

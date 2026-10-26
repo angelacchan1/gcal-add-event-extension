@@ -6,7 +6,7 @@
 body {
   width: 380px;
   --glass: color-mix(in srgb, var(--surface) 78%, transparent);
-  --google-blue: #4285f4;
+  --google-blue: var(--brand);
   --google-red: #ea4335;
   --google-yellow: #fbbc04;
   --google-green: #34a853;
@@ -52,7 +52,7 @@ body {
   color: var(--text);
 }
 .brand-home:focus-visible {
-  outline: 2px solid #4285f4;
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .google-dots {
