@@ -160,6 +160,8 @@
     .notice.good { background: var(--good-bg); color: var(--good-text); }
     .notice.error { background: var(--error-bg); color: var(--error-text); }
     .notice[hidden] { display: none; }
+    .notice.with-icon { display: flex; gap: 8px; align-items: flex-start; }
+    .notice.with-icon svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
     .checks {
       display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: var(--radius-md);
       background: var(--warn-bg); color: var(--warn-text);
@@ -887,7 +889,12 @@
 
       const form = el("form", { noValidate: true }, [
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
-        noEventFound ? el("p", { className: "notice warn", role: "alert" }, [noEventMessage]) : null,
+        noEventFound
+          ? el("p", { className: "notice error with-icon", role: "alert" }, [
+              svgIcon(ALERT_ICON),
+              el("span", {}, [noEventMessage]),
+            ])
+          : null,
         readFromImage
           ? el("p", { className: "notice info" }, ["Read from the image. Double-check the details."])
           : null,

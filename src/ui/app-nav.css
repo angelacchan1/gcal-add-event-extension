@@ -58,9 +58,6 @@
   font-weight: 650;
   text-decoration: none;
 }
-.app-nav-brand img {
-  border-radius: 6px;
-}
 .app-nav-links {
   display: flex;
   flex: none;
