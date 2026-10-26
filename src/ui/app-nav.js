@@ -609,19 +609,23 @@
    */
   function enterSmoothly() {
     const root = document.documentElement;
-    global.addEventListener(
-      "pagereveal",
-      (event) => {
-        const reduced = global.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-        if (/** @type {any} */ (event).viewTransition || reduced) return;
-        root.classList.add("page-enter");
-        // Done as soon as the entrance finishes (or soon after, if it never runs).
-        const done = () => root.classList.remove("page-enter");
-        document.addEventListener("animationend", (end) => end.animationName === "page-in" && done());
-        global.setTimeout(done, 1500);
-      },
-      { once: true }
-    );
+    /** @param {boolean} viaTransition */
+    const enter = (viaTransition) => {
+      const reduced = global.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (viaTransition || reduced) return;
+      root.classList.add("page-enter");
+      // Done as soon as the entrance finishes (or soon after, if it never runs).
+      const done = () => root.classList.remove("page-enter");
+      document.addEventListener("animationend", (end) => end.animationName === "page-in" && done());
+      global.setTimeout(done, 1500);
+    };
+    // The page may already be revealed (src/ui/apply-theme.js noted it); the content below this script
+    // hasn't been drawn yet, so it still gets its entrance.
+    const revealed = global.SnapCal?.revealed;
+    if (revealed) return enter(revealed.viewTransition);
+    global.addEventListener("pagereveal", (event) => enter(Boolean(/** @type {any} */ (event).viewTransition)), {
+      once: true,
+    });
   }
 
   /** @type {HTMLElement | null} */
