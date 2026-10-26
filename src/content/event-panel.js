@@ -1074,7 +1074,8 @@
           el("li", { className: "checks-title" }, ["Check before adding"]),
           ...warnings.map((warning) => el("li", {}, [svgIcon(ALERT_ICON), el("span", {}, [warning.message])]))
         );
-        checksList.hidden = warnings.length === 0;
+        // "No event found" already says what's missing, until the user starts filling in the card.
+        checksList.hidden = warnings.length === 0 || (noEventFound && editedFields.size === 0);
         submitButton.textContent = oneClick ? "Save to Calendar" : "Open in Calendar";
         const fieldsWithWarnings = new Set(warnings.map((warning) => warning.field));
         fields.title.setAttribute("aria-invalid", String(fieldsWithWarnings.has("title")));

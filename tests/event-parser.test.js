@@ -191,6 +191,12 @@ describe("looksLikeEvent", () => {
     assert.equal(looks(""), false);
   });
 
+  test("a kept source link doesn't make text look like an event", () => {
+    const draft = parseEvent("Hello the grass is green", NOW);
+    const details = `${draft.details}\n\nSource: https://notes.example.com/events/call`;
+    assert.equal(looksLikeEvent({ ...draft, details }), false);
+  });
+
   test("accepts a one-time event with a date or a time, no repeat needed", () => {
     assert.equal(looks("Fall Mixer\nFri, Oct 16 · 7-9pm"), true);
     assert.equal(looks("Dentist Oct 20"), true);

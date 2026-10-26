@@ -263,7 +263,8 @@
    */
   function looksLikeEvent(draft) {
     if (draft.date || draft.startTime || draft.repeat || draft.location) return true;
-    const text = `${draft.title ?? ""}\n${draft.details ?? ""}`;
+    // Links don't count: a kept "Source: https://…/events" line would otherwise pass any text.
+    const text = `${draft.title ?? ""}\n${draft.details ?? ""}`.replace(/\b(?:source:\s*)?https?:\/\/\S+/gi, " ");
     // Loaded here, not at the top: pages load categories.js after this file.
     const categories = load("categories", "./categories.js");
     return (
