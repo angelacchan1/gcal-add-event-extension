@@ -16,7 +16,8 @@
 (function (global) {
   "use strict";
 
-  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, cardWidgets } = global.SnapCal;
+  const { categories, dom, recurrence, timeZones, dateParser, calendarUrl, eventSummary, cardWidgets, eventParser } =
+    global.SnapCal;
   // Optional helpers: pages that don't load them simply don't show those parts.
   const { alternatives, travel, reminders, googleCalendar } = global.SnapCal;
 
@@ -853,6 +854,11 @@
         source === "highlight"
           ? "Couldn't read the highlighted text. Fill in the details below."
           : "Couldn't find any text in that area. Fill in the details below.";
+      // Text was read, but nothing in it resembles an event or a plan.
+      const noEventFound = foundText && !drafts.some(eventParser.looksLikeEvent);
+      const noEventMessage = `No event found. The ${
+        source === "highlight" ? "highlighted text" : "text"
+      } doesn't look like an event. Fill in the details below, or try capturing the event again.`;
 
       const field = (label, control, className = "field") =>
         el("label", { className }, [el("span", { className: "label" }, [label]), control]);
@@ -881,6 +887,7 @@
 
       const form = el("form", { noValidate: true }, [
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
+        noEventFound ? el("p", { className: "notice warn", role: "alert" }, [noEventMessage]) : null,
         readFromImage
           ? el("p", { className: "notice info" }, ["Read from the image. Double-check the details."])
           : null,

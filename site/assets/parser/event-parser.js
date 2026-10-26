@@ -247,6 +247,32 @@
     return events.length >= 2 ? events.slice(0, MAX_EVENTS) : [parseEvent(text, now)];
   }
 
+  // Events and plans that the category keywords don't cover.
+  const EVENT_WORD =
+    /\b(?:appointments?|appt|events?|dentist|doctor|dr\.?|checkup|check-up|therapy|haircut|vet|flight|trip|travel|wedding|reunion|ceremony|graduation|conference|workshop|rehearsal|practice|game|match|tournament|show|performance|recital|service|reservation|session|club|volunteer|tour|orientation|celebration|shower|funeral|visit|call|errand|chores?|pickup|pick-up|drop-off|move-in|move-out|tryouts?|auditions?|camp|retreat|vacation|holiday|due|reminder|laundry|groceries|grocery|shopping|cleaning)\b/i;
+  // A line that starts with something to do: "Buy milk", "Call mom", "Pick up dry cleaning".
+  const TASK_START =
+    /^(?:please\s+)?(?:buy|get|grab|pick\s+up|drop\s+off|call|text|email|e-mail|message|meet|see|visit|book|schedule|reschedule|pay|renew|return|submit|send|finish|start|do|clean|cook|make|bake|wash|walk|feed|water|pack|unpack|move|fix|order|register|sign\s+up|apply|study|review|read|write|practice|prep|prepare|attend|go|bring|take|check|cancel|confirm|plan|celebrate|watch|remember|remind)\b/i;
+
+  /**
+   * Whether a draft could be an event or a plan. Any one sign is enough: a date, a time, a repeat,
+   * a place, an event word ("dentist", "meeting"), or a to-do ("Buy milk"). Text with none of these
+   * ("Hello, the grass is green") doesn't resemble an event at all.
+   * @param {EventDraft} draft
+   * @returns {boolean}
+   */
+  function looksLikeEvent(draft) {
+    if (draft.date || draft.startTime || draft.repeat || draft.location) return true;
+    const text = `${draft.title ?? ""}\n${draft.details ?? ""}`;
+    // Loaded here, not at the top: pages load categories.js after this file.
+    const categories = load("categories", "./categories.js");
+    return (
+      EVENT_WORD.test(text) ||
+      Boolean(categories?.hasCategoryKeyword(text)) ||
+      toLines(text).some((line) => TASK_START.test(line))
+    );
+  }
+
   /**
    * Removes a date/time at the start or end of a title:
    * "Fall Mixer — Fri, Oct 16 · 7pm" → "Fall Mixer", "Oct 16: Hack Night" → "Hack Night".
@@ -257,7 +283,15 @@
     return eventText.titleFromLine(title) || title;
   }
 
-  const api = { parseEvent, parseEvents, stripDateFromTitle, isSideLine, DEFAULT_DURATION_MINUTES, MAX_EVENTS };
+  const api = {
+    parseEvent,
+    parseEvents,
+    looksLikeEvent,
+    stripDateFromTitle,
+    isSideLine,
+    DEFAULT_DURATION_MINUTES,
+    MAX_EVENTS,
+  };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).eventParser = api;
