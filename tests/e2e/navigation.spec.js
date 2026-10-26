@@ -158,11 +158,13 @@ test.describe("20. An Apple-style bar, and My dashboard as its own page", () => 
         const links = [...document.querySelectorAll(".app-nav-links a:not([hidden])")].map(box);
         const brand = box(document.querySelector(".app-nav-brand"));
         const tools = box(document.querySelector(".app-nav-tools"));
+        // Measured from the bar's own edge: innerWidth also counts the scrollbar gutter (html reserves it).
+        const nav = box(document.querySelector(".app-nav"));
         return {
           brandLeft: brand.left,
           openSpace: links[0].left - brand.right,
           linksToTools: tools.left - links.at(-1).right,
-          rightEdge: innerWidth - tools.right,
+          rightEdge: nav.right - tools.right,
           gaps: links.slice(1).map((link, i) => Math.round(link.left - links[i].right)),
         };
       });
