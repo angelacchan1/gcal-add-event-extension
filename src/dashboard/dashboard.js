@@ -330,7 +330,10 @@
       tab.addEventListener("click", () => {
         // Morph the old tab into the new one (View Transitions), unless motion is reduced.
         if (reducedMotion.matches || !document.startViewTransition) return selectTab(tab.dataset.tab);
-        document.startViewTransition(() => selectTab(tab.dataset.tab));
+        const transition = document.startViewTransition(() => selectTab(tab.dataset.tab));
+        // A quick second click skips this transition, which rejects its promises; that's expected.
+        transition.ready.catch(() => {});
+        transition.finished.catch(() => {});
       });
       tab.addEventListener("keydown", (event) => {
         const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
