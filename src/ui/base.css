@@ -177,5 +177,5 @@ textarea:focus {
 }
 /* One accent word in a big headline ("Make it yours."): Google blue, lighter in dark mode. */
 .accent {
-  color: light-dark(#1a73e8, #8ab4f8);
+  color: var(--brand-strong);
 }
