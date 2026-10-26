@@ -14,9 +14,9 @@ input:focus-visible {
   box-sizing: border-box;
   padding: 28px;
   border: 0;
-  border-left: 1px solid #dadce0;
-  background: #fff;
-  color: #202124;
+  border-left: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--text);
   overflow: auto;
 }
 .record-peek h2 {

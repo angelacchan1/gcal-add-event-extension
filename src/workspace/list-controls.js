@@ -51,10 +51,12 @@
       ["Show more"]
     );
     const count = el("p", { className: "list-section-count" });
-    const empty = el("div", { className: "list-no-results empty", hidden: true }, [
-      el("strong", {}, ["No matches in this section."]),
-      el("p", {}, ["Try another name or date, or clear the filters above."]),
-    ]);
+    const empty = globalThis.SnapCal.dom.emptyState({
+      title: "No matches in this section.",
+      text: "Try another name or date, or clear the filters above.",
+    });
+    empty.classList.add("list-no-results");
+    empty.hidden = true;
     list.before(count);
     list.after(empty, more);
     extras.set(list, { more, count, empty });

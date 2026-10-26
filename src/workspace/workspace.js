@@ -57,12 +57,7 @@
   };
   /** A friendly empty state: what goes here, and what to do next. */
   function empty(icon, title, text, action) {
-    return el("div", { className: "empty" }, [
-      el("span", { className: "empty-icon", "aria-hidden": "true" }, [SnapCal.dom.svgIcon(ICONS[icon])]),
-      el("strong", {}, [title]),
-      el("p", {}, [text]),
-      action ? el("a", { className: "button ghost", href: action.href }, [action.label]) : null,
-    ]);
+    return SnapCal.dom.emptyState({ title, text, icon: ICONS[icon], href: action?.href, label: action?.label });
   }
   const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
   /** "2 minutes ago", with the exact date and time on hover. */
@@ -223,7 +218,7 @@
               "receipt",
               "No save receipts yet.",
               "Events you add show up here for 30 days, with Undo for the first 30 minutes.",
-              { href: "../import/import.html", label: "Add an event" }
+              { href: "../import/import.html", label: "Add event" }
             ),
           ])
     );

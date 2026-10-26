@@ -1,0 +1,298 @@
+/* Shared finishing rules for equivalent controls across the extension's pages. */
+:root {
+  --ui-control-radius: 12px;
+  --ui-dialog-radius: 22px;
+  --ui-feedback-radius: 14px;
+}
+
+/* Glass navigation uses the same selection treatment at every density. */
+body .topbar > .glass-tabs.product-tabs {
+  padding: 6px;
+  gap: 4px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: light-dark(#ffffffb8, #233347b8);
+  box-shadow: 0 8px 24px light-dark(#294f800d, #00000020);
+}
+body .topbar > .glass-tabs > [role="tab"] {
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+body .topbar > .glass-tabs > [aria-selected="true"] {
+  color: light-dark(#164f9b, #dcecff);
+  background: light-dark(#e3efff, #304a6b);
+  box-shadow: none;
+}
+body .topbar > .glass-tabs.sliding-tabs > [aria-selected="true"] {
+  background: transparent;
+}
+body .topbar > .glass-tabs .sliding-tab-indicator {
+  background: light-dark(#e3efff, #304a6b);
+  border: 1px solid light-dark(#fff, #a6ccff40);
+  border-radius: 999px;
+  box-shadow: 0 3px 10px light-dark(#294f8012, #00000025);
+  box-sizing: border-box;
+}
+@media (min-width: 721px) {
+  body .topbar > .glass-tabs.tabs {
+    padding: 6px;
+    gap: 4px;
+    border: 1px solid var(--hairline-strong);
+    border-radius: 999px;
+    background: light-dark(#ffffffb8, #233347b8);
+  }
+}
+
+/* Compact filters retain their category dots and use one selected-color system. */
+body:has(#app) .chip,
+body:has(#after-capture) .chip,
+body:has(#workspace-view) :is(.filter-chip, #category-filter button, .range-control button) {
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-secondary);
+  font: 600 12px/1.4 var(--font);
+  box-shadow: none;
+}
+body:has(#app) .chip[aria-checked="true"],
+body:has(#after-capture) .chip[aria-checked="true"],
+body:has(#workspace-view) :is(#category-filter button, .range-control button)[aria-pressed="true"],
+body:has(#workspace-view) .filter-chip {
+  background: light-dark(#e3efff, #304a6b);
+  border-color: light-dark(#a8c7fa, #6c91c4);
+  color: light-dark(#164f9b, #dcecff);
+}
+
+/* One empty-state hierarchy, with SVG icons rather than font-dependent symbols. */
+body .empty-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 40px 24px;
+  text-align: center;
+  color: var(--text);
+}
+body .empty-state .empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: var(--surface-muted);
+  color: var(--brand-text);
+}
+.empty-state-icon svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+body .empty-state > :is(strong, h2) {
+  margin: 0;
+  font: 650 16px/1.35 var(--font);
+}
+body .empty-state > p {
+  margin: 0;
+  max-width: 34em;
+  font: 400 14px/1.65 var(--font);
+  color: var(--text-secondary);
+}
+body .empty-state > .button {
+  margin-top: 8px;
+}
+
+/* Search, sort, and filter rows share surfaces, gaps, and field proportions. */
+body :is(.saved-work-tools, .activity-tools, .filter-toolbar) {
+  padding: 20px;
+  gap: 16px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 20px;
+  background: var(--surface);
+}
+body :is(.history-controls, .saved-view-controls, .activity-tools) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+body :is(.saved-work-tools, .activity-tools, .history-controls, .saved-view-controls) :is(input, select) {
+  min-height: 44px;
+  border-radius: var(--ui-control-radius);
+  border-color: var(--field-border);
+  color: var(--text);
+}
+.toolbar-field {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.toolbar-field > span,
+.saved-work-tools label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.activity-tools > .toolbar-field:first-child {
+  flex: 1 1 220px;
+}
+.activity-tools .activity-search {
+  width: 100%;
+}
+
+/* Keep fullscreen presentations and the command palette's specialized geometry. */
+dialog:is(.sheet, .dialog, .delete-dialog, .setup-dialog, .preview-dialog, #profile-dialog) {
+  border-radius: var(--ui-dialog-radius);
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px #00000030;
+}
+dialog:is(.sheet, .delete-dialog, .setup-dialog, .preview-dialog, #profile-dialog) {
+  padding: 24px;
+}
+.dialog .dialog-body {
+  padding: 24px;
+}
+dialog:is(.sheet, .dialog, .delete-dialog, .setup-dialog, .preview-dialog, .record-peek, #profile-dialog) h2 {
+  font: 750 22px/1.3 var(--font);
+  letter-spacing: -0.01em;
+}
+body .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.record-peek {
+  padding: 24px;
+}
+.record-peek p {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.dialog-heading,
+.preview-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.dialog-heading h2,
+.preview-dialog-head h2 {
+  margin: 0;
+}
+.dialog-close,
+#close-preview {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 999px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+/* Related feedback shares its type and surface; inline and floating placement remain contextual. */
+body :is(.saved, .toast) {
+  padding: 12px 18px;
+  max-width: calc(100vw - 32px);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--ui-feedback-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 8px 28px #00000020;
+  font: 600 13px/1.6 var(--font);
+}
+body :is(.notice-line, .ai-status, .list-action-status, .feedback-status) {
+  font-size: 13px;
+  line-height: 1.6;
+}
+body .toast-action {
+  border-radius: 999px;
+  min-height: 44px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+@media (max-width: 600px) {
+  body :is(.saved-work-tools, .activity-tools, .filter-toolbar) {
+    padding: 16px;
+  }
+  .activity-tools > .toolbar-field {
+    width: 100%;
+  }
+  .activity-tools .segmented {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+@media (forced-colors: active) {
+  body .topbar > .glass-tabs > [aria-selected="true"],
+  body .chip[aria-checked="true"] {
+    outline: 1px solid Highlight;
+  }
+}
+
+/* Mobile Admin keeps its compact icon labels within the five-column bottom bar. */
+@media (max-width: 720px) {
+  body .topbar > .glass-tabs.tabs > [role="tab"] {
+    font-size: 10.5px;
+    min-height: 52px;
+  }
+}
+
+.history-controls > .toolbar-field {
+  flex: 1 1 160px;
+}
+.saved-view-controls > .toolbar-field {
+  flex: 0 1 280px;
+}
+.history-controls .toolbar-field > :is(input, select) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Override older selected-tab rules that assumed a solid-blue background. */
+body .topbar > .glass-tabs:is(.product-tabs, .tabs) > [role="tab"][aria-selected="true"] {
+  color: light-dark(#164f9b, #dcecff);
+  background: light-dark(#e3efff, #304a6b);
+  border-radius: 999px;
+  box-shadow: none;
+}
+body .activity-tools > .toolbar-field .activity-search {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Confirmations must fit small screens and stay clear of Admin navigation and the assistant. */
+body .toasts {
+  width: min(480px, calc(100vw - 32px));
+}
+body .toast {
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.toast > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-action {
+  flex: none;
+}
+@media (max-width: 720px) {
+  body:has(#app) .toasts {
+    bottom: calc(160px + env(safe-area-inset-bottom));
+  }
+}

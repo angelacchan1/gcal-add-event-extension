@@ -3,12 +3,13 @@
 .wrapped-cta {
   position: relative;
   overflow: hidden;
-  border: 0;
-  color: #fff;
-  background: var(--brand-solid);
+  border: 1px solid var(--hairline-strong);
+  color: var(--text-secondary);
+  background: var(--surface);
 }
 .wrapped-cta:hover {
-  background: #1765cc;
+  background: var(--surface-muted);
+  color: var(--text);
 }
 
 .wrapped {

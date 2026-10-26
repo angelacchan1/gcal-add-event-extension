@@ -61,6 +61,8 @@ textarea {
 
 /* Buttons read the same on every page. */
 .button {
+  min-height: 44px;
+  border-radius: 999px;
   font-family: var(--type-font);
   font-size: 13.5px;
   font-weight: 600;

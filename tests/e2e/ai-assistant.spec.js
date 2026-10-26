@@ -82,6 +82,7 @@ test("AI failures preserve text and local import remains available", async ({ pa
   await page.evaluate(() => (window.__aiFail = true));
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await expect(page.locator(".ai-error")).toContainText("temporarily unavailable");
+  await page.getByText("More options", { exact: true }).click();
   await page.getByRole("button", { name: "Use local import instead" }).click();
   await expect(page.locator("#text-input")).toHaveValue(/Design review/);
   await expect(page.locator("#tab-text")).toHaveAttribute("aria-selected", "true");
@@ -102,6 +103,7 @@ test("AI displays clarification questions and never executes model markup", asyn
 });
 test("file text is read locally and requires fresh consent before cloud processing", async ({ page }) => {
   await openAssistant(page);
+  await page.getByText("More options", { exact: true }).click();
   await page.getByText("Attach a PDF, image, or text file", { exact: true }).click();
   await page.locator("#ai-file").setInputFiles({
     name: "event.txt",

@@ -825,9 +825,8 @@ main[data-view="activity"] .intro-actions {
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--brand-solid);
-  transform: scaleX(0);
-  transform-origin: left;
+  background: linear-gradient(to right, #4285f4 0% 25%, #ea4335 25% 50%, #fbbc05 50% 75%, #34a853 75% 100%);
+  clip-path: inset(0 calc(100% - var(--reading-progress, 0%)) 0 0);
   pointer-events: none;
 }
 .showcase-heading {

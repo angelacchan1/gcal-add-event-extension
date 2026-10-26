@@ -410,7 +410,10 @@
   function updateScroll() {
     scrollFrame = 0;
     const height = document.documentElement.scrollHeight - innerHeight;
-    $("reading-progress").style.transform = `scaleX(${height > 0 ? Math.min(1, scrollY / height) : 0})`;
+    $("reading-progress").style.setProperty(
+      "--reading-progress",
+      `${height > 0 ? Math.max(0, Math.min(1, scrollY / height)) * 100 : 0}%`
+    );
     const image = document.querySelector(".product-scene img");
     if (activeView === "overview" && !motionOff()) {
       const progress = Math.min(
@@ -610,17 +613,16 @@
             ])
           )
         : [
-            el("div", { className: "empty illustrated-empty" }, [
-              el("span", { className: "empty-calendar-icon", "aria-hidden": "true" }, ["▦"]),
-              el("p", {}, [
-                real.length
-                  ? "No sent events match this view."
-                  : account
-                    ? "Your first event starts here. Add an event to begin your week."
-                    : "Nothing shared here. Your personal events stay private until you sign in.",
-              ]),
-              el("a", { href: "../import/import.html", className: "button ghost" }, ["Add an event"]),
-            ]),
+            dom.emptyState({
+              title: real.length ? "No matching events" : "Your week starts here",
+              text: real.length
+                ? "No sent events match this view. Try another day or category."
+                : account
+                  ? "Add your first event to begin your week."
+                  : "Sign in to see your personal events.",
+              href: "../import/import.html",
+              label: "Add event",
+            }),
           ])
     );
 

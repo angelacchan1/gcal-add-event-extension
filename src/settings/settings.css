@@ -4,7 +4,7 @@
  * src/ui/components.css; this file adds color swatches, chips, and the "Saved" toast.
  */
 .page {
-  width: min(760px, calc(100% - 32px));
+  width: min(860px, calc(100% - 32px));
   margin: 0 auto;
   padding: 56px 0 80px;
 }

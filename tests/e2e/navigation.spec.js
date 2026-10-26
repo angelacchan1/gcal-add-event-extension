@@ -115,7 +115,7 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     await page.goto("/src/workspace/workspace.html");
     await expect(page.locator("#draft-list .empty")).toContainText("No unfinished drafts.");
     await expect(page.locator("#draft-list").getByRole("link", { name: "Try a practice event" })).toBeVisible();
-    await expect(page.locator("#receipt-list").getByRole("link", { name: "Add an event" })).toBeVisible();
+    await expect(page.locator("#receipt-list").getByRole("link", { name: "Add event", exact: true })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Saved work sections" })).toBeVisible();
     await noOverflow(page);
   });

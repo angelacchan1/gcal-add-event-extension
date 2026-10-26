@@ -1,0 +1,42 @@
+/* Service status uses the same reading width, cards, and spacing as Settings and Saved work. */
+.operations-section {
+  padding: 24px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 22px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.operations-section p,
+.operations-section ul {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.operations-section p + p {
+  margin-top: 12px;
+}
+.operations-section a:not(.button) {
+  color: var(--brand-text);
+  text-underline-offset: 3px;
+}
+#operations .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 20px;
+}
+#ops-status {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 24px;
+}
+#ops-error {
+  color: var(--error-text);
+  margin-bottom: 24px;
+}
+@media (max-width: 600px) {
+  .operations-section {
+    padding: 20px;
+  }
+}

@@ -155,8 +155,8 @@ code {
     opacity 200ms;
 }
 .btn.primary {
-  background: var(--ink);
-  color: var(--bg);
+  background: light-dark(#1a73e8, #8ab4f8);
+  color: light-dark(#fff, #202124);
 }
 .btn.primary:hover {
   transform: scale(1.04);

@@ -66,21 +66,19 @@ palette (see **Website** below), kept in `site/site.css` because it's deployed o
 | `brand-soft`                | `#e8f0fe`                                              | `#183358`             | selected rows and tabs                                  |
 | category colors             | fixed, color-blind-safe palette, same order everywhere |                       | category dots and charts                                |
 
-The main button is ink (white in dark mode), not blue: it reads as the one clear action, and the sky blue stays
-an accent. To make the button sky blue again, change `primary`, `primaryHover`, and `onPrimary` in `theme.js`.
+Primary actions on utility pages and the popup use `brand-strong`, with white text in light mode and dark text in dark mode. The public homepage and Privacy use the same Google-blue action colors.
 The Google-blue accents on extension pages all come from the `brand*` tokens, so a new accent color is a change
 in `theme.js` alone. The admin dashboard keeps its own palette in `dashboard.css` (checked by
-`tests/dashboard-colors.test.js`), and the website keeps its own in `site/site.css`.
+`tests/dashboard-colors.test.js`), and the website uses `site/home.css` and `site/privacy.css` for its light/dark surfaces.
 
 ## Rules
 
 - **One accent, used small:** a 6px dot before a label, the selection outline, a selected chip, a link, a focus
   ring, chart bars. Never a filled banner or header.
 - **No gradients, no glows.** Depth comes from hairline borders and one soft shadow on floating surfaces.
-- **Labels are mono:** Geist Mono, 10.5–12px, uppercase, letter-spacing 0.08em, muted.
-- **Headings are big and tight:** weight 600, letter-spacing from −0.02em (small) to −0.05em (the site's hero).
-- **Shape:** corners from `RADII` in `theme.js`: 6px (tags), 8px (buttons, fields), 12px (panels), 16px
-  (the card, dialogs). Chips and dots are round.
+- **Labels:** Plus Jakarta Sans, with the shared 13px uppercase page kicker. Reserve monospace for code and shortcut hints.
+- **Headings:** use `src/ui/typography.css`: page titles at weight 800 with balanced wrapping, section titles at 750, subsection titles at 650.
+- **Shape:** page cards use 22px corners; primary actions and navigation selectors use full pills. Keep fields and compact event-card controls sized for their context.
 - **Motion:** short (150–220 ms), and turned off when the system asks for reduced motion.
 
 ## Spacing and navigation
@@ -232,3 +230,13 @@ From a WCAG 2.2 review of every surface:
   have a 24px hit area.
 - **Not color alone:** categories show a name next to each color dot; warnings have text, not just color.
 - **Reduced motion:** respected everywhere.
+
+## Shared utility-page layout
+
+Settings, Saved work, Welcome, and Service status use an 860px reading width with 16px minimum side gutters. Add event keeps its wider two-column workspace. User-facing action buttons have a 44px minimum height. The popup keeps its compact layout and has no AI assistant.
+
+`src/ui/glass-tabs.css` supplies the Home-style glass rail and soft blue selected pill for Add event, Saved work, and Settings' theme control. Preserve tab/radio semantics, arrow-key behavior, focus outlines, and reduced-motion handling.
+
+## Shared finishing components
+
+`src/ui/consistency.css` supplies the shared navigation selection, compact filter chips, empty-state hierarchy, toolbar surfaces, dialog spacing, and feedback styling. `SnapCal.dom.emptyState` renders empty-state copy as text with a consistent SVG icon. Drawers use theme colors. Use “Add event” for links to the creation page, and keep save/open/delete labels specific to the action they perform.

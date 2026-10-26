@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="product-analytics.css" />
     <link rel="stylesheet" href="../ui/navigation.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
+    <link rel="stylesheet" href="../ui/form-controls.css" />
+    <link rel="stylesheet" href="../ui/consistency.css" />
+    <link rel="stylesheet" href="../ui/glass-tabs.css" />
   </head>
   <body>
     <script src="../ui/app-nav.js"></script>
@@ -66,7 +69,7 @@
         </div>
 
         <!-- Tabs: arrow keys move between them, number keys 1–5 jump, and the address remembers the tab. -->
-        <nav class="tabs" id="tabs" role="tablist" aria-label="Dashboard sections">
+        <nav class="tabs glass-tabs" id="tabs" role="tablist" aria-label="Dashboard sections">
           <span class="tab-pill" aria-hidden="true"></span>
           <button
             class="tab"
@@ -187,8 +190,8 @@
         <h1 class="visually-hidden">GCal Add Event analytics</h1>
 
         <!-- Shown on the event tabs when this browser has no events yet. -->
-        <section id="empty" class="empty card" hidden>
-          <span class="orb orb-pink empty-orb" aria-hidden="true">
+        <section id="empty" class="empty empty-state card" hidden>
+          <span class="empty-icon empty-state-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24">
               <rect x="3" y="4" width="18" height="17" rx="4" />
               <path d="M16 2v4M8 2v4M3 10h18" />
@@ -413,15 +416,23 @@
             </div>
           </div>
           <div class="activity-tools">
-            <input
-              id="activity-search"
-              class="activity-search"
-              type="search"
-              aria-label="Search activity"
-              placeholder="Search category, date, or capture type"
-            />
-            <div class="segmented" id="capture-filter" role="radiogroup" aria-label="Captured by"></div>
-            <div class="segmented compact" id="sort-order" role="radiogroup" aria-label="Order"></div>
+            <label class="toolbar-field"
+              ><span>Search activity</span
+              ><input
+                id="activity-search"
+                class="activity-search"
+                type="search"
+                aria-label="Search activity"
+                placeholder="Search category, date, or capture type"
+            /></label>
+            <div class="toolbar-field">
+              <span>Captured by</span>
+              <div class="segmented" id="capture-filter" role="radiogroup" aria-label="Captured by"></div>
+            </div>
+            <div class="toolbar-field">
+              <span>Order</span>
+              <div class="segmented compact" id="sort-order" role="radiogroup" aria-label="Order"></div>
+            </div>
           </div>
           <p class="day-filter" id="day-filter" hidden>
             <span id="day-filter-text"></span>

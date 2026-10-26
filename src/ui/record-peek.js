@@ -5,7 +5,7 @@
     el("dialog", { className: "record-peek", "aria-labelledby": "record-peek-title" })
   );
   const contents = el("div");
-  const close = el("button", { type: "button", className: "button ghost" }, ["Close"]);
+  const close = el("button", { type: "button", className: "button ghost dialog-close", "aria-label": "Close" }, ["×"]);
   let opener = null,
     scrollPosition = 0,
     sourceRect = null;
@@ -17,7 +17,10 @@
     }
     opener = null;
   });
-  dialog.append(el("h2", { id: "record-peek-title" }, ["Capture details"]), contents, close);
+  dialog.append(
+    el("header", { className: "dialog-heading" }, [el("h2", { id: "record-peek-title" }, ["Capture details"]), close]),
+    contents
+  );
   document.body.append(dialog);
   function attach() {
     document.querySelectorAll(".history-row, .agenda-row, #recent-table tr").forEach((row) => {

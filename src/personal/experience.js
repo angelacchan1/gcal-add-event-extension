@@ -424,7 +424,14 @@
   const rangeStatus = el("p", { role: "alert", className: "history-filter-error", hidden: true });
   const history = el("section", { className: "account-history" }, [
     el("h2", { className: "section-title" }, ["Your history"]),
-    el("div", { className: "history-controls" }, [search, from, until, historySort, resetFilters, exportButton]),
+    el("div", { className: "history-controls filter-toolbar", role: "group", "aria-label": "Filter event history" }, [
+      el("label", { className: "toolbar-field" }, [el("span", {}, ["Search history"]), search]),
+      el("label", { className: "toolbar-field" }, [el("span", {}, ["From"]), from]),
+      el("label", { className: "toolbar-field" }, [el("span", {}, ["Through"]), until]),
+      el("label", { className: "toolbar-field" }, [el("span", {}, ["Sort by"]), historySort]),
+      resetFilters,
+      exportButton,
+    ]),
     rangeStatus,
     historyCount,
     rows,
@@ -473,8 +480,12 @@
               ])
             )
         : [
-            el("p", { className: "empty" }, ["No events match this view."]),
-            el("a", { href: "../import/import.html", className: "link-button" }, ["Add an event"]),
+            globalThis.SnapCal.dom.emptyState({
+              title: "No matching events",
+              text: "No events match this view. Try another date or clear the filters.",
+              href: "../import/import.html",
+              label: "Add event",
+            }),
           ])
     );
     if (filtered.length) rows.setAttribute("role", "list");

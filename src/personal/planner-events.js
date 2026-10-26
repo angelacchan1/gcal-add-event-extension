@@ -5,7 +5,7 @@
   const { dateParser: dates, timeZones: zones } = globalThis.SnapCal;
   const section = el("section", { className: "saved-calendar-events", "aria-labelledby": "saved-calendar-title" });
   const list = el("div", { className: "saved-calendar-list", role: "list" });
-  const status = el("p", { role: "status", "aria-live": "polite" });
+  const status = el("p", { role: "status", "aria-live": "polite", className: "feedback-status" });
   const undo = el("button", { type: "button", className: "button ghost", hidden: true }, ["Undo move"]);
   const refresh = el("button", { type: "button", className: "button ghost" }, ["Refresh saved events"]);
   section.append(
@@ -147,11 +147,12 @@
     );
     if (!entries.length)
       list.replaceChildren(
-        el("div", { className: "illustrated-empty" }, [
-          el("span", { className: "empty-calendar-icon", "aria-hidden": "true" }, ["▦"]),
-          el("p", {}, ["Your saved events will appear here."]),
-          el("a", { className: "button ghost", href: "../import/import.html" }, ["Add an event"]),
-        ])
+        globalThis.SnapCal.dom.emptyState({
+          title: "No saved calendar events",
+          text: "Events you save to Google Calendar appear here.",
+          href: "../import/import.html",
+          label: "Add event",
+        })
       );
   }
   function clearTargets() {

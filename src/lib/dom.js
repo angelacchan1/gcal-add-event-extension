@@ -80,6 +80,21 @@
     return host;
   }
 
-  const api = { el, svgIcon, uiHost };
+  /**
+   * A shared empty-state structure; all supplied copy is rendered as text.
+   * @param {{title: string, text: string, icon?: string, href?: string, label?: string}} options
+   */
+  function emptyState({ title, text, icon, href, label }) {
+    const calendar =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>';
+    return el("div", { className: "empty empty-state" }, [
+      el("span", { className: "empty-icon empty-state-icon", "aria-hidden": "true" }, [svgIcon(icon || calendar)]),
+      el("strong", {}, [title]),
+      el("p", {}, [text]),
+      href && label ? el("a", { className: "button ghost", href }, [label]) : null,
+    ]);
+  }
+
+  const api = { el, svgIcon, uiHost, emptyState };
   (global.SnapCal ??= {}).dom = api;
 })(globalThis);

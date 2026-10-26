@@ -1,0 +1,119 @@
+/* Match the Home capture selector: a glass rail and one soft blue selection. */
+.glass-tabs.segmented,
+.glass-tabs.section-nav {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid light-dark(#ffffffcc, #a6ccff30);
+  border-radius: 999px;
+  background: light-dark(#ffffffb8, #233347b8);
+  -webkit-backdrop-filter: saturate(150%) blur(20px);
+  backdrop-filter: saturate(150%) blur(20px);
+  box-shadow:
+    0 8px 24px light-dark(#294f800d, #00000020),
+    inset 0 1px 0 light-dark(#ffffff, #ffffff12);
+}
+.glass-tabs.segmented {
+  width: 100%;
+  box-sizing: border-box;
+  justify-self: stretch;
+  min-width: 0;
+}
+.glass-tabs.segmented > button,
+.glass-tabs.section-nav > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 16px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+.glass-tabs.segmented > button {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.glass-tabs.segmented > button[aria-checked="true"],
+.glass-tabs.segmented > button[aria-selected="true"],
+.glass-tabs.section-nav > a[aria-current="true"],
+.glass-tabs.sliding-tabs .sliding-tab-indicator {
+  box-sizing: border-box;
+  background: light-dark(#e3efff, #304a6b);
+  border: 1px solid light-dark(#ffffff, #a6ccff40);
+  border-radius: 999px;
+  color: light-dark(#164f9b, #dcecff);
+  box-shadow:
+    0 3px 10px light-dark(#294f8012, #00000025),
+    inset 0 1px 0 light-dark(#ffffffcc, #a6ccff30);
+}
+.glass-tabs.segmented.sliding-tabs > button[aria-selected="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.glass-tabs > :is(button, a):not([aria-selected="true"]):not([aria-current="true"]):not([aria-checked="true"]):hover {
+  background: light-dark(#ffffff80, #ffffff0c);
+  color: var(--text);
+}
+.glass-tabs > :is(button, a):focus-visible {
+  outline: 3px solid #4285f4;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .glass-tabs.segmented > button,
+  .glass-tabs.section-nav > a {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .glass-tabs.section-nav {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .glass-tabs.section-nav > a {
+    flex: 1 0 auto;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-tabs.segmented,
+  .glass-tabs.section-nav {
+    background: light-dark(#fff, #233347);
+    backdrop-filter: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-tabs > :is(button, a) {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-tabs > :is(button[aria-selected="true"], a[aria-current="true"]),
+  .glass-tabs.sliding-tabs .sliding-tab-indicator {
+    border-color: Highlight;
+    color: Highlight;
+  }
+}
+
+/* Settings uses the same pill with its existing keyboard-accessible radio group. */
+.glass-tabs.segmented .segmented-pill {
+  top: 6px;
+  height: calc(100% - 12px);
+  box-sizing: border-box;
+  border: 1px solid light-dark(#fff, #a6ccff40);
+  background: light-dark(#e3efff, #304a6b);
+  box-shadow: 0 3px 10px light-dark(#294f8012, #00000025);
+  pointer-events: none;
+}
+.glass-tabs.segmented:has(.segmented-pill) > button[aria-checked="true"] {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}

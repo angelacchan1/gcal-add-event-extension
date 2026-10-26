@@ -203,7 +203,20 @@
       font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums;
       transition: border-color 120ms, box-shadow 120ms;
     }
-    select { padding-right: 8px; text-overflow: ellipsis; }
+    select {
+      appearance: none;
+      padding-inline-end: 38px;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+        linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+      background-position: right 18px center, right 13px center;
+      background-size: 5px 5px;
+      background-repeat: no-repeat;
+      text-overflow: ellipsis;
+    }
+    select:dir(rtl) { background-position: left 13px center, left 18px center; }
+    @media (forced-colors: active) {
+      select { appearance: auto; background-image: none; padding-inline-end: 12px; }
+    }
     input:hover, textarea:hover, select:hover { border-color: var(--text-muted); }
     input:focus, textarea:focus, select:focus {
       outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-halo);
@@ -236,7 +249,7 @@
     .row.split:has(.until-field[hidden]) { grid-template-columns: minmax(0, 1fr); }
     .row.split .until-field[hidden] { display: none; }
     .toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; }
-    .toggle input { width: 16px; height: 16px; min-height: 0; accent-color: var(--primary); }
+    .toggle input { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--primary); }
 
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {

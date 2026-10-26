@@ -1,8 +1,8 @@
 # AI assistant setup
 
-Every extension page now has an optional AI assistant in the bottom-right corner for extracting events, proposing study sessions, and asking about missing details. It creates proposals only; it cannot read or change Calendar itself. Selected proposals open the existing editable review cards, which handle Google Calendar access, validation, duplicate/conflict checks, and Undo.
+The main extension pages have an optional AI assistant in the bottom-right corner for extracting events, proposing study sessions, and asking about missing details. It creates proposals only; it cannot read or change Calendar itself. Selected proposals open the existing editable review cards, which handle Google Calendar access, validation, duplicate/conflict checks, and Undo.
 
-The blue sparkle icon opens a compact panel without leaving the current page. Collapse it to keep your draft on that page; navigating to another page starts a fresh assistant. Selected proposals are reviewed inside the panel.
+The toolbar popup does not include the assistant. The blue sparkle icon on the main pages opens a compact panel without leaving the current page. Collapse it to keep your draft on that page; navigating to another page starts a fresh assistant. Selected proposals are reviewed inside the panel.
 
 ## Enable live responses
 

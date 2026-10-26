@@ -7,7 +7,6 @@ for (const path of [
   "/src/welcome/welcome.html",
   "/src/dashboard/dashboard.html",
   "/src/dashboard/operations.html",
-  "/src/popup/popup.html",
 ]) {
   test(`assistant corner opens, preserves a draft and restores focus on ${path}`, async ({ page }) => {
     await page.goto(path);
@@ -49,4 +48,11 @@ test("Escape closes the assistant only when you're using it, not while typing el
   await page.getByRole("button", { name: "Close AI assistant" }).first().focus();
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
+});
+
+test("the toolbar popup has no AI assistant", async ({ page }) => {
+  await page.goto("/src/popup/popup.html");
+  await expect(page.locator("body")).toBeVisible();
+  await expect(page.locator("#ai-corner")).toHaveCount(0);
+  await expect(page.locator('script[src$="assistant-widget.js"]')).toHaveCount(0);
 });

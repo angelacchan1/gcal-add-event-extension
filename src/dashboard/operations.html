@@ -10,43 +10,46 @@
     <script src="../ui/theme.js"></script>
     <script src="../ui/apply-theme.js"></script>
     <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="../ui/components.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
     <link rel="stylesheet" href="../ui/login-gate.css" />
-    <link rel="stylesheet" href="../workspace/workspace.css" />
+    <link rel="stylesheet" href="operations.css" />
     <link rel="stylesheet" href="../ui/typography.css" />
+    <link rel="stylesheet" href="../ui/form-controls.css" />
+    <link rel="stylesheet" href="../ui/consistency.css" />
   </head>
-  <body>
+  <body class="ui">
     <script src="../ui/app-nav.js"></script>
     <script src="../ui/interaction-motion.js"></script>
     <script src="../ui/experience-refinements.js"></script>
-    <main id="operations" hidden>
-      <header>
+    <main id="operations" class="ui-main" hidden>
+      <header class="hero">
         <p class="muted page-kicker">Admin · operations</p>
-        <h1 class="page-title">Service status</h1>
+        <h1 class="page-title">Service <span class="accent">status</span></h1>
         <div class="actions">
           <button id="refresh" class="button primary" type="button">Refresh status</button
-          ><a href="dashboard.html">Back to admin dashboard</a>
+          ><a class="button ghost" href="dashboard.html">Back to admin dashboard</a>
         </div>
       </header>
       <p id="ops-status" role="status" aria-live="polite"></p>
       <p id="ops-error" role="alert" hidden></p>
-      <section>
+      <section class="group operations-section">
         <h2 class="section-title">Alerts</h2>
         <ul id="alerts"></ul>
       </section>
-      <section>
+      <section class="group operations-section">
         <h2 class="section-title">Observed service requests</h2>
         <p id="coverage" class="muted"></p>
         <div id="service-rows"></div>
       </section>
-      <section>
+      <section class="group operations-section">
         <h2 class="section-title">This browser</h2>
         <p class="muted">
           Local failures retained for 7 days. No captured text, tokens, account names, or URLs are logged.
         </p>
         <div id="local-health"></div>
       </section>
-      <section>
+      <section class="group operations-section">
         <h2 class="section-title">Usage, costs & quotas</h2>
         <p>Provider dashboards remain the source of truth for billable usage. No billing feed is configured.</p>
         <div class="actions">
@@ -59,7 +62,7 @@
           ><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">OAuth status</a>
         </div>
       </section>
-      <section>
+      <section class="group operations-section">
         <h2 class="section-title">Recovery & releases</h2>
         <p>
           Run <code>npm run backup</code> before server migrations. Restore verification runs against isolated SQLite

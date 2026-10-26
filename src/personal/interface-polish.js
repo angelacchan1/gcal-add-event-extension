@@ -64,11 +64,18 @@
     el("option", { value: "month" }, ["This month"]),
   ]);
   const save = el("button", { type: "button", className: "button ghost" }, ["Save view"]);
-  const savedStatus = el("p", { role: "status", className: "muted" });
+  const savedStatus = el("p", { role: "status", className: "muted feedback-status" });
   const chips = el("div", { className: "history-filter-chips", "aria-label": "Active history filters", hidden: true });
   history
     .querySelector("h2")
-    .after(el("div", { className: "history-controls saved-view-controls" }, [views, save]), chips, savedStatus);
+    .after(
+      el("div", { className: "history-controls saved-view-controls" }, [
+        el("label", { className: "toolbar-field" }, [el("span", {}, ["Show"]), views]),
+        save,
+      ]),
+      chips,
+      savedStatus
+    );
   const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

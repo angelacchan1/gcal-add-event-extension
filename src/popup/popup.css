@@ -5,6 +5,9 @@
  */
 body {
   width: 380px;
+  --primary: var(--brand-strong);
+  --primary-hover: light-dark(#1967d2, #aecbfa);
+  --on-primary: light-dark(#fff, #202124);
   --glass: color-mix(in srgb, var(--surface) 78%, transparent);
   --google-blue: var(--brand);
   --google-red: #ea4335;

@@ -15,7 +15,7 @@
     id: "ai-source",
     rows: document.documentElement.classList.contains("assistant-embedded") ? 4 : 8,
     maxLength: 20000,
-    placeholder: "Paste event details, a syllabus, or an exam date and the study sessions you’d like to plan…",
+    placeholder: "Paste event details or describe your plan…",
   });
   const count = el("span", { className: "ai-count" }, ["0 / 20,000"]);
   const consent = el("input", { id: "ai-consent", type: "checkbox" });
@@ -29,7 +29,7 @@
   const review = el("button", { type: "button", className: "button primary", disabled: true }, [
     "Review selected events",
   ]);
-  const local = el("button", { type: "button", className: "button ghost" }, ["Use local import instead"]);
+  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Use local import instead"]);
   let mode = "extract",
     revision = 0,
     controller = null,
@@ -66,6 +66,7 @@
       count.textContent = "0 / 20,000";
     }
   }
+  const optionsSummary = el("summary", {}, ["More options"]);
   for (const [value, label] of [
     ["extract", "Find events"],
     ["study", "Plan study time"],
@@ -75,6 +76,7 @@
     button.addEventListener("click", () => {
       invalidate();
       mode = value;
+      optionsSummary.textContent = value === "extract" ? "More options" : `More options · ${label}`;
       consent.checked = false;
       modes.querySelectorAll("button").forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
     });
@@ -86,26 +88,30 @@
       count,
     ]),
     input,
-    el("details", { className: "ai-attachment" }, [
-      el("summary", {}, ["Attach a PDF, image, or text file"]),
-      el("label", { htmlFor: attachment.id }, ["Read a file on this device first"]),
-      attachment,
-      el("p", { className: "muted" }, [
-        "Review the extracted text above before sending it to AI. Files are not uploaded.",
+    el("details", { className: "ai-options" }, [
+      optionsSummary,
+      modes,
+      el("details", { className: "ai-attachment" }, [
+        el("summary", {}, ["Attach a PDF, image, or text file"]),
+        el("label", { htmlFor: attachment.id }, ["Read a file on this device first"]),
+        attachment,
+        el("p", { className: "muted" }, [
+          "Review the extracted text above before sending it to AI. Files are not uploaded.",
+        ]),
       ]),
+      local,
     ]),
     el("label", { className: "ai-consent", htmlFor: consent.id }, [
       consent,
       el("span", {}, [
-        "Send this text and task through the extension’s server to Google Gemini. AI may make mistakes; I’ll review the proposal.",
+        "Send this text and task through our server to Google Gemini. I’ll review AI suggestions before saving.",
       ]),
     ]),
     el("div", { className: "ai-actions" }, [generate, cancel, login]),
     status,
     error,
     el("p", { className: "ai-privacy" }, [
-      "Cloud processing is optional. Requests are not saved by our server. ",
-      el("a", { href: "../../site/privacy.html#ai", target: "_blank", rel: "noopener" }, ["How AI uses your data"]),
+      el("a", { href: "../../site/privacy.html#ai", target: "_blank", rel: "noopener" }, ["AI privacy"]),
     ])
   );
   const hint = el("aside", { className: "ai-plan-hint", "aria-label": "Your proposal" }, [
@@ -118,23 +124,7 @@
       el("li", {}, ["Review before adding to Calendar"]),
     ]),
   ]);
-  pane.append(
-    el("div", { className: "ai-heading" }, [
-      el("span", { className: "ai-mark", "aria-hidden": "true" }, ["✦"]),
-      el("div", {}, [
-        el("p", { className: "ai-eyebrow" }, ["AI ASSISTANT · OPTIONAL"]),
-        el("h2", { className: "section-title" }, ["From a thought to a plan."]),
-        el("p", { className: "ai-intro" }, [
-          "Find the dates. Shape your study time. Review every detail before saving.",
-        ]),
-      ]),
-    ]),
-    modes,
-    composer,
-    results,
-    hint,
-    local
-  );
+  pane.append(composer, results, hint);
   async function syncAccount() {
     const session = await auth.session();
     const next = session?.user?.id || null;

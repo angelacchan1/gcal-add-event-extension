@@ -10,9 +10,9 @@
   display: grid;
   place-items: center;
   margin-left: auto;
-  width: 56px;
-  height: 56px;
-  border-radius: 20px;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
   border: 1px solid #4285f480;
   background: light-dark(#edf4fff0, #183358ed);
   color: light-dark(#1967d2, #aecbfa);
@@ -27,8 +27,8 @@
     box-shadow 160ms ease;
 }
 .ai-corner-launcher svg {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
 }
 .ai-corner-launcher:hover {
   background: light-dark(#fff, #244775);
@@ -42,18 +42,18 @@
   outline-offset: 4px;
 }
 #ai-corner-panel {
-  width: min(420px, calc(100vw - 32px));
-  height: min(700px, calc(100dvh - 108px));
+  width: min(360px, calc(100vw - 32px));
+  height: min(500px, calc(100dvh - 100px));
   margin-bottom: 12px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: 20px;
   border: 1px solid var(--hairline-strong, #dadce0);
   background: var(--surface, #fff);
   box-shadow:
-    0 20px 70px #10234a33,
-    0 4px 16px #10234a14;
+    0 12px 40px #10234a26,
+    0 2px 8px #10234a0d;
   animation: ai-corner-enter 180ms ease both;
   transform-origin: bottom right;
 }
