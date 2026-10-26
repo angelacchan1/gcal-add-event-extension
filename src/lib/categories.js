@@ -83,7 +83,17 @@
     return DEFAULT_CATEGORY_ID;
   }
 
-  const api = { CATEGORIES, DEFAULT_CATEGORY_ID, isValidCategory, categoryLabel, suggestCategory };
+  /**
+   * Whether the text uses any category's keywords ("class", "meeting", "party", "gym").
+   * @param {string} text
+   * @returns {boolean}
+   */
+  const hasCategoryKeyword = (text) => {
+    const plain = String(text).normalize("NFKD").replace(/[̀-ͯ]/g, "");
+    return KEYWORD_RULES.some((rule) => rule.pattern.test(plain));
+  };
+
+  const api = { CATEGORIES, DEFAULT_CATEGORY_ID, isValidCategory, categoryLabel, suggestCategory, hasCategoryKeyword };
 
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).categories = api;

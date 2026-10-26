@@ -129,7 +129,7 @@
   function build() {
     const nav = make("nav", { className: "app-nav", "aria-label": "GCal Add Event" });
     const brand = make("a", { className: "app-nav-brand", href: HOME, title: "GCal Add Event home" }, [
-      make("img", { src: url("icons/icon-32.png"), alt: "", width: 22, height: 22 }),
+      make("img", { src: url("icons/logo.svg"), alt: "", width: 22, height: 22 }),
       make("span", {}, ["GCal Add Event"]),
     ]);
     const links = make(

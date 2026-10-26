@@ -1,6 +1,6 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseEvent, parseEvents, stripDateFromTitle } = require("../src/lib/event-parser.js");
+const { parseEvent, parseEvents, looksLikeEvent, stripDateFromTitle } = require("../src/lib/event-parser.js");
 
 const NOW = new Date(2026, 9, 4, 12, 0);
 
@@ -177,5 +177,39 @@ describe("parseEvents", () => {
   test("caps very long lists", () => {
     const lines = Array.from({ length: 15 }, (_, index) => `Event ${index + 1}\nOct ${index + 5}, 7pm`).join("\n");
     assert.equal(parseEvents(lines, NOW).length, 10);
+  });
+});
+
+describe("looksLikeEvent", () => {
+  const looks = (text) => looksLikeEvent(parseEvent(text, NOW));
+
+  test("rejects text that doesn't resemble an event at all", () => {
+    assert.equal(looks("Hello the grass is green"), false);
+    assert.equal(looks("The quick brown fox jumps over the lazy dog"), false);
+    assert.equal(looks("Thanks for reading!"), false);
+    assert.equal(looks("Hello, how was your break?"), false);
+    assert.equal(looks(""), false);
+  });
+
+  test("a kept source link doesn't make text look like an event", () => {
+    const draft = parseEvent("Hello the grass is green", NOW);
+    const details = `${draft.details}\n\nSource: https://notes.example.com/events/call`;
+    assert.equal(looksLikeEvent({ ...draft, details }), false);
+  });
+
+  test("accepts a one-time event with a date or a time, no repeat needed", () => {
+    assert.equal(looks("Fall Mixer\nFri, Oct 16 · 7-9pm"), true);
+    assert.equal(looks("Dentist Oct 20"), true);
+    assert.equal(looks("Coffee at 3pm"), true);
+  });
+
+  test("accepts events and to-dos without a date or time", () => {
+    assert.equal(looks("Buy milk"), true);
+    assert.equal(looks("Call mom"), true);
+    assert.equal(looks("Pick up dry cleaning"), true);
+    assert.equal(looks("Laundry"), true);
+    assert.equal(looks("Dentist appointment"), true);
+    assert.equal(looks("Team meeting"), true);
+    assert.equal(looks("Yoga every Tuesday"), true);
   });
 });
