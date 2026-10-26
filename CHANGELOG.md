@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.5
+
+- My dashboard opens straight to your dashboard when you're signed in, without flashing the sign-in page first. If
+  the saved sign-in has expired, it ends on the sign-in page.
+- Switching tabs in Admin starts at the top of the page, like every other page and Home's views.
+- The AI assistant keeps every proposed event that has a title and a date. A warning (a date that has passed, no end
+  time) shows on its review card instead of throwing away the whole proposal; events without a title or date are
+  left out, and the status says how many.
+- Escape closes the AI panel only when you're using it, so pressing Escape in a box or an event card elsewhere on
+  the page no longer closes it too.
+- The privacy page inside the extension: the bar's Sign up button and the AI panel's heading are readable again
+  (they used colors the website's styles don't define).
+- The Add event page has a new heading, "Keep up with what's coming up.", and a shorter intro line.
+
 ## 0.10.4
 
 - GitHub checks use the current versions of the standard steps (checkout, setup-node, upload-artifact v7), which run

@@ -142,3 +142,37 @@ test("AI prevents duplicate generation and source edits require fresh consent", 
   await expect(page.locator(".ai-results")).toBeHidden();
   await noOverflow(page);
 });
+
+test("a proposal keeps events with warnings for review and leaves out only ones without a date", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(
+    () =>
+      (window.__aiPlan = {
+        summary: "Two events found.",
+        questions: [],
+        events: [
+          { title: "Old meetup", date: "2020-01-10", startTime: "10:00", allDay: false, timeZone: "UTC" },
+          { title: "Someday", date: "", allDay: true },
+        ],
+      })
+  );
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-event")).toHaveCount(1);
+  await expect(page.locator(".ai-event")).toContainText("2020-01-10 · 10:00–11:00");
+  await expect(page.locator(".ai-status")).toContainText("1 without a title or date was left out");
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Old meetup");
+  await expect(page.getByText("This date has already passed.", { exact: true })).toHaveCount(1);
+  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toHaveCount(1);
+});
+test("a proposal with no usable event asks for more detail", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(
+    () => (window.__aiPlan = { summary: "One event.", questions: [], events: [{ title: "Someday", date: "" }] })
+  );
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-error")).toContainText("need clarification");
+  await expect(page.locator(".ai-results")).toBeHidden();
+});

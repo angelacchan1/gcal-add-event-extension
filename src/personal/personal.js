@@ -93,7 +93,10 @@
     // My dashboard (Planner, Activity) is its own section. Signed out, it's a page about signing in,
     // never the home page with a note on top.
     const workspace = WORKSPACE_VIEWS.includes(view);
-    const needsSignIn = workspace && !account;
+    // Signed in last time: for the moment it takes to read the saved sign-in, show neither the sign-in page nor
+    // an empty dashboard (the dashboard follows right away), so the sign-in page never flashes first.
+    const waiting = workspace && !account && !signInChecked && Boolean(globalThis.SnapCal.appNav?.rememberedSignIn());
+    const needsSignIn = workspace && !account && !waiting;
     const changed = activeView !== view;
     activeView = view;
     quietUntil = performance.now() + 700;
@@ -800,7 +803,8 @@
       update.accountId === account.id
     )
       load().catch(showError);
-    if (area === "session" && changes.googleDashboardSession && !changes.googleDashboardSession.newValue) resetPublic();
+    if (area === "session" && changes.googleDashboardSession && !changes.googleDashboardSession.newValue)
+      resetPublic(activeView);
   });
   window.addEventListener("scroll", tooltip.hide, { passive: true });
   async function openAccount(user) {
@@ -816,7 +820,12 @@
     else if (WORKSPACE_VIEWS.includes(activeView)) selectView(activeView, false);
     await load();
   }
-  function resetPublic() {
+  /**
+   * Back to signed out. Signing out goes to Home; when the sign-in ends on its own (it expired, or was signed
+   * out in another tab), the page stays where it is, so My dashboard shows its sign-in page instead.
+   * @param {string} [view]
+   */
+  function resetPublic(view = "overview") {
     deleteDialog.close();
     retry.hidden = dismiss.hidden = true;
     document.dispatchEvent(new CustomEvent("accountrecords", { detail: [] }));
@@ -827,7 +836,7 @@
     state.day = null;
     $("profile-dialog").close();
     $("status").hidden = true;
-    selectView("overview");
+    selectView(view);
     render();
   }
   let signingIn = false;
@@ -878,9 +887,18 @@
   $("dashboard-signin-button").addEventListener("click", () => signIn());
   $("dashboard-signup-button").addEventListener("click", () => signIn(true));
   (async () => {
+    const auth = globalThis.SnapCal.googleAuth;
+    // The saved sign-in (in this browser, no network) opens the dashboard right away, so a signed-in person never
+    // waits on the server, or sees the sign-in page first. The server's check follows and corrects it if needed.
+    const saved = auth.configured() ? await auth.session().catch(() => null) : null;
+    signInChecked = true;
+    if (saved?.user) {
+      openAccount(saved.user).catch(showError);
+      if (activeView === firstView) selectView(requestedView || "planner", false);
+    } else if (WORKSPACE_VIEWS.includes(activeView)) selectView(activeView, false);
     let user = null;
     try {
-      user = await globalThis.SnapCal.googleAuth.verify();
+      user = await auth.verify();
     } catch (error) {
       // Checking failed (offline, server down): offer Sign in instead of "Checking your sign-in…" forever.
       signInChecked = true;
@@ -888,9 +906,16 @@
       throw error;
     }
     signInChecked = true;
+    if (!user && account) {
+      // The saved sign-in no longer works (expired, or signed out elsewhere): signed out, on the same page.
+      resetPublic(activeView);
+      return;
+    }
     // Unless the person has already moved on: a link that names a page (Home, About, My dashboard)
     // opens that page, and with no page named, a signed-in person lands on their dashboard.
-    if (user) await openAccount(user);
+    if (user && (user.id !== account?.id || user.role !== account?.role || user.name !== account?.name))
+      await openAccount(user);
+    else if (user) account = user;
     // Signed up from the top bar on another page: finish with the Personalize step, like Sign up here.
     const params = new URLSearchParams(location.search);
     if (params.has("signup")) {

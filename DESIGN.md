@@ -170,7 +170,7 @@ like a phone's settings: each row has a blue icon tile, a title, and one line sa
 setting is a switch, and the whole row flips it. Choices move with the arrow keys, a chip keeps focus after it saves,
 and a problem shows under its own section. On phones the control goes under the words, full width.
 
-**Add event page.** The shared page title ("Turn anything into an event.", the same size as every page's) and a
+**Add event page.** The shared page title (two lines, the second in blue, the same size as every page's) and a
 two-column workspace of glass panels: Image, Text, Syllabus, and Calendar file in the
 shared segmented control on the left, with a drop zone or the text box (Templates is a small menu on its label's
 line); the result on the right. The result panel shows one thing at a time: a placeholder, the event card (with no

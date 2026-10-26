@@ -217,6 +217,11 @@ html.in-extension {
   --app-nav-line: var(--hairline);
   --app-nav-font: var(--text);
 }
+/* The AI corner (src/ui/assistant-widget.css) reads the extension's color names; here --text is the font. */
+.in-extension #ai-corner {
+  --text: var(--ink);
+  --surface: var(--ground-2);
+}
 .nav {
   position: fixed;
   inset: 0 0 auto;

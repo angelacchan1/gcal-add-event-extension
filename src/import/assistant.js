@@ -333,8 +333,11 @@
         plan.events.length > 20
       )
         throw new Error("AI returned an incomplete proposal. Try again.");
-      events = plan.events.map((draft) => {
-        const clean = {
+      // A proposal keeps every event with a title and a real date. Anything else that isn't right (a date that
+      // has passed, no end time) shows on its review card, as it does for a local import, instead of losing
+      // the whole proposal.
+      const usable = plan.events
+        .map((draft) => ({
           title: String(draft.title || "").slice(0, 500),
           date: draft.date,
           endDate: draft.endDate,
@@ -344,15 +347,28 @@
           location: String(draft.location || "").slice(0, 500),
           details: String(draft.details || "").slice(0, 3000),
           timeZone: draft.timeZone || timeZones.browserTimeZone(),
-          checks: [{ field: "title", message: "AI suggestion: verify all details before saving." }],
+        }))
+        .filter((draft) => calendarUrl.canOpenDirectly(draft));
+      if (plan.events.length && !usable.length)
+        throw new Error("AI returned event details that need clarification. Refine your request and try again.");
+      events = usable.map((draft) => {
+        const prepared = calendarUrl.prepareEvent(draft);
+        // The card checks the event as it stands; these say what was filled in for it (such as a 1-hour end).
+        const still = new Set(calendarUrl.checkEvent(prepared).map((warning) => warning.message));
+        return {
+          ...prepared,
+          timeZone: prepared.timeZone || timeZones.browserTimeZone(),
+          checks: [
+            { field: "title", message: "AI suggestion: verify all details before saving." },
+            ...calendarUrl.checkEvent(draft).filter((warning) => !still.has(warning.message)),
+          ],
         };
-        if (!calendarUrl.canOpenDirectly(clean) || calendarUrl.checkEvent(clean).length)
-          throw new Error("AI returned event details that need clarification. Refine your request and try again.");
-        return clean;
       });
       render(plan);
+      const left = plan.events.length - events.length;
       status.textContent = events.length
-        ? `${events.length} draft ${events.length === 1 ? "event" : "events"} proposed. Review before saving.`
+        ? `${events.length} draft ${events.length === 1 ? "event" : "events"} proposed. Review before saving.` +
+          (left ? ` ${left} without a title or date ${left === 1 ? "was" : "were"} left out.` : "")
         : "Add the missing details above to continue.";
     } catch (failure) {
       if (current === revision) {

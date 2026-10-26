@@ -314,6 +314,8 @@
     updatePanels();
     tooltip.hide();
     const panel = $(`panel-${name}`);
+    // Another tab starts at the top, like another page.
+    if (changed) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     if (changed && !reducedMotion.matches) {
       panel.classList.remove("entering");
       void panel.offsetWidth; // restart the animation

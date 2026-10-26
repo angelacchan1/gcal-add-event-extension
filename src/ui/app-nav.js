@@ -694,12 +694,16 @@
     if (mounted) highlight(mounted);
   }
 
+  /** Whether someone was signed in last time the bar looked (no network, so it's known in the first frame). */
+  const rememberedSignIn = () => cachedAccount() !== null;
+
   const api = {
     currentPage,
     matchCommands,
     refresh,
     registerCommands,
     registerAccountItems,
+    rememberedSignIn,
     openPalette,
     PAGES,
     COMMANDS,

@@ -49,12 +49,20 @@
     }
     launcher.addEventListener("click", () => setOpen(panel.hidden));
     close.addEventListener("click", () => setOpen(false));
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !panel.hidden) {
+    // Escape closes what you're using: the panel when focus is in it or nowhere in particular (heard before an
+    // event card on the page, which would otherwise close instead), the card when focus is in the card.
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        const focus = document.activeElement;
+        const yours = corner.contains(focus) || !focus || focus === document.body;
+        if (event.key !== "Escape" || panel.hidden || !yours) return;
         event.preventDefault();
+        event.stopPropagation();
         setOpen(false);
-      }
-    });
+      },
+      true
+    );
     window.addEventListener("message", (event) => {
       if (
         event.source === frame?.contentWindow &&

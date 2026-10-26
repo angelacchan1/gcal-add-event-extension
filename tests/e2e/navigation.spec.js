@@ -200,7 +200,10 @@ test.describe("20. An Apple-style bar, and My dashboard as its own page", () => 
 test.describe("21. Add event: one result at a time, and a card that fits", () => {
   test("the card is the result panel itself, with every date in full", async ({ page }, testInfo) => {
     await page.goto("/src/import/import.html");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Turn anything\s*into an event\./);
+    // The shared page title: two lines, the second in blue (the words themselves can change).
+    const title = page.getByRole("heading", { level: 1 });
+    await expect(title).toHaveClass(/page-title/);
+    await expect(title.locator(".accent")).toHaveCount(1);
     // Stacked on a phone, the empty "your event shows up here" box is left out.
     if (testInfo.project.name === "mobile") await expect(page.locator(".result-panel")).toBeHidden();
     else await expect(page.locator("#placeholder")).toBeVisible();
@@ -633,5 +636,61 @@ test.describe("Navigation scroll resets", () => {
       await expect(page.locator(`#${tab}-pane`)).toBeVisible();
       await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     }
+  });
+});
+
+test.describe("28. My dashboard opens without a flash, and tabs start at the top", () => {
+  // Signed in, with the server slow to confirm it (like a real network), and a watch on the sign-in page.
+  const slowSignedIn = (page, { valid = true } = {}) =>
+    page.addInitScript((stillValid) => {
+      window.__mock.data.session.googleDashboardSession = {
+        token: "test-token",
+        user: { id: "tester", name: "Tester", email: "tester@example.com", role: "user" },
+      };
+      localStorage.setItem("appNavAccount", JSON.stringify({ initial: "T", admin: false }));
+      const fetch0 = window.fetch;
+      window.fetch = async (url, init) => {
+        if (String(url).includes("/v1/auth/me")) {
+          await new Promise((done) => setTimeout(done, 600));
+          if (!stillValid) return Response.json({ error: "Sign in again." }, { status: 401 });
+        }
+        return fetch0(url, init);
+      };
+      window.__signinShown = false;
+      new MutationObserver(() => {
+        const signin = document.getElementById("dashboard-signin");
+        if (signin && !signin.hidden) window.__signinShown = true;
+      }).observe(document, { attributes: true, subtree: true, attributeFilter: ["hidden"] });
+    }, valid);
+
+  test("signed in, My dashboard shows the planner without the sign-in page first", async ({ page }) => {
+    await slowSignedIn(page);
+    await page.goto("/src/personal/personal.html#planner");
+    await expect(page.locator("#planner-view")).toBeVisible();
+    await page.waitForTimeout(900); // past the server's answer
+    await expect(page.locator("#planner-view")).toBeVisible();
+    expect(await page.evaluate(() => window.__signinShown)).toBe(false);
+  });
+
+  test("a saved sign-in the server no longer accepts ends on the sign-in page", async ({ page }) => {
+    await slowSignedIn(page, { valid: false });
+    await page.goto("/src/personal/personal.html#planner");
+    await expect(page.locator("#dashboard-signin")).toBeVisible({ timeout: 4000 });
+    await expect(page.locator("#workspace-view")).toBeHidden();
+  });
+
+  test("switching Admin tabs starts at the top of the page", async ({ page }) => {
+    await page.goto("/src/dashboard/dashboard.html");
+    await page.evaluate(() => {
+      window.__mock.user.role = "admin";
+    });
+    await page.locator(".login-gate button").click();
+    await expect(page.locator("#app")).toBeVisible();
+    await page.locator("#more-button").click();
+    await page.locator("#sample-button").click();
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }));
+    await page.locator("#tab-activity").click();
+    await expect(page.locator("#panel-activity")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   });
 });

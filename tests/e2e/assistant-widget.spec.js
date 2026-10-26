@@ -30,3 +30,23 @@ for (const path of [
     });
   });
 }
+
+test("Escape closes the assistant only when you're using it, not while typing elsewhere on the page", async ({
+  page,
+}) => {
+  await page.goto("/src/settings/settings.html");
+  await page.evaluate(() => {
+    const field = document.createElement("input");
+    field.id = "elsewhere";
+    field.setAttribute("aria-label", "Elsewhere");
+    document.querySelector("main").prepend(field);
+  });
+  await page.getByRole("button", { name: "Open AI assistant", exact: true }).click();
+  const panel = page.locator("#ai-corner-panel");
+  await expect(panel).toBeVisible();
+  await page.getByLabel("Elsewhere").press("Escape");
+  await expect(panel).toBeVisible();
+  await page.getByRole("button", { name: "Close AI assistant" }).first().focus();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+});
