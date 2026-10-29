@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm test && npm run licenses",
-    "package": "mkdir -p site/downloads && rm -f site/downloads/gcal-add-event-extension.zip && zip -r site/downloads/gcal-add-event-extension.zip manifest.json src icons vendor site/privacy.html site/extension-nav.js site/site.css site/privacy.css site/download-flow.js site/download-flow.css site/assets/icon-32.png site/assets/icon-128.png site/assets/logo.svg site/assets/fonts site/assets/hero.webp site/assets/demo-image.webp site/assets/demo-highlight.webp site/assets/demo-click.webp -x '*.DS_Store'",
+    "package": "mkdir -p site/downloads && rm -f site/downloads/gcal-add-event-extension.zip && zip -r site/downloads/gcal-add-event-extension.zip manifest.json src icons vendor site/privacy.html site/type.css site/extension-nav.js site/logo-swirl.js site/site.css site/privacy.css site/download-flow.js site/download-flow.css site/assets/icon-32.png site/assets/icon-128.png site/assets/logo.svg site/assets/fonts site/assets/hero.webp site/assets/demo-image.webp site/assets/demo-highlight.webp site/assets/demo-click.webp -x '*.DS_Store'",
     "vendor": "node scripts/vendor-ocr.js && node scripts/vendor-fonts.js && node scripts/vendor-calendar.js && node scripts/vendor-documents.js",
     "typecheck": "tsc -p .",
     "accuracy": "node scripts/evaluate-accuracy.js",
