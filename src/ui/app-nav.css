@@ -458,7 +458,13 @@ html {
 ::view-transition-new(root) {
   animation: page-in 380ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
 }
-html.page-enter body > :not(.app-nav, script, dialog, template) {
+/* Until the font is in (src/ui/apply-theme.js), the bar would draw in a fallback font and then jump. */
+html.fonts-pending .app-nav {
+  visibility: hidden;
+}
+/* Not the skip link: it hides off-screen with a transform, which the entrance's transform would override,
+   so it would flash in at the top for the length of the entrance. */
+html.page-enter body > :not(.app-nav, .skip-link, script, dialog, template) {
   animation: page-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 @keyframes page-out {
