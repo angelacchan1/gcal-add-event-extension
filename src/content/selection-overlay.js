@@ -271,9 +271,21 @@
         return { ...info, rect, area };
       }
 
-      /** @param {number} x @param {number} y */
+      /**
+       * The element under the point. Sites like Instagram lay an empty, see-through layer over each
+       * picture (to block saving it), so a picture just beneath layers with no text of their own counts.
+       * @param {number} x @param {number} y
+       */
       function elementAt(x, y) {
-        return doc.elementsFromPoint(x, y).find((element) => element !== host) ?? null;
+        const stack = doc.elementsFromPoint(x, y).filter((element) => element !== host);
+        const top = stack[0] ?? null;
+        if (!top || top.matches(MEDIA_SELECTOR) || isBackgroundPicture(top) || visibleTextOf(top)) return top;
+        for (const element of stack.slice(1)) {
+          if (element.matches(MEDIA_SELECTOR) || isBackgroundPicture(element)) return element;
+          // Text, or a layer that holds the picture (an ancestor), ends the search: it's what's pointed at.
+          if (visibleTextOf(element) || element.contains(top)) break;
+        }
+        return top;
       }
 
       function labelFor(candidate) {

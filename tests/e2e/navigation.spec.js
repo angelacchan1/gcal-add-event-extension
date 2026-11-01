@@ -134,7 +134,7 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     });
     await page.goto("/src/popup/popup.html");
     const footer = page.getByRole("navigation", { name: "Extension pages" });
-    for (const name of ["Home", "My dashboard", "Settings", "Saved work & privacy"]) {
+    for (const name of ["Home", "My dashboard"]) {
       await expect(footer.getByRole("button", { name })).toBeVisible();
     }
     await expect(page.locator("body")).toHaveClass(/pick-unavailable/);

@@ -158,9 +158,9 @@ organized: it should feel like confirming, not filling in a form.
 it ("Career Fair · Tue, Oct 20, 1:00 PM · CLICK"). After a drag, the box gets square handles and a small white
 toolbar. Quiet, precise, out of the way.
 
-**Toolbar menu.** A large "What's happening?" quick-add field that shows what it understood as colored chips (title,
-day, time, place), two capture tiles (the main one ink), the last few events added, and footer links. Glass on a
-black-and-white base, with the Google colors as dots. A menu, not an app.
+**Toolbar menu.** A close button by the logo, two capture tiles (a wide blue "Pick on this page" and a square "Import
+events" for an image, text, PDF, or .ics, with an arrow saying it opens a tab), the last few events added, and Home and
+Dashboard at the bottom. Glass on a black-and-white base, with the Google colors as dots. A menu, not an app.
 
 **Settings.** One huge headline ("Make it yours.") with the second line in Google blue, then grouped cards of rows
 like a phone's settings: each row has a blue icon tile, a title, and one line saying what it does, then its control
