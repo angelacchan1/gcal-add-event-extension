@@ -76,9 +76,9 @@
 
   /**
    * @param {string} text
-   * @param {{ source: "screenshot"|"highlight"|"image", imageDataUrl?: string|null, readFromImage?: boolean, box?: Box|null }} options
+   * @param {{ source: "screenshot"|"highlight"|"image", imageDataUrl?: string|null, readFromImage?: boolean, box?: Box|null, headline?: string }} options
    */
-  async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null }) {
+  async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null, headline = "" }) {
     if (!isLatestRun()) return;
     const page = readPageEvents(box);
     const { drafts: found, usedPageData } = structuredData.applyPageEvents(
@@ -89,6 +89,10 @@
         inBox: page.inBox,
       }
     );
+    // A flyer read from an image is named by its biggest words, not its first line ("Co-Sponsored by").
+    const headlineTitle =
+      headline && found.length === 1 && !usedPageData ? SnapCal.eventParser.titleFromHeadline(headline) : "";
+    if (headlineTitle) found[0] = { ...found[0], title: headlineTitle };
     const [drafts, combined, theme, calendar] = await Promise.all([
       calendarActions.withCategories(found),
       found.length > 1 && !usedPageData
@@ -269,15 +273,16 @@
   }
 
   /** @param {string} imageDataUrl */
+  /** @returns {Promise<{ text: string, headline: string }>} */
   async function readImageWithProgress(imageDataUrl) {
     return progress
-      .withProgress("Reading the text in the image…", () => calendarActions.readTextInImage(imageDataUrl), {
+      .withProgress("Reading the text in the image…", () => calendarActions.readImage(imageDataUrl), {
         theme: await themeChoice,
         successMessage: "Image read complete",
       })
       .catch((error) => {
         console.warn(LOG_PREFIX, "OCR failed:", error);
-        return "";
+        return { text: "", headline: "" };
       });
   }
 
@@ -308,6 +313,7 @@
    */
   async function captureAndRead(box, { source, forceOcr = false, extraText = "" }) {
     const pageText = attempt(() => textExtractor.extractTextInBox(box), "", "read text from the selection");
+    const altText = attempt(() => textExtractor.altTextInBox(box), "", "read picture descriptions in the selection");
     const coverage = attempt(() => textExtractor.pictureCoverage(box), 0, "measure pictures in the selection");
 
     // Capture before the card opens so the card itself can't appear in the shot.
@@ -328,17 +334,28 @@
     if (!images) return;
 
     const needsOcr = images && (forceOcr || !pageText || coverage >= PICTURE_COVERAGE_FOR_OCR);
-    const imageText = needsOcr ? await readImageWithProgress(images.ocr) : "";
+    const { text: imageText, headline } = needsOcr
+      ? await readImageWithProgress(images.ocr)
+      : { text: "", headline: "" };
 
-    // A flyer's own words come first; the page's text (captions, alt text) fills in the rest.
-    const text = [imageText, forceOcr ? extraText : pageText].filter(Boolean).join("\n");
+    // What's visible comes first: a flyer's own words, then the page's text in the box.
+    const seen = [imageText, forceOcr ? "" : pageText].filter(Boolean).join("\n");
+    // A picture's description (alt text) isn't on screen, and on social sites it's often the whole
+    // post caption, whose dates would add events of their own. So it only fills in when nothing
+    // visible has a date.
+    const hidden = forceOcr ? extraText : altText;
+    const text = hasDate(seen) || !hidden ? seen : [seen, hidden].filter(Boolean).join("\n");
     await openCard(text, {
       source,
       imageDataUrl: images?.preview ?? null,
       readFromImage: Boolean(imageText),
       box,
+      headline,
     });
   }
+
+  /** @param {string} text */
+  const hasDate = (text) => Boolean(text) && SnapCal.dateParser.findDateRange(text).start !== null;
 
   async function runScreenshotFlow() {
     const box = await selectionOverlay.selectRegion(document, { theme: await themeChoice });

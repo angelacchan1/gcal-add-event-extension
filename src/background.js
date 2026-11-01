@@ -357,7 +357,7 @@ async function ensureOffscreenDocument() {
 
 /**
  * @param {{ dataUrl?: unknown }} message
- * @returns {Promise<{ text: string, confidence: number }>}
+ * @returns {Promise<{ text: string, confidence: number, headline: string }>}
  */
 async function handleOcr(message) {
   const { dataUrl } = message;
@@ -368,7 +368,7 @@ async function handleOcr(message) {
   const language = (await localeSettings()).ocrLanguage;
   const response = await chrome.runtime.sendMessage({ target: "offscreen", type: "OCR_RECOGNIZE", dataUrl, language });
   if (!response?.ok) throw new Error(response?.error ?? "Couldn't read the text in the image.");
-  return { text: response.text, confidence: response.confidence };
+  return { text: response.text, confidence: response.confidence, headline: response.headline ?? "" };
 }
 
 async function closeOffscreenDocument() {

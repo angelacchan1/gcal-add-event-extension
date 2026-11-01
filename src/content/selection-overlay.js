@@ -12,7 +12,7 @@
 (function (global) {
   "use strict";
 
-  const { selectionGeometry: geometry, dateParser, eventParser } = global.SnapCal;
+  const { selectionGeometry: geometry, dateParser, eventParser, textExtractor } = global.SnapCal;
 
   // This file runs again for every snap. Close the overlay a previous run left open,
   // so a new snap always starts cleanly (and the old one can't keep listening).
@@ -272,20 +272,15 @@
       }
 
       /**
-       * The element under the point. Sites like Instagram lay an empty, see-through layer over each
-       * picture (to block saving it), so a picture just beneath layers with no text of their own counts.
+       * The element under the point, or a picture just beneath see-through layers (text-extractor.js).
        * @param {number} x @param {number} y
        */
       function elementAt(x, y) {
-        const stack = doc.elementsFromPoint(x, y).filter((element) => element !== host);
-        const top = stack[0] ?? null;
-        if (!top || top.matches(MEDIA_SELECTOR) || isBackgroundPicture(top) || visibleTextOf(top)) return top;
-        for (const element of stack.slice(1)) {
-          if (element.matches(MEDIA_SELECTOR) || isBackgroundPicture(element)) return element;
-          // Text, or a layer that holds the picture (an ancestor), ends the search: it's what's pointed at.
-          if (visibleTextOf(element) || element.contains(top)) break;
-        }
-        return top;
+        return (
+          textExtractor.pictureAt(x, y, doc, host) ??
+          doc.elementsFromPoint(x, y).find((element) => element !== host) ??
+          null
+        );
       }
 
       function labelFor(candidate) {

@@ -233,6 +233,9 @@
       "^(?:hi|hello|hey|dear|greetings|good\\s+(?:morning|afternoon|evening))\\b.{0,40}$",
       "^(?:save\\s+the\\s+date|reminder|announcement|upcoming(?:\\s+events?)?|don'?t\\s+miss(?:\\s+(?:it|this|out))?|new|update|fyi|psa|this\\s+(?:month|week)|events?)[\\s!:.]*$",
       "^(?:best|thanks|thank\\s+you|cheers|regards|sincerely|warmly|see\\s+you(?:\\s+there)?|xoxo|-+)[\\s,!.]*.{0,30}$",
+      // Small print on flyers: "Co-Sponsored by", "Presented by the Cornell SA".
+      "^(?:co-?\\s*)?(?:sponsored|presented|hosted|organized|organised|brought\\s+to\\s+you)\\s+by\\b.{0,60}$",
+      "^in\\s+(?:partnership|collaboration|association)\\s+with\\b.{0,60}$",
     ].join("|"),
     "i"
   );
