@@ -105,8 +105,14 @@ test.describe("18. Add event, decluttered", () => {
   test("the card says what Add does in one line by the button, not above the title", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
     const note = page.locator("#snapcal-event-panel footer .destination");
-    await expect(note).toHaveText("Opens Google Calendar to check and save. Nothing is saved until you do.");
+    await expect(note).toHaveText("Open in Google Calendar to save event.");
     await expect(page.locator("#snapcal-event-panel form > .destination")).toHaveCount(0);
+    // Pinned flush to the card's bottom edge, with nothing scrolling past underneath it.
+    const gap = await page.locator("#snapcal-event-panel form").evaluate((form) => {
+      form.scrollTop = form.scrollHeight / 2;
+      return form.getBoundingClientRect().bottom - form.querySelector("footer").getBoundingClientRect().bottom;
+    });
+    expect(Math.abs(gap)).toBeLessThan(1);
   });
 });
 
@@ -134,7 +140,7 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     });
     await page.goto("/src/popup/popup.html");
     const footer = page.getByRole("navigation", { name: "Extension pages" });
-    for (const name of ["Home", "My dashboard", "Settings", "Saved work & privacy"]) {
+    for (const name of ["Home", "My dashboard"]) {
       await expect(footer.getByRole("button", { name })).toBeVisible();
     }
     await expect(page.locator("body")).toHaveClass(/pick-unavailable/);

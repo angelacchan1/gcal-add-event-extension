@@ -22,7 +22,7 @@
 
   async function startWorker(language) {
     if (language !== "eng") await SnapCal.ocrLanguages.seedCache(language);
-    return Tesseract.createWorker(language, Tesseract.OEM.LSTM_ONLY, {
+    const worker = await Tesseract.createWorker(language, Tesseract.OEM.LSTM_ONLY, {
       workerPath: `${VENDOR_URL}worker.min.js`,
       corePath: `${VENDOR_URL}tesseract-core-simd-lstm.wasm.js`,
       langPath: `${VENDOR_URL}lang`,
@@ -31,6 +31,10 @@
       cacheMethod: language === "eng" ? "none" : "readOnly",
       cachePath: SnapCal.ocrLanguages.TESSERACT_CACHE,
     });
+    // Find the text's layout on the page, as Tesseract itself does. Tesseract.js reads every image as
+    // one block of text by default, which skips text much bigger than the rest: a flyer's headline.
+    await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.AUTO });
+    return worker;
   }
 
   async function getWorker(language) {
@@ -55,16 +59,35 @@
   }
 
   /**
+   * Each line Tesseract found, with its height, for picking out a flyer's headline.
+   * @param {any} data Tesseract's result, read with blocks
+   */
+  const linesOf = (data) =>
+    (data.blocks ?? []).flatMap((block) =>
+      (block.paragraphs ?? []).flatMap((paragraph) =>
+        (paragraph.lines ?? []).map((line) => ({
+          text: String(line.text ?? ""),
+          height: (line.bbox?.y1 ?? 0) - (line.bbox?.y0 ?? 0),
+          confidence: line.confidence ?? 0,
+        }))
+      )
+    );
+
+  /**
    * @param {string} imageDataUrl
-   * @returns {Promise<{ text: string, confidence: number }>}
+   * @returns {Promise<{ text: string, confidence: number, headline: string }>}
    */
   async function recognize(imageDataUrl, language) {
     clearTimeout(idleTimer);
     activeJobs += 1;
     try {
       const worker = await getWorker(language);
-      const { data } = await worker.recognize(imageDataUrl);
-      return { text: data.text ?? "", confidence: data.confidence ?? 0 };
+      const { data } = await worker.recognize(imageDataUrl, {}, { text: true, blocks: true });
+      return {
+        text: data.text ?? "",
+        confidence: data.confidence ?? 0,
+        headline: SnapCal.ocrHeadline.headlineFromLines(linesOf(data)),
+      };
     } finally {
       activeJobs -= 1;
       if (activeJobs === 0) idleTimer = setTimeout(shutDown, IDLE_SHUTDOWN_MS);

@@ -245,15 +245,27 @@
   }
 
   /**
+   * Reads an image with the bundled OCR engine (on this computer): its text, and its headline
+   * (the biggest words, src/lib/ocr-headline.js), both "" when nothing legible was found.
+   * @param {string} imageDataUrl
+   * @param {number} minConfidence 0–100; below it the result is mostly noise
+   * @returns {Promise<{ text: string, headline: string }>}
+   */
+  async function readImage(imageDataUrl, minConfidence = 35) {
+    const response = await send({ type: "OCR_IMAGE", dataUrl: imageDataUrl });
+    if (!response?.ok) throw new Error(response?.error ?? "OCR failed.");
+    if (response.confidence < minConfidence) return { text: "", headline: "" };
+    return { text: String(response.text ?? "").trim(), headline: String(response.headline ?? "").trim() };
+  }
+
+  /**
    * Reads the text in an image with the bundled OCR engine (on this computer).
    * @param {string} imageDataUrl
    * @param {number} minConfidence 0–100; below it the result is mostly noise
    * @returns {Promise<string>} "" when nothing legible was found
    */
   async function readTextInImage(imageDataUrl, minConfidence = 35) {
-    const response = await send({ type: "OCR_IMAGE", dataUrl: imageDataUrl });
-    if (!response?.ok) throw new Error(response?.error ?? "OCR failed.");
-    return response.confidence >= minConfidence ? String(response.text ?? "").trim() : "";
+    return (await readImage(imageDataUrl, minConfidence)).text;
   }
 
   /**
@@ -294,6 +306,7 @@
     reportFeature,
     loadTheme,
     loadDirectPreferences,
+    readImage,
     readTextInImage,
     loadFonts,
     parseText,

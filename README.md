@@ -37,11 +37,10 @@ Calendar opens pre-filled → **Save**. The card:
 
 ### One-click add (optional)
 
-Connect Google Calendar on the **Settings** page (toolbar menu → Settings) and **Save to Calendar** puts the event straight into
+Connect Google Calendar on the **Settings** page and **Save to Calendar** puts the event straight into
 your calendar: no tab to check and save. The card then lets you pick the **calendar** and **color**, shows the
 category's **reminders** (exams get a day's and an hour's notice by default; change them per category in Settings),
-warns about **conflicts** ("You have Chem lab then"), and an **Added · Undo · Open** toast follows. Quick add in the
-menu adds with Enter too. Requests go from your browser straight to Google; the owner turns this on once by
+warns about **conflicts** ("You have Chem lab then"), and an **Added · Undo · Open** toast follows. Requests go from your browser straight to Google; the owner turns this on once by
 following [step 5 of the Google setup](GOOGLE-SIGN-IN-SETUP.md#5-turn-on-one-click-add-optional).
 
 Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
@@ -218,8 +217,8 @@ work.
 
 | #   | Test              | What to do                                                                                                                                    | What should happen                                                                          |
 | --- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| 1   | Quick add         | Click the toolbar icon, type `Coffee with Sam Fri 3pm @ Libe Café` in **Quick add**, press **Enter**                                          | Card: "Coffee with Sam", the coming Friday 3:00–4:00 PM, Libe Café                          |
-| 2   | Pasted text       | Toolbar icon → **Add from an image or text** → **Text** tab → paste the sample below → **Find the event**                                     | Card: "Fall Career Fair", Oct 20, 1:00–4:00 PM, Barton Hall                                 |
+| 1   | Typed text        | Toolbar icon → **Import events** → **Text** tab → type `Coffee with Sam Fri 3pm @ Libe Café` → **Find the event**                             | Card: "Coffee with Sam", the coming Friday 3:00–4:00 PM, Libe Café                          |
+| 2   | Pasted text       | Toolbar icon → **Import events** → **Text** tab → paste the sample below → **Find the event**                                                 | Card: "Fall Career Fair", Oct 20, 1:00–4:00 PM, Barton Hall                                 |
 | 3   | Highlighted text  | On a web page, highlight an event's text → right-click → **Add "…" to Google Calendar**                                                       | Card with that event                                                                        |
 | 4   | Click to pick     | Press **Control+Shift+4** (Windows: **Ctrl+Shift+4**) or toolbar icon → **Pick an event on this page**, move the pointer over an event, click | The event gets a sky outline and a preview label, then the card opens                       |
 | 5   | Screenshot        | Right-click the page → **Screenshot an event → Google Calendar** → drag a box around an event → **Enter**                                     | Card with a preview of the box                                                              |
@@ -287,19 +286,19 @@ terminal. Then click ↻ on the extension in `chrome://extensions` (and run `npm
 
 ### Troubleshooting
 
-| Problem                                               | Fix                                                                                                                                                 |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Repository not found" or a 404 page                  | You don't have access yet. Accept the invite (step 1) and make sure you're signed in to the GitHub account that was invited.                        |
-| Git asks for a password and rejects it                | GitHub doesn't accept account passwords for Git. Clone through VS Code (step 2), which signs you in.                                                |
-| "Manifest file is missing or unreadable" in Chrome    | You picked the wrong folder. Pick the one that has `manifest.json` directly inside it (step 3).                                                     |
-| A red **Errors** button on the extension's card       | Click it to read the error, then **Clear all** and reload with ↻. If it comes back, report it with the error text.                                  |
-| Nothing happens on a page                             | Chrome blocks extensions on `chrome://` pages, the Chrome Web Store, and PDFs. Use **Add from an image or text** there. Otherwise refresh the page. |
-| "GCal Add Event was just updated. Refresh this page"  | Refresh the tab. This happens after the extension is reloaded.                                                                                      |
-| The shortcut does nothing                             | On Mac it's **Control**+Shift+4 (Cmd+Shift+4 is the Mac screenshot tool). Check or change it at `chrome://extensions/shortcuts`.                    |
-| No right-click menu items                             | Reload the extension with ↻, then refresh the page.                                                                                                 |
-| Google Calendar shows a sign-in page                  | Sign in to your Google account in that tab; the event details stay in the link.                                                                     |
-| `npm: command not found` or `'npm' is not recognized` | Install Node.js (LTS), then quit and reopen VS Code so its terminal finds it.                                                                       |
-| "Forgot the passcode?" on the dashboard               | Use the link on the unlock screen. It erases the dashboard's analytics, so the passcode can't be bypassed.                                          |
+| Problem                                               | Fix                                                                                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| "Repository not found" or a 404 page                  | You don't have access yet. Accept the invite (step 1) and make sure you're signed in to the GitHub account that was invited.            |
+| Git asks for a password and rejects it                | GitHub doesn't accept account passwords for Git. Clone through VS Code (step 2), which signs you in.                                    |
+| "Manifest file is missing or unreadable" in Chrome    | You picked the wrong folder. Pick the one that has `manifest.json` directly inside it (step 3).                                         |
+| A red **Errors** button on the extension's card       | Click it to read the error, then **Clear all** and reload with ↻. If it comes back, report it with the error text.                      |
+| Nothing happens on a page                             | Chrome blocks extensions on `chrome://` pages, the Chrome Web Store, and PDFs. Use **Import events** there. Otherwise refresh the page. |
+| "GCal Add Event was just updated. Refresh this page"  | Refresh the tab. This happens after the extension is reloaded.                                                                          |
+| The shortcut does nothing                             | On Mac it's **Control**+Shift+4 (Cmd+Shift+4 is the Mac screenshot tool). Check or change it at `chrome://extensions/shortcuts`.        |
+| No right-click menu items                             | Reload the extension with ↻, then refresh the page.                                                                                     |
+| Google Calendar shows a sign-in page                  | Sign in to your Google account in that tab; the event details stay in the link.                                                         |
+| `npm: command not found` or `'npm' is not recognized` | Install Node.js (LTS), then quit and reopen VS Code so its terminal finds it.                                                           |
+| "Forgot the passcode?" on the dashboard               | Use the link on the unlock screen. It erases the dashboard's analytics, so the passcode can't be bypassed.                              |
 
 ## Use
 
@@ -428,7 +427,7 @@ extension updates. Fingerprints use SHA-256 with a random per-browser salt, so t
 ## Counting users
 
 The anonymous usage count is separate from Google dashboard accounts. It records random install IDs, versions, and
-days of use. Users can disable it in the popup. Counts are estimates, not verified account totals.
+days of use. Users can disable it on the Saved work & privacy page. Counts are estimates, not verified account totals.
 
 Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to create the Worker and database. Admin statistics now require
 Google sign-in and the server allowlist; `STATS_TOKEN` no longer grants access.
@@ -509,7 +508,7 @@ flowchart TD
     Popup -->|"Pick an event on this page"| BG
     Menus --> BG
     Keys --> BG
-    Popup -->|"Add from an image or text,<br/>⌘V, Quick add"| Import["Image or text page<br/>src/import"]
+    Popup -->|"Import events, ⌘V"| Import["Image or text page<br/>src/import"]
 
     BG["background.js<br/>service worker"] -->|"injects the content scripts<br/>into the tab, with a mode"| Main["content/main.js"]
 
@@ -604,7 +603,7 @@ src/content/                    Runs inside the web page
   card-widgets.js               Card parts: time scrubbing, unsure-field button, share sheet, flight, Added toast
   event-panel.js                The event card (shadow DOM, light/dark, floating or inline)
   main.js                       Wires the steps together for each mode
-src/popup/                      Toolbar menu: quick add with a live preview, capture tiles, Recent
+src/popup/                      Toolbar menu: capture tiles, Recent, Home and Dashboard
 src/settings/                   Settings: one-click add, calendar, color, conflicts, reminders, travel time, theme
 src/import/                     "Image, text, or syllabus" page (syllabus-mode.js: the timeline review)
 src/offscreen/                  Hidden page that runs OCR

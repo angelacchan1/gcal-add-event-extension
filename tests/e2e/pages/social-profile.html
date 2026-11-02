@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- A social profile with one post opened as a pop-up: the grid underneath keeps its pictures, whose alt
+     text holds each post's caption, and the open post covers them. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Social profile</title>
+  </head>
+  <body style="margin: 0; font: 14px sans-serif">
+    <main style="display: grid; grid-template-columns: repeat(3, 280px); gap: 4px; padding: 20px">
+      <img
+        src="/icons/icon-128.png"
+        style="width: 280px; height: 280px"
+        alt="Join CSA for our 16th Annual Mid-Autumn Festival on October 2, from 8PM-12AM in Ho Plaza!!"
+      />
+      <img
+        src="/icons/icon-128.png"
+        style="width: 280px; height: 280px"
+        alt="Lunar New Year Gala Feb 20, 2027 at 7pm
+Dumpling Night March 5, 2027 at 6pm
+Spring Formal April 10, 2027 at 8pm"
+      />
+      <img src="/icons/icon-128.png" style="width: 280px; height: 280px" alt="Photo by Cornell CSA" />
+      <p>Movie night November 20, 2026 at 9pm</p>
+    </main>
+    <div style="position: fixed; inset: 0; background: rgb(0 0 0 / 0.6)">
+      <div style="position: absolute; left: 20px; top: 20px; width: 400px; height: 500px; background: white">
+        <div>
+          <img
+            src="/icons/icon-128.png"
+            style="width: 400px; height: 500px"
+            alt="Photo by Cornell Chinese Students Association on September 04, 2026. May be an image of text that says 'FREP & TREP applications Due 09.17.26 @ 11:59PM LINK IN BIO'."
+          />
+        </div>
+        <div style="position: absolute; inset: 0"></div>
+      </div>
+    </div>
+  </body>
+</html>

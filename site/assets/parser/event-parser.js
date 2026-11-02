@@ -72,15 +72,39 @@
   }
 
   /**
+   * A date read as next year because the text left the year out ("October 2", already past), moved
+   * to the year the text gives for that same day elsewhere ("October 2, 2026"): one event, mentioned
+   * twice, as in a post that says the date in a sentence and again in a list.
+   * @param {string} date ISO
+   * @param {string} text where to look for the stated year
+   * @param {Date} now
+   * @returns {string} ISO
+   */
+  function withStatedYear(date, text, now) {
+    if (!date || Number(date.slice(0, 4)) === now.getFullYear()) return date;
+    // A stated year stays put when the clock moves; a date without one moves with it.
+    const later = new Date(now.getFullYear() + 10, now.getMonth(), now.getDate());
+    for (const sentence of sentencesOf(toLines(text))) {
+      const start = dateParser.findDateRange(sentence, now).start;
+      const found = start ? dateParser.formatIsoDate(start) : "";
+      if (!found || found === date || found.slice(5) !== date.slice(5)) continue;
+      const again = dateParser.findDateRange(sentence, later).start;
+      if (again && dateParser.formatIsoDate(again) === found) return found;
+    }
+    return date;
+  }
+
+  /**
    * Builds one event draft from captured text. Anything the text doesn't
    * mention is left blank for the user to fill in, and guesses are listed
    * in `checks` so the card can ask the user to confirm them.
    *
    * @param {string} rawText
    * @param {Date} [now] injectable clock, for tests
+   * @param {string} [context] the whole capture, when this is one part of it (for the year, see withStatedYear)
    * @returns {EventDraft}
    */
-  function parseEvent(rawText, now = new Date()) {
+  function parseEvent(rawText, now = new Date(), context = rawText) {
     const original = normalize(rawText);
     // "7.30pm" is read as "7:30pm" everywhere (title, times); the notes keep the text as written.
     const text = dateParser.withColonTimes(original);
@@ -115,11 +139,17 @@
       // end ("Club meets MWF 4pm until Dec 10" starts on a Mon/Wed/Fri, not on Dec 10).
       const wholeWhenText = repeat ? recurrence.withoutRepeatEnd(text) : text;
       let range = dateParser.findDateRange(whenText, now);
-      if (!range.start && whenText !== wholeWhenText) range = dateParser.findDateRange(wholeWhenText, now);
+      // The time comes from the same lines as the date: a flyer whose only date is a deadline
+      // ("Applications due 09.17.26 @ 11:59PM") is about that deadline, time and all.
+      let timeText = whenText;
+      if (!range.start && whenText !== wholeWhenText) {
+        range = dateParser.findDateRange(wholeWhenText, now);
+        if (range.start && !dateParser.findTimeRange(whenText).start) timeText = wholeWhenText;
+      }
       date = range.start ? dateParser.formatIsoDate(range.start) : "";
       endDate = range.end ? dateParser.formatIsoDate(range.end) : "";
 
-      const time = dateParser.findTimeRange(whenText);
+      const time = dateParser.findTimeRange(timeText);
       startTime = time.start ?? "";
       durationAssumed = Boolean(time.start && !time.end);
       endTime = time.end ?? (time.start ? dateParser.addMinutes(time.start, DEFAULT_DURATION_MINUTES) : "");
@@ -136,6 +166,12 @@
         repeat = { freq: "DAILY", interval: 1, byDay: [], until: endDate };
         endDate = "";
       }
+    }
+
+    const stated = repeat ? date : withStatedYear(date, String(context), now);
+    if (stated !== date) {
+      if (endDate) endDate = dateParser.addDays(endDate, dateParser.daysBetween(date, stated));
+      date = stated;
     }
 
     if (repeat) {
@@ -180,6 +216,18 @@
 
   /** @param {string} line */
   const hasEventDate = (line, now) => !isSideLine(line) && dateParser.findDateRange(line, now).start !== null;
+
+  /**
+   * A title from a flyer's headline (its biggest words, src/lib/ocr-headline.js), or "" when the
+   * headline is a date, small print, or too short to name anything.
+   * @param {string} headline
+   * @param {Date} [now]
+   */
+  function titleFromHeadline(headline, now = new Date()) {
+    const title = eventText.tidyTitle(headline);
+    const letters = title.replace(/[^\p{L}]/gu, "").length;
+    return letters >= 4 && looksLikeTitle(title, now) ? title : "";
+  }
 
   /** @param {string} line */
   function looksLikeTitle(line, now) {
@@ -228,7 +276,7 @@
     const text = normalize(rawText);
     const merged = [];
     for (const block of splitIntoBlocks(toLines(text), now)) {
-      const draft = parseEvent(block.join("\n"), now);
+      const draft = parseEvent(block.join("\n"), now, text);
       const previous = merged[merged.length - 1];
       // The same date and time again is a detail of the event before it, not a new event.
       if (
@@ -237,7 +285,7 @@
         (!draft.startTime || draft.startTime === previous.draft.startTime)
       ) {
         previous.lines.push(...block);
-        previous.draft = parseEvent(previous.lines.join("\n"), now);
+        previous.draft = parseEvent(previous.lines.join("\n"), now, text);
       } else {
         merged.push({ lines: [...block], draft });
       }
@@ -288,6 +336,7 @@
     parseEvent,
     parseEvents,
     looksLikeEvent,
+    titleFromHeadline,
     stripDateFromTitle,
     isSideLine,
     DEFAULT_DURATION_MINUTES,

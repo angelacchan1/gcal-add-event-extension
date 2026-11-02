@@ -175,29 +175,3 @@ test("a slow image read cannot replace a newer text review", async ({ page }) =>
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("New meeting");
   await expect(page.locator("#placeholder")).toBeHidden();
 });
-
-test("repeated quick-add submissions cannot save the same event twice", async ({ page }) => {
-  await page.addInitScript(() => {
-    window.__mock.connected = true;
-  });
-  await page.goto("/src/popup/popup.html");
-  await expect(page.locator("#mode-chip")).toBeVisible();
-  await page.locator("#quick-input").fill("Meeting October 22, 2026 at 2pm");
-  await page.evaluate(() => {
-    window.__saveCalls = 0;
-    window.SnapCal.calendarActions.sendToCalendar = (events) => {
-      window.__saveCalls++;
-      return new Promise((resolve) => {
-        window.__finishSave = () => resolve({ mode: "direct", created: [], events });
-      });
-    };
-    const form = document.getElementById("quick-form");
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  });
-  await expect.poll(() => page.evaluate(() => window.__saveCalls)).toBe(1);
-  await expect(page.locator("#quick-input")).toHaveAttribute("readonly", "");
-  await page.evaluate(() => window.__finishSave());
-  await expect(page.locator("#quick-done")).toBeVisible();
-  expect(await page.evaluate(() => window.__saveCalls)).toBe(1);
-});

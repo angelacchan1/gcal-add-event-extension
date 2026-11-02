@@ -12,7 +12,7 @@
 (function (global) {
   "use strict";
 
-  const { selectionGeometry: geometry, dateParser, eventParser } = global.SnapCal;
+  const { selectionGeometry: geometry, dateParser, eventParser, textExtractor } = global.SnapCal;
 
   // This file runs again for every snap. Close the overlay a previous run left open,
   // so a new snap always starts cleanly (and the old one can't keep listening).
@@ -271,9 +271,16 @@
         return { ...info, rect, area };
       }
 
-      /** @param {number} x @param {number} y */
+      /**
+       * The element under the point, or a picture just beneath see-through layers (text-extractor.js).
+       * @param {number} x @param {number} y
+       */
       function elementAt(x, y) {
-        return doc.elementsFromPoint(x, y).find((element) => element !== host) ?? null;
+        return (
+          textExtractor.pictureAt(x, y, doc, host) ??
+          doc.elementsFromPoint(x, y).find((element) => element !== host) ??
+          null
+        );
       }
 
       function labelFor(candidate) {
