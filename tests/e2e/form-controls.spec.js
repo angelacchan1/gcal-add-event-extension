@@ -1,4 +1,4 @@
-const { test, expect, noOverflow } = require("./fixtures");
+const { test, expect, noOverflow, signIn } = require("./fixtures");
 
 for (const [name, url, control] of [
   ["Settings", "/src/settings/settings.html", "#retain-source"],
@@ -44,7 +44,7 @@ for (const [name, url] of [
   test(`${name} dropdowns reserve space for an inset arrow`, async ({ page }) => {
     await page.goto(url);
     if (name === "Activity filters") {
-      await page.locator("#app-sign-in").click();
+      await signIn(page);
       await page.evaluate(() => (location.hash = "activity"));
       await expect(page.locator("#activity-view")).toBeVisible();
     }

@@ -776,6 +776,62 @@
       deleteConfirm.disabled = false;
     }
   });
+  $("delete-account").addEventListener("click", () => {
+    const owner = account;
+    if (!owner) return;
+    const dialog = el("dialog", { className: "delete-dialog", "aria-labelledby": "delete-account-title" });
+    const form = el("form");
+    const input = el("input", { id: "delete-account-confirm", autocomplete: "off", required: true });
+    const message = el("p", { role: "alert" });
+    const cancel = el("button", { type: "button", className: "button ghost" }, ["Cancel"]);
+    const confirm = el("button", { type: "submit", className: "button danger", disabled: true }, [
+      "Delete account permanently",
+    ]);
+    form.append(
+      el("h2", { id: "delete-account-title" }, ["Delete your account?"]),
+      el("p", {}, [
+        "Permanently delete your registration, dashboard history, AI usage records, and all app sessions. Google Calendar events and other saved local work remain. You can create a new account later.",
+      ]),
+      el("label", { htmlFor: input.id }, ["Type DELETE to confirm"]),
+      input,
+      message,
+      el("div", { className: "dialog-actions" }, [cancel, confirm])
+    );
+    dialog.append(form);
+    document.body.append(dialog);
+    input.addEventListener("input", () => {
+      confirm.disabled = input.value !== "DELETE";
+    });
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (input.value !== "DELETE" || account !== owner || confirm.disabled) return;
+      confirm.disabled = true;
+      cancel.disabled = true;
+      input.disabled = true;
+      try {
+        await globalThis.SnapCal.googleAuth.api("/v1/me/account", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirm: "DELETE" }),
+        });
+        if (account !== owner) return dialog.close();
+        await chrome.storage.local.remove(profileKey());
+        await globalThis.SnapCal.googleAuth.signOut();
+        dialog.close();
+        resetPublic();
+        globalThis.SnapCal.appNav.notify("Your account has been deleted.");
+      } catch (error) {
+        message.textContent = error.message || "Account deletion failed. Try again.";
+        confirm.disabled = false;
+        cancel.disabled = false;
+        input.disabled = false;
+      }
+    });
+    dialog.showModal();
+    input.focus();
+  });
   $("profile-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const profile = personal.sanitize({

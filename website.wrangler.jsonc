@@ -1,0 +1,10 @@
+{
+  "name": "gcal-add-event-site",
+  "compatibility_date": "2026-11-02",
+  "assets": {
+    "directory": "./site",
+  },
+  "observability": {
+    "enabled": false,
+  },
+}

@@ -204,3 +204,25 @@ test("a proposal with no usable event asks for more detail", async ({ page }) =>
   await expect(page.locator(".ai-error")).toContainText("need clarification");
   await expect(page.locator(".ai-results")).toBeHidden();
 });
+
+test("accounts outside AI preview see an explanation before any generation request", async ({ page }) => {
+  await openAssistant(page);
+  await page.evaluate(async () => {
+    const api = window.SnapCal.googleAuth.api;
+    window.SnapCal.googleAuth.api = async (path, init) =>
+      path === "/v1/ai/status"
+        ? {
+            available: false,
+            preview: true,
+            message: "AI is in a limited preview for selected accounts. Local import is available to everyone.",
+          }
+        : api(path, init);
+    const saved = await window.SnapCal.googleAuth.session();
+    await window.chrome.storage.session.set({ googleDashboardSession: saved });
+  });
+  await expect(page.locator(".ai-status")).toContainText("limited preview");
+  await page.getByLabel("What would you like to plan?").fill("Meeting tomorrow at 2pm");
+  await page.locator("#ai-consent").check();
+  await expect(page.getByRole("button", { name: "Generate proposal" })).toBeDisabled();
+  expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
+});

@@ -165,6 +165,8 @@ const test = base.extend({
             });
           }
           if (String(url).includes("/v1/auth/logout")) return new Response(null, { status: 204 });
+          if (String(url).includes("/v1/ai/status")) return Response.json({ available: true, preview: true });
+          if (String(url).includes("/v1/me/account")) return new Response(null, { status: 204 });
           if (String(url).includes("/v1/auth/me")) return Response.json(state.user);
           if (String(url).includes("/v1/ops"))
             return state.user.role === "admin"

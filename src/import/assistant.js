@@ -34,7 +34,8 @@
     controller = null,
     events = [],
     accountId = null,
-    reviewing = false;
+    reviewing = false,
+    available = true;
   const selected = new Set();
   const workspace = document.querySelector(".workspace");
   function layout() {
@@ -53,7 +54,7 @@
     hint.hidden = false;
     review.disabled = true;
     composer.setAttribute("aria-busy", "false");
-    generate.disabled = false;
+    generate.disabled = !available;
     attachment.disabled = false;
     cancel.hidden = true;
     generate.textContent = "Generate proposal";
@@ -82,6 +83,9 @@
     modes.append(button);
   }
   composer.append(
+    el("p", { className: "ai-privacy" }, [
+      "Limited AI preview. Access depends on your account. Local import is available to everyone.",
+    ]),
     el("div", { className: "ai-source-label" }, [
       el("label", { htmlFor: input.id }, ["What would you like to plan?"]),
       count,
@@ -128,18 +132,32 @@
     const session = await auth.session();
     const next = session?.user?.id || null;
     if (next !== accountId) {
+      available = true;
       if (reviewing) globalThis.SnapCal.eventPanel.closeOpenPanel();
       invalidate(accountId !== null);
       accountId = next;
     }
     login.hidden = Boolean(next);
+    if (next) {
+      try {
+        const state = await auth.api("/v1/ai/status");
+        if (accountId !== next) return;
+        available = state.available === true;
+        if (!available) {
+          generate.disabled = true;
+          status.textContent = state.message || "AI is not available for this account. Local import still works.";
+        }
+      } catch {
+        if (accountId === next) status.textContent = "AI availability could not be checked. Local import is available.";
+      }
+    }
   }
   login.addEventListener("click", async () => {
     login.disabled = true;
     try {
       await auth.signIn();
       await syncAccount();
-      status.textContent = "Signed in. Your text is ready when you are.";
+      if (available) status.textContent = "Signed in. Your text is ready when you are.";
     } catch (failure) {
       error.hidden = false;
       error.textContent = failure.message;
@@ -208,7 +226,7 @@
       }
     } finally {
       if (current === revision) {
-        generate.disabled = false;
+        generate.disabled = !available;
         attachment.disabled = false;
         cancel.hidden = true;
         /** @type {HTMLInputElement} */ (attachment).value = "";
@@ -283,7 +301,7 @@
     const session = await auth.session().catch(() => null);
     if (pending !== revision || pane.hidden) return;
     if (!session) {
-      generate.disabled = false;
+      generate.disabled = !available;
       error.hidden = false;
       error.textContent = "Sign in with Google to use AI. Local import works without sign-in.";
       login.focus();
@@ -386,7 +404,7 @@
     } finally {
       if (current === revision) {
         controller = null;
-        generate.disabled = false;
+        generate.disabled = !available;
         attachment.disabled = false;
         cancel.hidden = true;
         generate.textContent = "Generate proposal";

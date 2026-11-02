@@ -41,3 +41,20 @@ test("cancelling the login options does not contact Google or save a session", a
   await expect(page.locator("#app-sign-in")).toBeFocused();
   expect(await page.evaluate(() => window.__mock.data.session.googleDashboardSession)).toBeUndefined();
 });
+
+test("account deletion requires typed confirmation and signs out after server success", async ({ page }) => {
+  await page.goto("/src/personal/personal.html");
+  await page.locator("#app-sign-in").click();
+  await expect(page.locator("#app-account-button")).toBeVisible();
+  await page.locator("#app-account-button").click();
+  await page.getByRole("button", { name: "Personalize dashboard" }).click();
+  await page.locator("#delete-account").click();
+  const dialog = page.getByRole("dialog", { name: "Delete your account?" });
+  const confirm = dialog.getByRole("button", { name: "Delete account permanently" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.locator("#app-sign-in")).toBeVisible();
+  await expect(page.getByText("Your account has been deleted.", { exact: true })).toBeVisible();
+});

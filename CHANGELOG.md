@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.6 — 2026-11-02
+
+- Explicit Google account selection, returning-account notices, and optional remembered app sessions.
+- Typed-confirmation account deletion revokes all account sessions and removes linked metadata.
+- AI preview availability is explained before requests; local import remains available.
+- Activity dropdown browser checks wait for completed sign-in before navigating.
+- Preserve event time zones and saved date/duration preferences in AI proposals.
+
 ## 0.10.5
 
 - My dashboard opens straight to your dashboard when you're signed in, without flashing the sign-in page first. If

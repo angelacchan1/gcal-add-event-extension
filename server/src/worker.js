@@ -536,6 +536,25 @@ async function handleStats(request, env) {
 async function handleAccount(request, env, pathname) {
   const user = await authenticate(request, env);
   if (await limited(env.ACCOUNT_LIMITER, `account:${user.id}`, 600)) return tooMany();
+  if (pathname === "/v1/me/account" && request.method === "DELETE") {
+    let confirmation;
+    try {
+      confirmation = JSON.parse(await readLimitedBody(request, 1000));
+    } catch {
+      throw new AuthError("Type DELETE to confirm account deletion.", 400);
+    }
+    if (confirmation?.confirm !== "DELETE") throw new AuthError("Type DELETE to confirm account deletion.", 400);
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM account_events WHERE account_id = ?").bind(user.id),
+      env.DB.prepare("UPDATE ai_daily_usage SET account_id = ? WHERE account_id = ?").bind(
+        `deleted:${crypto.randomUUID()}`,
+        user.id
+      ),
+      env.DB.prepare("DELETE FROM account_sessions WHERE account_id = ?").bind(user.id),
+      env.DB.prepare("DELETE FROM accounts WHERE account_id = ?").bind(user.id),
+    ]);
+    return empty(204);
+  }
   if (pathname === "/v1/me/events" && request.method === "DELETE") {
     const id = new URL(request.url).searchParams.get("id");
     if (id !== null) {
@@ -611,6 +630,8 @@ const worker = {
           "/v1/auth/exchange",
           "/v1/auth/logout",
           "/v1/me/events",
+          "/v1/me/account",
+          "/v1/ai/status",
           "/v1/stats",
           "/v1/ops",
           "/v1/health",
@@ -635,6 +656,24 @@ const worker = {
           throw new AuthError("Invalid Google sign-in request.", 400);
         }
         return json(await exchangeGoogleCode(body, env));
+      }
+      if (pathname === "/v1/ai/status" && request.method === "GET") {
+        const user = await authenticate(request, env);
+        const allowed = String(env.AI_ALLOWED_EMAILS || "")
+          .split(",")
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        const permitted = !allowed.length || allowed.includes(user.email.toLowerCase());
+        const available = permitted && Boolean(env.GEMINI_API_KEY);
+        return json({
+          available,
+          preview: allowed.length > 0,
+          message: !permitted
+            ? "AI is in a limited preview for selected accounts. Local import is available to everyone."
+            : !available
+              ? "AI is not enabled yet. Local import is available."
+              : "AI proposals are available. Review all details before saving.",
+        });
       }
       if (pathname === "/v1/ai/plan" && request.method === "POST") {
         const user = await authenticate(request, env);
@@ -694,7 +733,7 @@ const worker = {
       }
       if (pathname === "/v1/ping" && request.method === "POST") return await handlePing(request, env);
       if (pathname === "/v1/stats" && request.method === "GET") return await handleStats(request, env);
-      if (pathname === "/v1/auth/me" || pathname === "/v1/me/events")
+      if (pathname === "/v1/auth/me" || pathname === "/v1/me/events" || pathname === "/v1/me/account")
         return await handleAccount(request, env, pathname);
       return json({ error: "Not found." }, 404);
     } catch (error) {
