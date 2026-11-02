@@ -130,6 +130,12 @@ const test = base.extend({
             },
           },
           identity: {
+            getRedirectURL: () => "https://gmhopmfkaekljlpkpmkkehdpfnlmkckc.chromiumapp.org/google",
+            launchWebAuthFlow: async ({ url }) => {
+              if (state.cancel) throw new Error("Google sign-in was cancelled.");
+              const auth = new URL(url);
+              return `${auth.searchParams.get("redirect_uri")}?code=test-code&state=${auth.searchParams.get("state")}`;
+            },
             getAuthToken: async () => {
               if (state.cancel) throw new Error("Google sign-in was cancelled.");
               return { token: "test-token" };
@@ -146,6 +152,19 @@ const test = base.extend({
         const realFetch = window.fetch.bind(window);
         window.fetch = async (url, init) => {
           if (!String(url).includes(".workers.dev/")) return realFetch(url, init);
+          if (String(url).includes("/v1/auth/config"))
+            return Response.json({ clientId: "web.apps.googleusercontent.com" });
+          if (String(url).includes("/v1/auth/exchange")) {
+            const options = JSON.parse(init.body);
+            const isNewAccount = state.accountKnown !== true && options.intent === "signup";
+            state.accountKnown = true;
+            return Response.json({
+              token: "sc_session_" + "a".repeat(64),
+              user: { ...state.user, isNewAccount },
+              expiresAt: Date.now() + 86400000,
+            });
+          }
+          if (String(url).includes("/v1/auth/logout")) return new Response(null, { status: 204 });
           if (String(url).includes("/v1/auth/me")) return Response.json(state.user);
           if (String(url).includes("/v1/ops"))
             return state.user.role === "admin"
@@ -171,6 +190,9 @@ const test = base.extend({
       },
       { manifest }
     );
+    await page.addLocatorHandler(page.locator(".account-login-dialog"), async (dialog) => {
+      await dialog.getByRole("button", { name: "Continue with Google" }).click();
+    });
     await use(page);
     expect(errors, "Uncaught browser errors").toEqual([]);
   },

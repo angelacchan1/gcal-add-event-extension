@@ -853,10 +853,13 @@
     $("connect-account").disabled = true;
     $("status").hidden = true;
     try {
-      await openAccount(await globalThis.SnapCal.googleAuth.signIn());
+      const user = await globalThis.SnapCal.googleAuth.signIn({ intent: signUp ? "signup" : "signin" });
+      await openAccount(user);
       if (account) {
         selectView("planner");
-        if (signUp) $("profile-button").click();
+        if (user.isNewAccount === true) $("profile-button").click();
+        else if (signUp)
+          globalThis.SnapCal.appNav.notify("You already have an account. Welcome back — you’re signed in.");
       }
     } catch (error) {
       showError(error);
@@ -927,7 +930,8 @@
       history.replaceState(null, "", clean);
       if (account) {
         selectView("planner", false);
-        $("profile-button").click();
+        if (saved?.user?.isNewAccount === true) $("profile-button").click();
+        else globalThis.SnapCal.appNav.notify("You already have an account. Welcome back — you’re signed in.");
         return;
       }
     }

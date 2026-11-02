@@ -47,9 +47,10 @@
       <h2 id="ai">Optional AI assistance</h2>
       <p>
         AI assistance requires Google sign-in and an explicit cloud-processing choice for each new or edited source.
-        When you choose Generate proposal, the text in the assistant, the selected task, today’s date, and your time
-        zone pass through our server to Google Gemini. This may include event titles, locations, and any personal
-        information present in the text. Remove details you do not want to share before submitting.
+        When you choose Generate proposal, the text in the assistant, the selected task, today’s date, your time zone,
+        numeric-date preference, and default event duration pass through our server to Google Gemini. This may include
+        event titles, locations, and any personal information present in the text. Remove details you do not want to
+        share before submitting.
       </p>
       <p>
         PDF and image reading still happens on your computer; only the extracted text you review and approve is sent.
@@ -265,8 +266,17 @@
       <p>
         Google verifies your identity. The server receives a temporary Google access token and checks its client ID,
         expiration, and verified account identity with Google. Your account ID separates your dashboard records from
-        other users. Your verified email is checked against the server's admin allowlist. Tokens are kept only in
-        Chrome's session storage, not in local preferences. Signing out removes the extension's session.
+        other users. Your verified email is checked against the server's admin allowlist. We keep your Google account ID
+        and registration date to recognize returning accounts. App sessions store your verified email and display name
+        on the server, together with a hash of a random app-session credential and an expiration date. Google access
+        tokens and passwords are not saved in these sessions.
+      </p>
+      <p>
+        By default, the app-session credential stays in Chrome's session storage and expires after 12 hours or when that
+        browser session ends. If you explicitly select Remember me on this device, the app-session credential also stays
+        in local extension storage for up to 30 days. Leave this off on shared devices. Signing out clears both local
+        stores and asks the server to revoke that session. Expired server sessions are removed by the daily cleanup.
+        Signing in or signing up explicitly still opens Google's account chooser.
       </p>
       <p>
         While signed in, the server stores your account ID and each sent event's date added, event date, category, and

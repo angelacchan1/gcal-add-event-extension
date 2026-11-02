@@ -1,6 +1,10 @@
 # Activate Google dashboard login
 
+**Updated login behavior:** Explicit Sign in and Sign up now require Google’s account chooser. Complete [account chooser setup](GOOGLE-ACCOUNT-CHOOSER-SETUP.md), including the additional Web OAuth client and Worker secret. The Chrome Extension client below remains relevant for Calendar access; by itself it no longer configures explicit dashboard login.
+
 The code is implemented but login stays locked until this setup is complete. Only `angelacchan1@gmail.com` is configured as an admin, on the server. Other verified Google accounts get their own personal dashboard.
+
+Sign up and Sign in both use Google authentication. Sign up additionally opens the dashboard's Personalize step; this app does not create separate password accounts. Chrome silently renews cached tokens before account requests. A changed Google identity requires explicit sign-out/sign-in before another account can receive a pending save. Temporary Google outages preserve the existing local session.
 
 ## 1. Give every teammate the same extension ID
 

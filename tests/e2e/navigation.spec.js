@@ -64,7 +64,7 @@ test.describe("17. The account, in the same place on every page", () => {
       window.chrome.runtime.sendMessage = async (message) => {
         if (message.type === "AUTH_SIGN_IN")
           await window.chrome.storage.session.set({
-            googleDashboardSession: { token: "test-token", user: { ...window.__mock.user } },
+            googleDashboardSession: { token: "test-token", user: { ...window.__mock.user, isNewAccount: true } },
           });
         return send(message);
       };

@@ -55,3 +55,39 @@ test("accepts any of several client IDs (the Web Store version and a development
   );
   await assert.rejects(authenticate(request(), { GOOGLE_CLIENT_ID: " , " }, google()), (error) => error.status === 503);
 });
+
+test("temporary Google failures do not report that a valid session expired", async () => {
+  for (const endpoint of ["tokeninfo", "userinfo"]) {
+    for (const status of [429, 500, 503]) {
+      await assert.rejects(
+        authenticate(request(), env, async (url) =>
+          String(url).includes(endpoint) ? new Response("upstream failure", { status }) : google()(url)
+        ),
+        (error) => error.status === 503 && /temporarily unavailable/.test(error.message)
+      );
+    }
+  }
+  await assert.rejects(
+    authenticate(request(), env, async () => {
+      throw new Error("private network details");
+    }),
+    (error) => error.status === 503 && !error.message.includes("private")
+  );
+});
+
+test("malformed Google replies and non-string emails are rejected safely", async () => {
+  await assert.rejects(
+    authenticate(request(), env, async () => new Response("bad json")),
+    (error) => error.status === 503
+  );
+  await assert.rejects(authenticate(request(), env, google({}, { email: 123 })), (error) => error.status === 401);
+});
+
+test("server accepts tokens for the configured account-chooser Web client", async () => {
+  const user = await authenticate(
+    request(),
+    { ...env, GOOGLE_WEB_CLIENT_ID: "web.apps.googleusercontent.com" },
+    google({ aud: "web.apps.googleusercontent.com" })
+  );
+  assert.equal(user.id, "123");
+});

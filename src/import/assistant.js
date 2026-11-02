@@ -4,7 +4,6 @@
   const {
     dom: { el },
     googleAuth: auth,
-    dateParser: dates,
     timeZones,
     calendarUrl,
   } = globalThis.SnapCal;
@@ -301,6 +300,19 @@
     generate.textContent = "Planning…";
     status.textContent = "Preparing your proposal. Nothing will be saved automatically.";
     try {
+      const preferences = globalThis.SnapCal.localePreferences;
+      const stored = await chrome.storage.local.get(preferences.KEY);
+      if (current !== revision) return;
+      const prefs = preferences.sanitize(stored[preferences.KEY]);
+      const timeZone = prefs.timeZone || timeZones.browserTimeZone();
+      // Relative dates must use the selected zone's day, which can differ from the device's day.
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).formatToParts(new Date());
+      const datePart = (type) => parts.find((part) => part.type === type).value;
       const plan = await auth.api("/v1/ai/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -308,8 +320,10 @@
         body: JSON.stringify({
           mode,
           text: input.value,
-          today: dates.formatIsoDate(new Date()),
-          timeZone: timeZones.browserTimeZone(),
+          today: `${datePart("year")}-${datePart("month")}-${datePart("day")}`,
+          timeZone,
+          dateOrder: prefs.dateOrder,
+          duration: prefs.duration,
           consent: true,
         }),
       });

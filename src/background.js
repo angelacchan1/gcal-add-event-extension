@@ -1083,9 +1083,11 @@ const MESSAGE_HANDLERS = {
     return {};
   },
   // The top bar's Sign in and Sign out, on pages without their own account controls (src/ui/app-nav.js).
-  AUTH_SIGN_IN: async (_message, sender) => {
+  AUTH_SIGN_IN: async (message, sender) => {
     if (!isExtensionPage(sender)) throw new Error("Sign in from one of the extension's pages.");
-    return { user: await globalThis.SnapCal.googleAuth.signIn() };
+    return {
+      user: await globalThis.SnapCal.googleAuth.signIn({ remember: message.remember === true, intent: message.intent }),
+    };
   },
   AUTH_SIGN_OUT: async (_message, sender) => {
     if (!isExtensionPage(sender)) throw new Error("Sign out from one of the extension's pages.");

@@ -19,6 +19,8 @@ import { authenticate, requireAdmin, AuthError } from "./google-auth.js";
 import { recordStatus, flushStatus, readOperations } from "./operations.js";
 import { allowRequest, connectionKey, limited } from "./rate-limit.js";
 import { validateInput, reserveAiRequest, generatePlan } from "./ai-assistant.js";
+import { loginConfig, exchangeGoogleCode } from "./google-login.js";
+import { revokeAccountSession } from "./account-sessions.js";
 
 // A version 4 UUID, which is what crypto.randomUUID() makes in the extension.
 const INSTALL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -605,6 +607,9 @@ const worker = {
       if (
         [
           "/v1/auth/me",
+          "/v1/auth/config",
+          "/v1/auth/exchange",
+          "/v1/auth/logout",
           "/v1/me/events",
           "/v1/stats",
           "/v1/ops",
@@ -615,6 +620,21 @@ const worker = {
       ) {
         const connection = await connectionKey(request);
         if (connection && (await limited(env.REQUEST_LIMITER, `auth:${connection}`, 600))) return tooMany();
+      }
+      if (pathname === "/v1/auth/logout" && request.method === "POST") {
+        await revokeAccountSession((request.headers.get("Authorization") || "").replace(/^Bearer /, ""), env);
+        return empty(204);
+      }
+      if (pathname === "/v1/auth/config" && request.method === "GET") return json(loginConfig(env));
+      if (pathname === "/v1/auth/exchange" && request.method === "POST") {
+        let body;
+        try {
+          body = JSON.parse(await readLimitedBody(request, 12000));
+        } catch (error) {
+          if (error instanceof AuthError) throw error;
+          throw new AuthError("Invalid Google sign-in request.", 400);
+        }
+        return json(await exchangeGoogleCode(body, env));
       }
       if (pathname === "/v1/ai/plan" && request.method === "POST") {
         const user = await authenticate(request, env);
@@ -691,6 +711,7 @@ const worker = {
    */
   async scheduled(_event, env) {
     await pruneOldRows(env.DB, new Date());
+    await env.DB.prepare("DELETE FROM account_sessions WHERE expires_at <= ?").bind(Date.now()).run();
     await env.DB.prepare("DELETE FROM ops_daily WHERE day < date('now', '-30 days')").run();
     await flushStatus(env.DB, true);
   },

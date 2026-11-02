@@ -233,7 +233,15 @@
   async function readSession() {
     try {
       const stored = await global.chrome.storage.session.get(SESSION_KEY);
-      return /** @type {any} */ (stored[SESSION_KEY]);
+      if (stored[SESSION_KEY]) return /** @type {any} */ (stored[SESSION_KEY]);
+      const remembered = /** @type {any} */ (
+        (await global.chrome.storage.local.get("rememberedGoogleSession")).rememberedGoogleSession
+      );
+      if (remembered?.authMethod === "app" && remembered.expiresAt > Date.now()) {
+        await global.chrome.storage.session.set({ [SESSION_KEY]: remembered });
+        return remembered;
+      }
+      return undefined;
     } catch {
       return undefined; // without session storage, the person is shown as signed out
     }
@@ -403,8 +411,8 @@
    * Asks the background to sign in or out (pages without their own sign-in code).
    * @param {"AUTH_SIGN_IN"|"AUTH_SIGN_OUT"} type
    */
-  async function askAccount(type) {
-    const response = await global.chrome.runtime.sendMessage({ type });
+  async function askAccount(type, options = {}) {
+    const response = await global.chrome.runtime.sendMessage({ type, ...options });
     if (!response?.ok) throw new Error(response?.error || "That didn't work. Please try again.");
   }
 
@@ -485,7 +493,8 @@
         signIn.disabled = signUp.disabled = true;
         pressed.textContent = "Signing in…";
         try {
-          await askAccount("AUTH_SIGN_IN");
+          const options = await loginOptions(own === "sign-up" ? "signup" : "signin");
+          await askAccount("AUTH_SIGN_IN", options);
           after?.();
         } catch (error) {
           toast(nav, error.message);
@@ -697,8 +706,36 @@
   /** Whether someone was signed in last time the bar looked (no network, so it's known in the first frame). */
   const rememberedSignIn = () => cachedAccount() !== null;
 
+  function loginOptions(intent = "signin") {
+    return new Promise((resolve, reject) => {
+      const previous = document.activeElement;
+      const dialog = document.createElement("dialog");
+      dialog.className = "account-login-dialog";
+      dialog.setAttribute("aria-labelledby", "account-login-title");
+      dialog.innerHTML = `<form method="dialog"><h2 id="account-login-title">${intent === "signup" ? "Create your account" : "Welcome back"}</h2><p>Continue securely with Google. You’ll choose your account next.</p><label class="account-remember"><input type="checkbox" name="remember"> Remember me on this device</label><p class="account-login-note">Stay signed in for up to 30 days. Leave this off on shared devices.</p><button class="account-google-continue" value="continue">Continue with Google</button><button class="account-login-cancel" value="cancel">Cancel</button><p class="account-login-note">${intent === "signup" ? "Already have an account? We’ll sign you in." : "New here? Your Google account can get you started."}</p><a href="${url("site/privacy.html")}" target="_blank" rel="noopener">Privacy</a></form>`;
+      dialog.addEventListener(
+        "close",
+        () => {
+          const remember = dialog.querySelector("input").checked;
+          const accepted = dialog.returnValue === "continue";
+          dialog.remove();
+          if (previous instanceof HTMLElement && previous.isConnected) {
+            if (accepted) previous.focus({ preventScroll: true });
+            else setTimeout(() => previous.isConnected && previous.focus({ preventScroll: true }), 0);
+          }
+          if (accepted) resolve({ intent, remember });
+          else reject(new Error("Google sign-in was cancelled."));
+        },
+        { once: true }
+      );
+      document.body.append(dialog);
+      dialog.showModal();
+    });
+  }
   const api = {
     currentPage,
+    loginOptions,
+    notify: (message) => mounted && toast(mounted, message),
     matchCommands,
     refresh,
     registerCommands,

@@ -45,6 +45,32 @@ async function compose(page) {
   await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm at Studio 4");
   await page.locator("#ai-consent").check();
 }
+test("AI uses saved date, duration and time-zone preferences", async ({ page }) => {
+  await openAssistant(page);
+  await page.evaluate(async () => {
+    await window.chrome.storage.local.set({
+      localePreferences: { dateOrder: "day-first", duration: 45, timeZone: "Pacific/Kiritimati" },
+    });
+  });
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator(".ai-event")).toContainText("Design review");
+  const sent = await page.evaluate(() => window.__aiCalls[0]);
+  expect(sent.dateOrder).toBe("day-first");
+  expect(sent.duration).toBe(45);
+  expect(sent.timeZone).toBe("Pacific/Kiritimati");
+  const today = await page.evaluate(() => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Pacific/Kiritimati",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type) => parts.find((p) => p.type === type).value;
+    return `${part("year")}-${part("month")}-${part("day")}`;
+  });
+  expect(sent.today).toBe(today);
+});
 test("AI requires consent and proposals open editable review cards without saving", async ({ page }) => {
   await openAssistant(page);
   await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm");

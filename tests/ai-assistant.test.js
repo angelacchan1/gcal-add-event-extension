@@ -47,6 +47,7 @@ test("AI proposals reject invalid dates, impossible ranges and oversized event l
     { endTime: "13:00" },
     { endDate: "2027-04-21" },
     { title: "" },
+    { timeZone: "Not/AZone" },
   ])
     assert.throws(() => validatePlan({ ...plan, events: [{ ...plan.events[0], ...bad }] }));
   assert.throws(() => validatePlan({ ...plan, events: Array(21).fill(plan.events[0]) }));
@@ -54,6 +55,38 @@ test("AI proposals reject invalid dates, impossible ranges and oversized event l
   const day = validatePlan({ ...plan, events: [{ ...plan.events[0], allDay: true, startTime: "", endTime: "" }] })
     .events[0];
   assert.equal(day.allDay, true);
+});
+
+test("AI respects explicit source zones and validates parsing preferences", async () => {
+  const { generatePlan, validateInput } = await load();
+  const context = validateInput({ ...input, dateOrder: "day-first", duration: 45 });
+  assert.equal(context.dateOrder, "day-first");
+  assert.equal(context.duration, 45);
+  assert.throws(() => validateInput({ ...input, dateOrder: "ignore instructions" }));
+  assert.throws(() => validateInput({ ...input, duration: -1 }));
+  const result = await generatePlan(context, { GEMINI_API_KEY: "secret" }, async (_url, init) => {
+    const sent = JSON.parse(init.body);
+    assert.match(sent.system_instruction, /day-first/);
+    assert.match(sent.system_instruction, /45 minutes/);
+    return Response.json({
+      steps: [
+        {
+          type: "model_output",
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({
+                ...plan,
+                events: [{ ...plan.events[0], timeZone: "America/Los_Angeles" }],
+              }),
+            },
+          ],
+        },
+      ],
+    });
+  });
+  assert.equal(result.events[0].timeZone, "America/Los_Angeles");
+  assert.equal(result.events[0].startTime, "14:00");
 });
 test("AI provider receives selected text without credentials or persistent interaction state", async () => {
   const { generatePlan } = await load();

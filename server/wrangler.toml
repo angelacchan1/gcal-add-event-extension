@@ -6,6 +6,9 @@ compatibility_date = "2026-09-01"
 
 # Set GEMINI_API_KEY using `wrangler secret put`, never in this file.
 [vars]
+# Account chooser secret is stored with Wrangler, never in this file.
+GOOGLE_WEB_CLIENT_ID = "607980528684-akc56bd6d4dre692rgtsi09cnkj8pfl6.apps.googleusercontent.com"
+GOOGLE_EXTENSION_IDS = "gmhopmfkaekljlpkpmkkehdpfnlmkckc"
 AI_MODEL = "gemini-3.8-flash"
 AI_DAILY_REQUEST_LIMIT = "100"
 # Initially limit AI to the owner; remove this variable to allow all verified accounts.

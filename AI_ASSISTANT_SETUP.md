@@ -25,7 +25,8 @@ Enter the Gemini key only at Wrangler's secret prompt. Never put it in the exten
 - Rate limit: 5 requests per minute per account (per Cloudflare location).
 - D1 atomically limits each account to 20 requests per UTC day, and all accounts together to `AI_DAILY_REQUEST_LIMIT` (100 by default). Failed provider calls count toward the budget. Requests are a usage bound, not a dollar guarantee; set billing alerts/limits in the provider project as well.
 - Stored: account ID, date, and request count only, cleaned up after seven days by the existing scheduled task. No prompt or proposal is written to D1. Gemini is called with `store:false`; the provider's separate data handling terms still apply.
-- The backend never forwards the user's Google access token to Gemini. Only selected source text, task, current date, and time zone are model context. Files/OCR/PDF extraction stay local.
+- The backend never forwards the user's Google access token to Gemini. Only selected source text, task, current date in the selected time zone, time zone, numeric-date preference, and default duration are model context. Files/OCR/PDF extraction stay local.
+- AI preserves explicit event time zones rather than replacing them with the device's zone. Ambiguous dates/zones require clarification. An assumed duration must be disclosed in the proposal; explicit end times take precedence.
 - Refusals, ambiguity, provider failures and cancellation do not save events. Generated text is rendered as text, not HTML. Calendar mutations go through the existing review flow after explicit user action.
 
 ## Before public release

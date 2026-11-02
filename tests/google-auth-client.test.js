@@ -42,6 +42,11 @@ function fixture(fetch) {
     },
     identity: {
       getAuthToken: async () => ({ token: "token-a" }),
+      getRedirectURL: () => "https://gmhopmfkaekljlpkpmkkehdpfnlmkckc.chromiumapp.org/google",
+      launchWebAuthFlow: async ({ url }) => {
+        const auth = new URL(url);
+        return `${auth.searchParams.get("redirect_uri")}?code=google-code&state=${auth.searchParams.get("state")}`;
+      },
       removeCachedAuthToken: async ({ token }) => removedTokens.push(token),
     },
   };
@@ -50,7 +55,19 @@ function fixture(fetch) {
       URL,
       AbortSignal,
       crypto,
-      fetch,
+      fetch: async (url, init) => {
+        if (url.endsWith("/v1/auth/config")) return Response.json({ clientId: "web.apps.googleusercontent.com" });
+        if (url.endsWith("/v1/auth/exchange"))
+          return Response.json({
+            token: "token-a",
+            user: { ...user, isNewAccount: false },
+            expiresAt: Date.now() + 3600000,
+          });
+        return fetch(url, init);
+      },
+      TextEncoder,
+      URLSearchParams,
+      btoa,
       chrome,
       SnapCal: { authConfig: { SERVER: "https://auth.example" } },
     };
@@ -156,9 +173,191 @@ test("sign-in problems are explained in words a person can act on", async () => 
   ];
   for (const [message, expected] of cases) {
     const f = fixture(async () => Response.json(user));
-    f.chrome.identity.getAuthToken = async () => {
+    f.chrome.identity.launchWebAuthFlow = async () => {
       throw new Error(message);
     };
     await assert.rejects(f.client().signIn(), expected);
   }
+});
+
+test("repeated sign-in clicks share one Google prompt", async () => {
+  const response = deferred();
+  const f = fixture(async () => response.promise);
+  let prompts = 0;
+  const launch = f.chrome.identity.launchWebAuthFlow;
+  f.chrome.identity.launchWebAuthFlow = async (options) => {
+    prompts++;
+    return launch(options);
+  };
+  const auth = f.client();
+  const first = auth.signIn();
+  const second = auth.signIn();
+  response.resolve(Response.json(user));
+  await Promise.all([first, second]);
+  assert.equal(prompts, 1);
+  assert.equal(f.data[KEY].user.id, user.id);
+});
+
+test("a temporary sign-in service outage preserves an existing session", async () => {
+  const f = fixture(async () => Response.json({ error: "Please try again." }, { status: 503 }));
+  await assert.rejects(f.client().verify(), /try again/);
+  assert.equal(f.data[KEY].token, "token-a");
+  assert.deepEqual(f.removedTokens, []);
+});
+
+test("Chrome renews an expired cached token before an account request", async () => {
+  const calls = [];
+  const f = fixture(async (url, init) => {
+    calls.push({ url, token: init.headers.Authorization });
+    return Response.json(url.endsWith("/v1/auth/me") ? user : { events: [] });
+  });
+  f.chrome.identity.getAuthToken = async (options) => {
+    assert.equal(options.interactive, false);
+    return { token: "fresh-token" };
+  };
+  await f.client().api("/v1/me/events");
+  assert.equal(f.data[KEY].token, "fresh-token");
+  assert.ok(calls.every((call) => call.token === "Bearer fresh-token"));
+  assert.ok(calls[0].url.endsWith("/v1/auth/me"));
+});
+
+test("silent renewal cannot send a pending write to a different Google account", async () => {
+  let writes = 0;
+  const f = fixture(async (url) => {
+    if (!url.endsWith("/v1/auth/me")) writes++;
+    return Response.json({ ...user, id: "account-b" });
+  });
+  f.chrome.identity.getAuthToken = async () => ({ token: "other-account-token" });
+  await assert.rejects(f.client().api("/v1/me/events", { method: "POST" }), /account changed/);
+  assert.equal(writes, 0);
+  assert.equal(f.data[KEY].token, "token-a");
+});
+
+test("concurrent pages can finish renewing the same account token", async () => {
+  const f = fixture(async (url) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    return Response.json(url.endsWith("/v1/auth/me") ? user : { events: [] });
+  });
+  f.chrome.identity.getAuthToken = async () => ({ token: "fresh-token" });
+  const results = await Promise.all([f.client().api("/v1/me/events"), f.client().api("/v1/me/events")]);
+  assert.equal(results.length, 2);
+  assert.equal(f.data[KEY].token, "fresh-token");
+});
+
+test("sign-out during silent renewal cannot recreate a session or send a write", async () => {
+  const response = deferred();
+  const started = deferred();
+  let writes = 0;
+  const f = fixture(async (url) => {
+    if (!url.endsWith("/v1/auth/me")) writes++;
+    started.resolve();
+    return response.promise;
+  });
+  f.chrome.identity.getAuthToken = async () => ({ token: "fresh-token" });
+  const auth = f.client();
+  const saving = auth.api("/v1/me/events", { method: "POST" });
+  const rejected = assert.rejects(saving, /Sign in with Google/);
+  await started.promise;
+  await auth.signOut();
+  response.resolve(Response.json(user));
+  await rejected;
+  assert.equal(writes, 0);
+  assert.equal(f.data[KEY], undefined);
+});
+
+test("sign-out while Chrome resolves the existing token cancels a pending write", async () => {
+  const token = deferred();
+  const started = deferred();
+  let requests = 0;
+  const f = fixture(async () => {
+    requests++;
+    return Response.json(user);
+  });
+  f.chrome.identity.getAuthToken = async () => {
+    started.resolve();
+    return token.promise;
+  };
+  const auth = f.client();
+  const saving = auth.api("/v1/me/events", { method: "POST" });
+  const rejected = assert.rejects(saving, /Sign in with Google/);
+  await started.promise;
+  await auth.signOut();
+  token.resolve({ token: "token-a" });
+  await rejected;
+  assert.equal(requests, 0);
+});
+
+test("each explicit login requests Google's chooser with fresh state and PKCE", async () => {
+  const f = fixture(async () => Response.json(user));
+  const urls = [];
+  const launch = f.chrome.identity.launchWebAuthFlow;
+  f.chrome.identity.launchWebAuthFlow = async (options) => {
+    urls.push(new URL(options.url));
+    return launch(options);
+  };
+  const auth = f.client();
+  await auth.signIn();
+  await auth.signOut();
+  await auth.signIn();
+  assert.equal(urls.length, 2);
+  for (const url of urls) {
+    assert.equal(url.searchParams.get("prompt"), "select_account");
+    assert.equal(url.searchParams.get("response_type"), "code");
+    assert.equal(url.searchParams.get("code_challenge_method"), "S256");
+    assert.ok(url.searchParams.get("code_challenge"));
+  }
+  assert.notEqual(urls[0].searchParams.get("state"), urls[1].searchParams.get("state"));
+  assert.equal(f.data[KEY].authMethod, "app");
+});
+
+test("a mismatched callback state cannot establish a session", async () => {
+  const f = fixture(async () => Response.json(user));
+  f.chrome.identity.launchWebAuthFlow = async () => `${f.chrome.identity.getRedirectURL()}?code=code&state=wrong`;
+  await assert.rejects(f.client().signIn(), /could not be verified/);
+  assert.equal(f.data[KEY].authMethod, undefined);
+});
+
+test("a web-selected account never renews through Chrome's primary account", async () => {
+  const f = fixture(async () => Response.json(user));
+  const auth = f.client();
+  await auth.signIn();
+  f.chrome.identity.getAuthToken = async () => {
+    throw new Error("must not use profile account");
+  };
+  assert.equal((await auth.verify()).id, user.id);
+});
+
+test("remember me restores an app session after browser-session storage is cleared, and logout clears both", async () => {
+  const f = fixture(async () => Response.json(user));
+  const auth = f.client();
+  await auth.signIn({ remember: true });
+  assert.ok(f.local[auth.REMEMBER_KEY]);
+  delete f.data[KEY];
+  assert.equal((await auth.session()).authMethod, "app");
+  await auth.signOut();
+  assert.equal(f.local[auth.REMEMBER_KEY], undefined);
+  assert.equal(await auth.session(), null);
+});
+
+test("remember me is opt-in and expired remembered sessions cannot be restored", async () => {
+  const f = fixture(async () => Response.json(user));
+  const auth = f.client();
+  await auth.signIn({ remember: false });
+  assert.equal(f.local[auth.REMEMBER_KEY], undefined);
+  delete f.data[KEY];
+  f.local[auth.REMEMBER_KEY] = { token: "old", authMethod: "app", user, expiresAt: Date.now() - 1 };
+  assert.equal(await auth.session(), null);
+});
+
+test("sign-out while remembered login is being stored cannot restore credentials", async () => {
+  const f = fixture(async () => Response.json(user));
+  const auth = f.client();
+  const set = f.chrome.storage.local.set;
+  f.chrome.storage.local.set = async (values) => {
+    await set(values);
+    if (values[auth.REMEMBER_KEY]) await auth.signOut();
+  };
+  await assert.rejects(auth.signIn({ remember: true }), /cancelled by sign-out/);
+  assert.equal(await auth.session(), null);
+  assert.equal(f.local[auth.REMEMBER_KEY], undefined);
 });
