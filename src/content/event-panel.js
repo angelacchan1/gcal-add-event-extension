@@ -144,7 +144,7 @@
 
     /* ---------- Form ---------- */
     /* Rows keep their height and the form scrolls (in a short window, grid rows would otherwise squeeze the fields). */
-    form { display: grid; grid-auto-rows: max-content; gap: 14px; padding: 16px 16px 16px; margin: 0; overflow-y: auto; container: card-form / inline-size; }
+    form { display: grid; grid-auto-rows: max-content; gap: 14px; padding: 16px 16px 0; margin: 0; overflow-y: auto; container: card-form / inline-size; }
     form[hidden] { display: none; }
     form.slide-next { animation: slide-next 200ms ease-out; }
     form.slide-previous { animation: slide-previous 200ms ease-out; }
@@ -330,8 +330,9 @@
     footer {
       position: sticky; bottom: 0; z-index: 1;
       display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-      margin: 2px -16px -16px; padding: 12px 16px; border-top: 1px solid var(--hairline);
-      background: color-mix(in srgb, var(--surface) 96%, transparent);
+      /* No form padding below it, so it sits flush with the card's edge and nothing scrolls past underneath. */
+      margin: 2px -16px 0; padding: 12px 16px; border-top: 1px solid var(--hairline);
+      background: var(--surface);
     }
     .shortcut { letter-spacing: 0.04em; text-transform: none; }
     .destination {
@@ -662,7 +663,7 @@
       const destination = el("p", { className: "destination", role: "status" }, [
         oneClick
           ? `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`
-          : "Opens Google Calendar to check and save. Nothing is saved until you do.",
+          : "Open in Google Calendar to save event.",
       ]);
       calendarSelect.addEventListener("change", () => {
         destination.textContent = `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`;
