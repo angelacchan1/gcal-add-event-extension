@@ -32,7 +32,15 @@
   /** @param {OcrLine[]} lines */
   const tidy = (lines) =>
     lines
-      .map((line) => ({ ...line, text: line.text.replace(/\s+/g, " ").trim() }))
+      // Specks OCR reads at a line's edge ("GALA·") aren't part of the words.
+      .map((line) => ({
+        ...line,
+        text: line.text
+          .replace(/\s+/g, " ")
+          .trim()
+          .replace(/^[·•|~_]+|[·•|~_]+$/gu, "")
+          .trim(),
+      }))
       .filter((line) => line.height > 0 && line.text);
 
   /**
@@ -47,10 +55,12 @@
     if (worded.length < 2) return "";
 
     const tallest = Math.max(...worded.map((line) => line.height));
-    if (tallest < median(worded.map((line) => line.height)) * STANDS_OUT) return "";
+    // Compared with the rest of the text (a headline of several lines would make itself the typical size).
+    const isBig = (line) => line.height >= tallest * SAME_SIZE && worded.includes(line);
+    const rest = worded.filter((line) => !isBig(line));
+    if (rest.length === 0 || tallest < median(rest.map((line) => line.height)) * STANDS_OUT) return "";
 
     // The tallest line and the same-sized lines right before and after it.
-    const isBig = (line) => line.height >= tallest * SAME_SIZE && worded.includes(line);
     const top = readable.findIndex((line) => line.height === tallest && worded.includes(line));
     let first = top;
     let last = top;

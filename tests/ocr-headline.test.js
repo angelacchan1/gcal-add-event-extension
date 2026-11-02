@@ -28,6 +28,17 @@ describe("headlineFromLines", () => {
     assert.equal(headlineFromLines(lines), "Spring Gala");
   });
 
+  test("a headline of several lines among few others still stands out, without specks at its edges", () => {
+    const lines = [
+      line("Co-Sponsored by Cornell SA", 27, 91),
+      line("SPRING", 85, 96),
+      line("GALA·", 85, 96),
+      line("April 4,2027 at 7pm", 39, 27),
+      line("Willard Straight Hall", 40, 96),
+    ];
+    assert.equal(headlineFromLines(lines), "SPRING GALA");
+  });
+
   test("nothing from a single line", () => {
     assert.equal(headlineFromLines([line("Spring Gala", 80)]), "");
   });
