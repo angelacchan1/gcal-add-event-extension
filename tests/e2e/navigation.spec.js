@@ -105,7 +105,7 @@ test.describe("18. Add event, decluttered", () => {
   test("the card says what Add does in one line by the button, not above the title", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
     const note = page.locator("#snapcal-event-panel footer .destination");
-    await expect(note).toHaveText("Opens Google Calendar to check and save.");
+    await expect(note).toHaveText("Open in Google Calendar to save event.");
     await expect(page.locator("#snapcal-event-panel form > .destination")).toHaveCount(0);
     // Pinned flush to the card's bottom edge, with nothing scrolling past underneath it.
     const gap = await page.locator("#snapcal-event-panel form").evaluate((form) => {
