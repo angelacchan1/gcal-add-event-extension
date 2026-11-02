@@ -58,3 +58,54 @@ for (const language of ["eng", "spa", "fra", "deu"]) {
     ).toBe(true);
   });
 }
+
+test("bundled OCR picks out a flyer's headline by its size", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same worker runs on both viewport sizes.");
+  test.setTimeout(120000);
+  await page.addInitScript(() => {
+    window.chrome = {
+      runtime: {
+        getURL: (path) => new URL(`/${path}`, location.origin).href,
+        sendMessage: async () => ({}),
+        onMessage: {
+          addListener: (listener) => {
+            window.__ocrListener = listener;
+          },
+        },
+      },
+    };
+  });
+  await page.goto("/src/offscreen/ocr.html");
+  const response = await page.evaluate(async () => {
+    // The extension's own font, so the flyer looks the same on every computer (CI's Linux has no Arial).
+    const font = new FontFace("Flyer Sans", "url(/vendor/fonts/plus-jakarta-sans-latin.woff2)", { weight: "200 800" });
+    document.fonts.add(await font.load());
+    const canvas = document.createElement("canvas");
+    canvas.width = 1000;
+    canvas.height = 700;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "black";
+    context.font = "28px 'Flyer Sans'";
+    context.fillText("Co-Sponsored by Cornell SA", 40, 60);
+    context.font = "800 110px 'Flyer Sans'";
+    context.fillText("SPRING", 40, 230);
+    context.fillText("GALA", 40, 360);
+    context.font = "40px 'Flyer Sans'";
+    context.fillText("April 4, 2027 at 7pm", 40, 500);
+    context.fillText("Willard Straight Hall", 40, 580);
+    return new Promise((resolve) =>
+      window.__ocrListener(
+        { target: "offscreen", type: "OCR_RECOGNIZE", dataUrl: canvas.toDataURL(), language: "eng" },
+        {},
+        resolve
+      )
+    );
+  });
+  expect(response.ok, response.error).toBe(true);
+  expect(response.text).toMatch(/April\s*4,\s*2027/);
+  // Big text is read too, not skipped (Tesseract.js's default layout mode skips it).
+  expect(response.text).toMatch(/SPRING\s+GALA/);
+  expect(response.headline).toBe("SPRING GALA");
+});

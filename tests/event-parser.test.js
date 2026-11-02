@@ -1,6 +1,12 @@
 const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseEvent, parseEvents, looksLikeEvent, stripDateFromTitle } = require("../src/lib/event-parser.js");
+const {
+  parseEvent,
+  parseEvents,
+  looksLikeEvent,
+  stripDateFromTitle,
+  titleFromHeadline,
+} = require("../src/lib/event-parser.js");
 
 const NOW = new Date(2026, 9, 4, 12, 0);
 
@@ -211,5 +217,54 @@ describe("looksLikeEvent", () => {
     assert.equal(looks("Dentist appointment"), true);
     assert.equal(looks("Team meeting"), true);
     assert.equal(looks("Yoga every Tuesday"), true);
+  });
+});
+
+describe("social posts", () => {
+  // An Instagram caption that gives the date in a sentence and again, with its year, in a list.
+  const CAPTION = `Join CSA for our 16th Annual Mid-Autumn Festival on October 2, from 8PM-12AM in Ho Plaza!! 🌕🐇🥮
+
+Get excited to cheer on some of Cornell’s dance and music groups and visit booths with activities by various cultural organizations!! 🥳🪩
+
+And of course we’ll have a spread of delicious FREE food — all you have to do is grab a stamp card and visit the cultural booths! 🥡🥢
+
+🥮 October 2, 2026
+⏰ 8PM - 12AM
+📍Ho Plaza`;
+
+  test("a date said twice, once without its year, is one event in the stated year", () => {
+    const events = parseEvents(CAPTION, new Date(2026, 10, 1));
+    assert.equal(events.length, 1);
+    assert.equal(events[0].title, "16th Annual Mid-Autumn Festival");
+    assert.equal(events[0].date, "2026-10-02");
+    assert.equal(events[0].startTime, "20:00");
+  });
+
+  test("a yearless date that has passed still means next year when no year is given", () => {
+    assert.equal(parseEvent("Mid-Autumn Festival October 2 at 8pm", new Date(2026, 10, 1)).date, "2027-10-02");
+  });
+
+  test("a flyer whose only date is a deadline keeps the deadline's time", () => {
+    const draft = parseEvent("FREP & TREP\nApplications due 09.17.26 @ 11:59PM", new Date(2026, 10, 1));
+    assert.equal(draft.date, "2026-09-17");
+    assert.equal(draft.startTime, "23:59");
+  });
+
+  test("an event's own time wins over a deadline's", () => {
+    const draft = parseEvent("Spring Gala\nApril 4, 2027 at 7pm\nRSVP by March 30 at 5pm", new Date(2026, 10, 1));
+    assert.equal(draft.date, "2027-04-04");
+    assert.equal(draft.startTime, "19:00");
+  });
+
+  test("sponsor small print isn't the title", () => {
+    const draft = parseEvent("Co-Sponsored by\nSpring Gala\nApril 4, 2027 at 7pm", new Date(2026, 10, 1));
+    assert.equal(draft.title, "Spring Gala");
+  });
+
+  test("a flyer's headline becomes a title unless it's a date or too short", () => {
+    assert.equal(titleFromHeadline("MID-AUTUMN FESTIVAL"), "Mid-Autumn Festival");
+    assert.equal(titleFromHeadline("OCT 2, 2026"), "");
+    assert.equal(titleFromHeadline("MID"), "");
+    assert.equal(titleFromHeadline("Presented by Cornell SA"), "");
   });
 });

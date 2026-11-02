@@ -1,6 +1,6 @@
 /*
- * Toolbar menu (see DESIGN.md): a big quick-add field that shows what it understood as you type,
- * two capture tiles, and the last few events you added. Frosted glass on a black-and-white base,
+ * Toolbar menu (see DESIGN.md): two capture tiles, the last few events you added, and Home and
+ * Dashboard. Frosted glass on a black-and-white base,
  * with the four Google colors only as small accents.
  */
 body {
@@ -75,13 +75,38 @@ body {
 .google-dots i:nth-child(4) {
   background: var(--google-green);
 }
-.mode-chip {
-  margin-left: auto;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--hairline-strong);
-  font: 600 11px/1.5 var(--font);
+/* Closes the menu (clicking anywhere else does too, but this is easier to find). */
+.close-button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
   color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.close-button:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+.close-button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.close-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
 }
 
 .actions {
@@ -90,192 +115,19 @@ body {
   padding: 0 16px 16px;
 }
 
-/* ---------- Quick add: the hero ---------- */
-.quick {
-  display: grid;
-  gap: 8px;
-  padding: 16px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 20px;
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
-  backdrop-filter: saturate(180%) blur(20px);
-  box-shadow:
-    0 1px 2px var(--hairline),
-    0 18px 40px -28px var(--shadow);
-  transition:
-    border-color 200ms,
-    box-shadow 200ms;
-}
-.quick:focus-within {
-  border-color: var(--text);
-  box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--google-blue) 18%, transparent),
-    0 18px 40px -28px var(--shadow);
-}
-.quick-label {
-  font: 700 24px/1.15 var(--font);
-  letter-spacing: -0.03em;
-  color: var(--text);
-}
-.quick-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  gap: 8px;
-  align-items: center;
-}
-.quick-row input {
-  min-width: 0;
-  min-height: 44px;
-  padding: 0 2px;
-  border: 0;
-  border-bottom: 1px solid var(--hairline-strong);
-  border-radius: 0;
-  background: transparent;
-  font-size: 17px;
-  font-weight: 500;
-}
-.quick-row input:focus {
-  outline: none;
-  box-shadow: none;
-  border-bottom-color: var(--text);
-}
-.quick-row .button {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  padding: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-}
-.quick-row svg {
-  width: 18px;
-  height: 18px;
-  stroke: currentColor;
-  stroke-width: 2.2;
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.quick-row .button:hover svg {
-  transform: translateX(3px);
-}
-
-/* What the parser understood, as chips that pop in. */
-.quick-preview {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  min-height: 0;
-}
-.quick-preview:empty {
-  display: none;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--hairline-strong);
-  background: var(--surface);
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--text);
-  animation: chip-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-.chip span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.chip::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--tone, var(--text-muted));
-}
-.chip.title {
-  --tone: var(--text);
-  font-weight: 650;
-}
-.chip.when {
-  --tone: var(--google-blue);
-}
-.chip.time {
-  --tone: var(--google-green);
-}
-.chip.place {
-  --tone: var(--google-red);
-}
-.chip.missing {
-  --tone: var(--google-yellow);
-  color: var(--warn-text);
-  border-style: dashed;
-}
-@keyframes chip-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.9);
-  }
-}
-.quick-hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.quick-done {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-weight: 600;
-  animation: chip-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.quick-done[hidden] {
-  display: none;
-}
-.quick-done .link-button {
-  color: inherit;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-#quick-undo {
-  margin-left: auto;
-}
-.done-check {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--google-green);
-  color: #fff;
-  font-size: 12px;
-}
-
 /* ---------- Capture tiles ---------- */
+/* Picking is the main action, so its tile is wider; the import tile is square. */
 .tiles {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1.44fr) minmax(0, 1fr);
+  gap: 10px;
 }
 .action {
   position: relative;
   display: grid;
   align-content: space-between;
   gap: 18px;
-  min-height: 96px;
+  min-height: 138px;
   padding: 14px;
   border: 1px solid var(--hairline-strong);
   border-radius: 18px;
@@ -313,10 +165,41 @@ body {
   stroke-linejoin: round;
   transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+/* Icons drawn as solid shapes, not lines (from the Figma design). */
+.action svg.filled {
+  fill: currentColor;
+  stroke: none;
+  color: var(--text);
+}
 .action strong {
+  display: block;
   font-size: 13.5px;
   font-weight: 650;
   line-height: 1.25;
+}
+.tile-kinds {
+  display: block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+/* Says the tile opens a page in a new tab. */
+.action svg.opens-tab {
+  position: absolute;
+  top: 14px;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  background: none;
+  stroke: var(--text-muted);
+  stroke-width: 2;
+}
+.action:hover:not(:disabled) svg.opens-tab {
+  transform: translate(2px, -2px);
 }
 .primary-action {
   background: var(--primary);
@@ -387,6 +270,15 @@ body.dragging #import-button {
 .pick-unavailable #import-button svg {
   background: color-mix(in srgb, var(--on-primary) 14%, transparent);
   stroke: var(--on-primary);
+}
+.pick-unavailable #import-button svg.filled {
+  color: var(--on-primary);
+}
+.pick-unavailable #import-button svg.opens-tab {
+  background: none;
+}
+.pick-unavailable #import-button .tile-kinds {
+  color: color-mix(in srgb, var(--on-primary) 80%, transparent);
 }
 .pick-unavailable #import-button:hover {
   background: var(--primary-hover);
@@ -461,64 +353,10 @@ body.dragging #import-button {
 }
 
 /* ---------- Footer ---------- */
-.usage-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--hairline);
-  font-size: 12.5px;
-}
-.usage-switch {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-/* A small switch, drawn from the checkbox (still a real checkbox for keyboards and screen readers). */
-.usage-switch input {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 30px;
-  min-height: 0;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--field-border);
-  border-radius: 999px;
-  background: var(--surface-muted);
-  cursor: pointer;
-  transition: background 120ms;
-}
-.usage-switch input::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  transition: transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.usage-switch input:checked {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-.usage-switch input:checked::after {
-  background: var(--on-primary);
-  transform: translateX(12px);
-}
-.usage-row .link-button {
-  font-size: 12px;
-}
-/* The extension's pages, as four labeled icons. */
+/* The extension's main pages, as labeled icons. */
 .footer {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
   padding: 8px 10px 10px;
   border-top: 1px solid var(--hairline);
@@ -553,13 +391,14 @@ body.dragging #import-button {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.footer-item svg.filled {
+  fill: currentColor;
+  stroke: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .chip,
-  .quick-done,
   .action,
-  .action svg,
-  .quick-row svg {
+  .action svg {
     animation: none;
     transition: none;
   }
