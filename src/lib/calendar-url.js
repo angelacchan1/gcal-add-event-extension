@@ -84,6 +84,8 @@
     if (date && !allDay && !startTime) {
       warn("startTime", "No start time, so it will be added as an all-day event.");
       allDay = true;
+    } else if (date && !allDay && !endTime && event?.endTimeUnknown) {
+      warn("endTime", "No end time was provided. Choose one before adding to Calendar.");
     } else if (date && !allDay && !endTime) {
       warn("endTime", "No end time, so it will be 1 hour long.");
       ({ date: endDate, time: endTime } = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES));
@@ -94,7 +96,9 @@
     }
 
     if (date) {
-      const endsBeforeStart = allDay ? endDate < date : `${endDate}T${endTime}` <= `${date}T${startTime}`;
+      const endsBeforeStart = allDay
+        ? endDate < date
+        : Boolean(endTime) && `${endDate}T${endTime}` <= `${date}T${startTime}`;
       if (endsBeforeStart) {
         if (allDay) {
           warn("endDate", "The end date is before the start, so it will be a one-day event.");
@@ -133,6 +137,8 @@
     return {
       event: {
         title,
+        ...(event?.endTimeUnknown ? { endTimeUnknown: true } : {}),
+        ...(event?.aiExtracted ? { aiExtracted: true } : {}),
         date,
         startTime,
         endDate: date ? endDate : "",
@@ -193,6 +199,8 @@
    */
   function buildCalendarUrl(event, defaultTimeZone = timeZones.browserTimeZone()) {
     const ready = prepareEvent(event);
+    if (ready.endTimeUnknown && !ready.allDay && !ready.endTime)
+      throw new Error("Choose an end time before opening Calendar.");
     const timeZone = ready.timeZone || defaultTimeZone;
     const params = new URLSearchParams({ action: "TEMPLATE" });
     if (ready.title) params.set("text", clip(ready.title, MAX_FIELD_LENGTH));
@@ -220,6 +228,15 @@
     }
   }
 
+  /** Account routing is a hint; the user must still verify Google's active profile. */
+  function withAccount(url, email) {
+    if (!isCalendarUrl(url)) throw new Error("Blocked an unexpected link.");
+    const target = new URL(url);
+    target.searchParams.delete("authuser");
+    if (typeof email === "string" && email.trim()) target.searchParams.set("authuser", email.trim());
+    return target.href;
+  }
+
   /** Minimum information for a direct Calendar draft; optional fields use prepareEvent's fallbacks. */
   function canOpenDirectly(event) {
     return typeof event?.title === "string" && Boolean(event.title.trim()) && isRealDate(event.date);
@@ -232,6 +249,8 @@
       throw new Error("Your preferences require a start time. Capture a time, or change it in Preferences on Home.");
     if (
       result.startTime &&
+      !result.aiExtracted &&
+      !result.endTimeUnknown &&
       !result.fromPage &&
       !dateParser.findTimeRange(result.details || "").end &&
       !dateParser.findDateTimeSpan(result.details || "", new Date()) &&
@@ -245,6 +264,7 @@
   }
   const api = {
     buildCalendarUrl,
+    withAccount,
     checkEvent,
     prepareEvent,
     isCalendarUrl,

@@ -105,7 +105,7 @@ test.describe("18. Add event, decluttered", () => {
   test("the card says what Add does in one line by the button, not above the title", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
     const note = page.locator("#snapcal-event-panel footer .destination");
-    await expect(note).toHaveText("Open in Google Calendar to save event.");
+    await expect(note).toContainText("Check Calendar’s profile icon");
     await expect(page.locator("#snapcal-event-panel form > .destination")).toHaveCount(0);
     // Pinned flush to the card's bottom edge, with nothing scrolling past underneath it.
     const gap = await page.locator("#snapcal-event-panel form").evaluate((form) => {
@@ -310,13 +310,13 @@ test.describe("22. Refresh, and Settings that respond", () => {
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) await expect(row.locator("> .row-icon")).toHaveCount(1);
     await expect(page.locator('main input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
-    const link = page.getByRole("switch", { name: "Add the page's link to notes" });
+    const link = page.getByRole("switch", { name: "Check Google Calendar for duplicates" });
     await expect(link).not.toBeChecked();
-    await page.getByText("Events added from a website keep its address", { exact: false }).click();
+    await page.getByText("When Calendar is connected, the card warns", { exact: false }).click();
     await expect(link).toBeChecked();
     await expect(page.locator("#saved")).toHaveText("Saved");
     await page.reload();
-    await expect(page.getByRole("switch", { name: "Add the page's link to notes" })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Check Google Calendar for duplicates" })).toBeChecked();
     await noOverflow(page);
   });
 
@@ -539,8 +539,7 @@ test.describe("26. One setting for what happens after a capture", () => {
     await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
     await page.getByRole("button", { name: "Find the event" }).click();
     await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
-    await page.getByText("More actions", { exact: true }).click();
-    await page.getByRole("button", { name: "Open in Google Calendar instead" }).click();
+    await page.getByRole("button", { name: "Edit in Google Calendar", exact: true }).click();
     await expect(page.locator("#done-title")).toHaveText("Opened in Google Calendar");
     const types = await page.evaluate(() => window.__mock.messages.map((m) => m.type));
     expect(types).toContain("OPEN_CALENDAR");

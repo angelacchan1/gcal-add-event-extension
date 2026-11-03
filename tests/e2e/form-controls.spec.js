@@ -1,7 +1,7 @@
 const { test, expect, noOverflow, signIn } = require("./fixtures");
 
 for (const [name, url, control] of [
-  ["Settings", "/src/settings/settings.html", "#retain-source"],
+  ["Settings", "/src/settings/settings.html", "#live-duplicates"],
   ["Privacy & data", "/src/workspace/workspace.html#privacy", "#draft-saving"],
 ]) {
   test(`${name} switches stay compact, contain the thumb, and work with a keyboard`, async ({ page }) => {

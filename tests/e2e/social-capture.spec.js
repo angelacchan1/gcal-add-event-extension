@@ -51,6 +51,31 @@ async function captureFlyer(page, ocr, url = "/tests/e2e/pages/social-post.html"
     SnapCal.screenshot.captureRegion = async () => ({ preview: "data:,", ocr: "data:," });
     SnapCal.calendarActions.readImage = async () => ocr;
     const opened = new Promise((resolve) => {
+      let capturedText = "";
+      // Model output is deterministic here; these tests exercise selection boundaries, not AI accuracy.
+      SnapCal.calendarActions.parseText = async (text) => {
+        capturedText = text;
+        if (text.includes("OCT 2, 2026"))
+          return [
+            { title: "Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00", endTime: "", endTimeUnknown: true },
+          ];
+        if (text.includes("09.17.26"))
+          return [
+            {
+              title: "FREP & TREP applications",
+              date: "2026-09-17",
+              startTime: "23:59",
+              endTime: "",
+              endTimeUnknown: true,
+            },
+          ];
+        throw new Error("Please provide the event date.");
+      };
+      const showProgress = SnapCal.progress.showProgress;
+      SnapCal.progress.showProgress = (message, options) => {
+        if (message === "Please provide the event date.") resolve({ events: [], text: capturedText, error: message });
+        return showProgress(message, options);
+      };
       SnapCal.eventPanel.openEventPanel = (drafts, options) =>
         resolve({
           events: drafts.map(({ title, date, startTime }) => ({ title, date, startTime })),
@@ -72,9 +97,11 @@ test("a flyer under a see-through layer is read as a picture, and its caption ad
   expect(result.text).not.toContain("Join CSA");
 });
 
-test("the caption fills in only when the flyer itself has no date", async ({ page }) => {
+test("an undated flyer asks for its date without borrowing the hidden caption", async ({ page }) => {
   const result = await captureFlyer(page, { text: "MID- AUTUMN FESTIVAL", headline: "" });
-  expect(result.events).toEqual([{ title: "16th Annual Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00" }]);
+  expect(result.events).toEqual([]);
+  expect(result.error).toContain("provide the event date");
+  expect(result.text).not.toContain("Join CSA");
 });
 
 test("a post opened over a profile reads only the post, not the captions of the pictures under it", async ({
@@ -88,9 +115,9 @@ test("a post opened over a profile reads only the post, not the captions of the 
   );
   expect(read.events).toEqual([{ title: "FREP & TREP applications", date: "2026-09-17", startTime: "23:59" }]);
 
-  // When the flyer can't be read, the words the site read in it fill in: not who posted it or when
-  // (September 4), and nothing from under the pop-up.
+  // An unreadable date must not be filled from hidden captions or background posts.
   const unread = await captureFlyer(page, { text: "FREP & TREP", headline: "" }, profile);
   expect(unread.text).not.toMatch(/Mid-Autumn|Gala|Movie night|Photo by|September/);
-  expect(unread.events).toEqual([{ title: "Frep & Trep", date: "2026-09-17", startTime: "23:59" }]);
+  expect(unread.events).toEqual([]);
+  expect(unread.error).toContain("provide the event date");
 });

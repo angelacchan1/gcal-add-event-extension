@@ -53,7 +53,8 @@
     }
     return drafts.map((draft, index) => {
       const learnedId = categories.isValidCategory(learned[index]) ? learned[index] : null;
-      const id = learnedId ?? categories.suggestCategory(draft);
+      const suggested = learnedId ?? categories.suggestCategory(draft);
+      const id = ["fitness", "before-lunch"].includes(suggested) ? categories.DEFAULT_CATEGORY_ID : suggested;
       return { ...draft, category: id, suggestedCategory: id, categoryLearned: Boolean(learnedId) };
     });
   }
@@ -282,18 +283,73 @@
     const response = await send({ type: "GET_DIRECT_PREFERENCES" });
     return response?.preferences ?? {};
   }
-  async function parseText(text, { single = false } = {}) {
-    const status = await calendarStatus();
-    const prefs = global.SnapCal.localePreferences;
-    const parser = global.SnapCal.eventParser;
-    const read = (value) => (single ? [parser.parseEvent(value)] : parser.parseEvents(value));
-    if (!prefs) return read(text);
-    const order = status.locale?.dateOrder || "auto";
-    return prefs.apply(
-      global.SnapCal.dateParser.withDateOrder(order, () => read(prefs.normalizeDates(text, order))),
-      status.locale
-    );
+  const pendingExtractions = new Map();
+  let extractionIndicator = null;
+  function showExtractionIndicator() {
+    if (extractionIndicator || typeof document === "undefined") return;
+    if (global.SnapCal.progress) {
+      extractionIndicator = global.SnapCal.progress.showProgress("Extracting details with Gemini…", {
+        loading: true,
+        prominent: true,
+      });
+      return;
+    }
+    const host = document.createElement("div");
+    host.id = "gcal-ai-loading";
+    const root = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style");
+    style.textContent = `:host{all:initial} .status{position:fixed;top:clamp(80px,16vh,160px);left:50%;transform:translateX(-50%);z-index:2147483647;box-sizing:border-box;width:min(480px,calc(100vw - 32px));min-height:88px;display:flex;align-items:center;gap:18px;padding:22px 26px;border:2px solid #4285f4;border-radius:22px;box-shadow:0 12px 40px #0003;background:light-dark(#fff,#202124);color:light-dark(#202124,#e8eaed);color-scheme:light dark;font:650 20px/1.4 "GCal Add Event Sans",sans-serif;pointer-events:none}.spinner{width:28px;height:28px;flex:none;border:3px solid #4285f440;border-top-color:#4285f4;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spinner{animation:none}}`;
+    const status = document.createElement("div");
+    status.className = "status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    const spinner = document.createElement("span");
+    spinner.className = "spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    status.append(spinner, document.createTextNode("Extracting details with Gemini…"));
+    root.append(style, status);
+    document.documentElement.append(host);
+    extractionIndicator = { close: () => host.remove() };
   }
+  async function parseText(text, { single = false } = {}) {
+    if (typeof text !== "string" || !text.trim() || text.length > 20000)
+      throw new Error(
+        "Choose between 1 and 20,000 characters for Gemini. Shorten the selection or split the document."
+      );
+    const source = text.trim();
+    let pending = pendingExtractions.get(source);
+    if (!pending) {
+      if (pendingExtractions.size >= 5) throw new Error("Extraction is busy. Wait for a current request to finish.");
+      showExtractionIndicator();
+      pending = send({ type: "AI_EXTRACT", text: source, consent: true }).finally(() => {
+        pendingExtractions.delete(source);
+        if (!pendingExtractions.size) {
+          extractionIndicator?.close();
+          extractionIndicator = null;
+        }
+      });
+      pendingExtractions.set(source, pending);
+    }
+    const response = await pending;
+    if (!response?.ok) throw failure(response, "Gemini could not extract this event. Nothing was saved.");
+    const plan = response.plan;
+    if (!plan || !Array.isArray(plan.events) || !Array.isArray(plan.questions))
+      throw new Error("Gemini returned an invalid proposal. Nothing was saved.");
+    if (plan.questions.length) throw new Error(`Gemini needs clarification: ${plan.questions.join(" ")}`);
+    if (!plan.events.length)
+      throw new Error("Gemini could not find an event. Include its title and date, then try again.");
+    if (plan.events.some((event) => !calendarUrl.canOpenDirectly(event)))
+      throw new Error("Gemini could not confirm every event's title and date. Clarify the source and try again.");
+    if (single && plan.events.length !== 1)
+      throw new Error("The source contains multiple events. Select one event and try again.");
+    return plan.events.map((event) => ({
+      ...event,
+      aiExtracted: true,
+      endTimeUnknown: event.endTimeUnknown === true || (!event.allDay && !event.endTime),
+      checks: (event.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")),
+    }));
+  }
+
   const saveDraft = (id, events, source) => send({ type: "DRAFT_SAVE", id, events, source });
   const completeDraft = (id) => send({ type: "DRAFT_COMPLETE", id });
   (global.SnapCal ??= {}).calendarActions = {

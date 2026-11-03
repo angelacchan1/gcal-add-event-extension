@@ -21,7 +21,7 @@ async function failedBatch(cleanupFails) {
     runningJobs: new Set(),
     recovery: recoveryStore.createStore({ get: async () => ({}), set: async () => {} }),
     isCalendarConnected: async () => true,
-    SnapCal: { recoveryStore },
+    SnapCal: { recoveryStore, googleAuth: { session: async () => null } },
     calendarUrl: { canOpenDirectly: () => true },
     calendarPrefs: { get: async () => ({ calendarId: "primary", colorId: "", reminders: {} }) },
     timeZones: { browserTimeZone: () => "UTC" },
@@ -71,7 +71,7 @@ function resumableContext() {
       set: async (value) => Object.assign(data, structuredClone(value)),
     }),
     isCalendarConnected: async () => true,
-    SnapCal: { recoveryStore },
+    SnapCal: { recoveryStore, googleAuth: { session: async () => null } },
     calendarUrl: { canOpenDirectly: () => true },
     calendarPrefs: { get: async () => ({ calendarId: "primary", colorId: "", reminders: {} }) },
     timeZones: { browserTimeZone: () => "UTC" },
@@ -167,4 +167,13 @@ test("a full journal never evicts unfinished batches", async () => {
   await context.recovery.deleteJob("0");
   await context.recovery.putJob({ id: "new", at: Date.now(), state: "saving" });
   assert.equal((await context.recovery.list()).jobs.at(-1).id, "new");
+});
+
+test("direct saves reject a Calendar identity different from the app sign-in", async () => {
+  const { context, inserts } = resumableContext();
+  context.SnapCal.googleAuth.session = async () => ({ user: { email: "another@example.com" } });
+  await assert.rejects(context.handleAddEvents({ events: [{ title: "Private meeting" }] }), {
+    code: "account_mismatch",
+  });
+  assert.equal(inserts.length, 0);
 });

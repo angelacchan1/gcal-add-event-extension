@@ -43,7 +43,6 @@ async function openAssistant(page) {
 }
 async function compose(page) {
   await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm at Studio 4");
-  await page.locator("#ai-consent").check();
 }
 test("AI uses saved date, duration and time-zone preferences", async ({ page }) => {
   await openAssistant(page);
@@ -71,19 +70,17 @@ test("AI uses saved date, duration and time-zone preferences", async ({ page }) 
   });
   expect(sent.today).toBe(today);
 });
-test("AI requires consent and proposals open editable review cards without saving", async ({ page }) => {
+test("AI generates without approval and opens editable review cards without saving", async ({ page }) => {
   await openAssistant(page);
   await page.getByLabel("What would you like to plan?").fill("Design review on April 22, 2027, 2–3pm");
   await page.getByRole("button", { name: "Generate proposal" }).click();
-  await expect(page.locator(".ai-error")).toContainText("Agree to cloud processing");
-  expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
-  await page.locator("#ai-consent").check();
-  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.locator("#ai-consent")).toHaveCount(0);
   await expect(page.locator(".ai-event")).toContainText("Design review");
   await expect(page.locator(".ai-eyebrow").last()).toContainText("NOTHING SAVED");
   await noOverflow(page);
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Design review");
+  await expect(page.getByText(/AI suggestion:/)).toHaveCount(0);
   expect(
     await page.evaluate(() => window.__mock.messages.some((m) => ["ADD_EVENTS", "OPEN_CALENDAR"].includes(m.type)))
   ).toBe(false);
@@ -102,16 +99,15 @@ test("source edits and cancellation discard stale AI responses", async ({ page }
   await expect(page.getByLabel("What would you like to plan?")).not.toHaveValue("");
   await expect(page.getByRole("button", { name: "Generate proposal" })).toBeEnabled();
 });
-test("AI failures preserve text and local import remains available", async ({ page }) => {
+test("AI failures preserve text and calendar-file import remains available", async ({ page }) => {
   await openAssistant(page);
   await compose(page);
   await page.evaluate(() => (window.__aiFail = true));
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await expect(page.locator(".ai-error")).toContainText("temporarily unavailable");
   await page.getByText("More options", { exact: true }).click();
-  await page.getByRole("button", { name: "Use local import instead" }).click();
-  await expect(page.locator("#text-input")).toHaveValue(/Design review/);
-  await expect(page.locator("#tab-text")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Import a calendar file" }).click();
+  await expect(page.locator("#tab-ics")).toHaveAttribute("aria-selected", "true");
   await noOverflow(page);
 });
 test("AI displays clarification questions and never executes model markup", async ({ page }) => {
@@ -127,7 +123,7 @@ test("AI displays clarification questions and never executes model markup", asyn
   await expect(page.locator(".ai-results script")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Review \d/ })).toHaveCount(0);
 });
-test("file text is read locally and requires fresh consent before cloud processing", async ({ page }) => {
+test("file text is read locally before the user generates a proposal", async ({ page }) => {
   await openAssistant(page);
   await page.getByText("More options", { exact: true }).click();
   await page.getByText("Attach a PDF, image, or text file", { exact: true }).click();
@@ -137,7 +133,7 @@ test("file text is read locally and requires fresh consent before cloud processi
     buffer: Buffer.from("Design review April 22 2027 2pm"),
   });
   await expect(page.locator("#ai-source")).toHaveValue("Design review April 22 2027 2pm");
-  await expect(page.locator("#ai-consent")).not.toBeChecked();
+  await expect(page.locator("#ai-consent")).toHaveCount(0);
   expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
   await noOverflow(page);
 });
@@ -153,7 +149,7 @@ test("sign-out clears private text and discards pending proposals", async ({ pag
   await expect(page.locator(".ai-results")).toBeHidden();
 });
 
-test("AI prevents duplicate generation and source edits require fresh consent", async ({ page }) => {
+test("AI prevents duplicate generation and source edits discard stale responses", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await openAssistant(page);
   await compose(page);
@@ -165,7 +161,7 @@ test("AI prevents duplicate generation and source edits require fresh consent", 
   });
   await expect.poll(() => page.evaluate(() => window.__aiCalls.length)).toBe(1);
   await page.getByLabel("What would you like to plan?").fill("Changed request with a different date");
-  await expect(page.locator("#ai-consent")).not.toBeChecked();
+  await expect(page.locator("#ai-consent")).toHaveCount(0);
   await page.evaluate(() => window.__finishAi());
   await expect(page.locator(".ai-results")).toBeHidden();
   await noOverflow(page);
@@ -187,12 +183,15 @@ test("a proposal keeps events with warnings for review and leaves out only ones 
   );
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await expect(page.locator(".ai-event")).toHaveCount(1);
-  await expect(page.locator(".ai-event")).toContainText("2020-01-10 · 10:00–11:00");
+  await expect(page.locator(".ai-event")).toContainText("2020-01-10 · 10:00");
   await expect(page.locator(".ai-status")).toContainText("1 without a title or date was left out");
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Old meetup");
   await expect(page.getByText("This date has already passed.", { exact: true })).toHaveCount(1);
-  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
+  await expect(
+    page.getByText("No end time was provided. Choose one before adding to Calendar.", { exact: true })
+  ).toHaveCount(1);
 });
 test("a proposal with no usable event asks for more detail", async ({ page }) => {
   await openAssistant(page);
@@ -222,7 +221,87 @@ test("accounts outside AI preview see an explanation before any generation reque
   });
   await expect(page.locator(".ai-status")).toContainText("limited preview");
   await page.getByLabel("What would you like to plan?").fill("Meeting tomorrow at 2pm");
-  await page.locator("#ai-consent").check();
   await expect(page.getByRole("button", { name: "Generate proposal" })).toBeDisabled();
   expect(await page.evaluate(() => window.__aiCalls.length)).toBe(0);
+});
+
+test("event review offers custom categories and website-style blue actions", async ({ page }, testInfo) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Fitness", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Before lunch", exact: true })).toHaveCount(0);
+  await page.getByRole("radio", { name: "Other", exact: true }).click();
+  await page.getByRole("textbox", { name: "Custom category name" }).fill("Personal projects");
+  await expect(page.getByRole("textbox", { name: "Custom category name" })).toHaveValue("Personal projects");
+  await page.screenshot({ path: `/tmp/gcal-review-${testInfo.project.name}.png` });
+  await noOverflow(page);
+});
+
+test("captured source enters the composer without starting generation", async ({ page }) => {
+  await page.goto("/src/import/import.html?assistant=widget#ai");
+  const id = "11111111-1111-4111-8111-111111111111";
+  await page.evaluate(async (id) => {
+    await window.chrome.storage.session.set({
+      [`aiReview:${id}`]: { text: "Captured meeting on November 10", at: Date.now() },
+    });
+  }, id);
+  await page.goto(`/src/import/import.html?assistant=widget&aiReview=${id}#ai`);
+  await expect(page.getByLabel("What would you like to plan?")).toHaveValue("Captured meeting on November 10");
+  await expect(page.locator("#ai-consent")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__mock.messages.some((m) => m.type === "ADD_EVENTS"))).toBe(false);
+});
+
+test("review keeps Notes visible and supports custom repeat intervals and weekdays", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByLabel("Notes", { exact: true })).toBeVisible();
+  await page.getByLabel("Repeats", { exact: true }).selectOption("custom");
+  await page.getByLabel("Repeat every", { exact: true }).fill("3");
+  await page.getByLabel("Repeat unit", { exact: true }).selectOption("WEEKLY");
+  await page.getByLabel("Monday", { exact: true }).check();
+  await page.getByLabel("Friday", { exact: true }).check();
+  await expect
+    .poll(async () =>
+      page.evaluate(() => {
+        const messages = window.__mock.messages.filter((m) => m.type === "DRAFT_SAVE");
+        return messages.at(-1)?.events[0]?.repeat;
+      })
+    )
+    .toEqual({ freq: "WEEKLY", interval: 3, byDay: ["MO", "FR"], until: "" });
+  await noOverflow(page);
+});
+
+test("connected Calendar keeps direct save and Calendar editing visible together", async ({ page }) => {
+  await openAssistant(page);
+  await page.evaluate(() => (window.__mock.connected = true));
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit in Google Calendar", exact: true })).toBeVisible();
+});
+
+test("an AI event without an end time remains editable without silently adding an hour", async ({ page }) => {
+  await openAssistant(page);
+  await compose(page);
+  await page.evaluate(() => {
+    window.__aiPlan.events[0].endTime = "";
+  });
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
+  await page.getByLabel("Start time", { exact: true }).fill("15:30");
+  await page.getByLabel("Title", { exact: true }).click();
+  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Open in Calendar", exact: true }).click();
+  await expect(
+    page.getByText("No end time was provided. Choose an end time before adding.", { exact: true })
+  ).toBeVisible();
+  expect(await page.evaluate(() => window.__mock.messages.some((message) => message.type === "OPEN_CALENDAR"))).toBe(
+    false
+  );
 });

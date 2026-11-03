@@ -231,3 +231,28 @@ test("schema dates reject impossible days, wall-clock times and offsets", () => 
     assert.equal(parseSchemaDate(value, ZONE), null, value);
   assert.deepEqual(parseSchemaDate("2028-02-29", ZONE), { date: "2028-02-29", time: "" });
 });
+
+test("capture enrichment never expands one selected performance into all page dates", () => {
+  const dates = Array.from({ length: 18 }, (_, i) => ({
+    title: "Harry Styles Together Together",
+    date: `2027-04-${String(i + 1).padStart(2, "0")}`,
+    startTime: "19:45",
+    endTime: "20:45",
+  }));
+  const captured = { title: dates[0].title, date: "2027-04-02", startTime: "19:45" };
+  const result = applyPageEvents([captured], dates, {
+    capturedText: captured.title,
+    inBox: dates,
+    restrictToCaptured: true,
+  });
+  assert.equal(result.drafts.length, 1);
+  assert.equal(result.drafts[0].date, "2027-04-02");
+  const ambiguous = applyPageEvents([{ title: captured.title, date: "" }], dates, {
+    capturedText: captured.title,
+    inBox: dates,
+    restrictToCaptured: true,
+  });
+  assert.equal(ambiguous.drafts.length, 1);
+  assert.equal(ambiguous.usedPageData, false);
+  assert.equal(ambiguous.drafts[0].date, "");
+});

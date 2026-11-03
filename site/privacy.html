@@ -34,29 +34,31 @@
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
-          Capturing an event does not require an account. Dashboards require Google sign-in. Images and PDFs are read on
-          your computer. While signed in, event dates, categories, and capture methods are stored on the dashboard
-          server under your Google account ID. Ordinary local capture does not send event titles, text, locations, or
-          images to that server. Optional AI assistance sends only the text you explicitly choose to submit through the
-          server to Google Gemini. If you turn on one-click add, the extension talks to Google Calendar directly, from
-          your browser. The separate anonymous usage count can be turned off. Parsed drafts, save receipts and batch
-          recovery now stay locally in this Chrome profile for recovery; they can be deleted in Saved work & privacy.
-          Images are not stored in recovery.
+          Gemini event extraction requires Google sign-in. Starting a capture or extraction automatically sends its
+          selected text to Gemini. Images and PDFs are read on your computer first. Extracted text passes through our
+          server to Google Gemini; original images and files are not uploaded. While signed in, event dates, categories,
+          and capture methods are stored on the dashboard server under your Google account ID. Structured calendar-file
+          import does not require Gemini. If you turn on one-click add, the extension talks to Google Calendar directly,
+          from your browser. The separate anonymous usage count can be turned off. Parsed drafts, save receipts and
+          batch recovery now stay locally in this Chrome profile for recovery; they can be deleted in Saved work &
+          privacy. Images are not stored in recovery.
         </p>
       </div>
 
-      <h2 id="ai">Optional AI assistance</h2>
+      <h2 id="ai">Gemini event extraction</h2>
       <p>
-        AI assistance requires Google sign-in and an explicit cloud-processing choice for each new or edited source.
-        When you choose Generate proposal, the text in the assistant, the selected task, today’s date, your time zone,
-        numeric-date preference, and default event duration pass through our server to Google Gemini. This may include
-        event titles, locations, and any personal information present in the text. Remove details you do not want to
-        share before submitting.
+        AI assistance requires Google sign-in and a user-initiated capture or generation action. There is no separate
+        approval dialog. When you choose Generate proposal, the text in the assistant, the selected task, today’s date,
+        your time zone, numeric-date preference, and default event duration pass through our server to Google Gemini.
+        This may include event titles, locations, and any personal information present in the text. Remove details you
+        do not want to share before submitting.
       </p>
       <p>
-        PDF and image reading still happens on your computer; only the extracted text you review and approve is sent.
+        PDF and image reading still happens on your computer; only the extracted text is sent when you start extraction.
         Your Calendar access token, live Calendar contents, original files, and images are not sent to the AI provider.
-        AI only proposes new drafts; Calendar actions require your review and an explicit action.
+        AI proposes event details. By default, you review before adding. If you previously enabled automatic capture
+        saving, that preference still applies when you start extraction. Calendar-file imports keep their existing
+        review flow.
       </p>
       <p>
         We do not save AI prompts or proposals in our database. We keep your account ID, UTC date, and request count for
@@ -324,8 +326,8 @@
       <ul>
         <li>No tracking, ads, or selling data.</li>
         <li>
-          No event text sent during local capture. Optional AI assistance sends only text you explicitly approve; images
-          are not uploaded.
+          Event extraction uses Gemini when you start extraction. Only the captured text is sent; images are not
+          uploaded.
         </li>
         <li>
           No access to your Google Calendar unless you connect it. Connected access is used only for chosen events,

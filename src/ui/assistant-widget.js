@@ -38,7 +38,10 @@
       if (open && !frame) {
         frame = document.createElement("iframe");
         frame.title = "AI assistant planning and event review";
-        frame.src = new URL("src/import/import.html?assistant=widget#ai", root).href;
+        const frameUrl = new URL("src/import/import.html?assistant=widget#ai", root);
+        const reviewId = new URLSearchParams(location.search).get("aiReview");
+        if (reviewId && /^[a-f0-9-]{36}$/.test(reviewId)) frameUrl.searchParams.set("aiReview", reviewId);
+        frame.src = frameUrl.href;
         panel.append(frame);
       }
       panel.hidden = !open;

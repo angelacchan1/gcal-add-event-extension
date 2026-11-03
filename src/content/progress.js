@@ -23,6 +23,14 @@
       -webkit-font-smoothing: antialiased;
       animation: enter 180ms ease-out;
     }
+    .pill.prominent {
+      top: clamp(80px, 16vh, 160px); width: min(480px, calc(100vw - 32px));
+      min-height: 88px; padding: 22px 26px; gap: 18px; border-radius: 22px;
+      border: 2px solid #4285f4; background: var(--surface);
+      box-shadow: 0 12px 40px #0003; font-size: 20px; line-height: 1.4;
+    }
+    .pill.prominent .spinner { width: 28px; height: 28px; border-width: 3px; }
+    @media (max-width: 480px) { .pill.prominent { padding: 18px 20px; font-size: 18px; } }
     .spinner {
       width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
       border: 2px solid #4285f433; border-top-color: #4285f4;
@@ -54,10 +62,10 @@
   /**
    * Shows the pill until `close()` is called.
    * @param {string} message
-   * @param {{ theme?: "system"|"light"|"dark", loading?: boolean, action?: { label: string, run: () => void | Promise<void> } }} [options]
+   * @param {{ theme?: "system"|"light"|"dark", loading?: boolean, prominent?: boolean, action?: { label: string, run: () => void | Promise<void> } }} [options]
    * @returns {{ close: () => void, update: (message: string) => void, complete: (message: string, delay?: number) => void, fail: (message: string, delay?: number) => void }}
    */
-  function showProgress(message, { theme = "system", loading = true, action } = {}) {
+  function showProgress(message, { theme = "system", loading = true, prominent = false, action } = {}) {
     document.getElementById(HOST_ID)?.remove();
     const host = global.SnapCal.dom.uiHost(HOST_ID);
     const root = host.attachShadow({ mode: "closed" });
@@ -65,7 +73,7 @@
     const style = document.createElement("style");
     style.textContent = STYLES;
     const pill = document.createElement("div");
-    pill.className = "pill";
+    pill.className = prominent ? "pill prominent" : "pill";
     if (theme === "light" || theme === "dark") pill.dataset.theme = theme;
     pill.dataset.state = loading ? "loading" : "ready";
     const spinner = document.createElement("span");

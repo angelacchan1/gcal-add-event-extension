@@ -25,14 +25,12 @@
     "clock-format": "clock",
     "default-duration": "duration",
     "default-zone": "timeZone",
-    "retain-source": "retainSource",
     "ocr-language": "ocrLanguage",
   };
   for (const [id, key] of Object.entries(localeControls))
     $(id).addEventListener("change", async () => {
       try {
-        const value =
-          id === "retain-source" ? $(id).checked : id === "default-duration" ? Number($(id).value) : $(id).value;
+        const value = id === "default-duration" ? Number($(id).value) : $(id).value;
         if (
           key === "ocrLanguage" &&
           value !== "eng" &&
@@ -45,8 +43,7 @@
         reportLocale(id, "");
       } catch (error) {
         reportLocale(id, error.message);
-        if (id === "retain-source") $(id).checked = locale[key];
-        else $(id).value = String(locale[key]);
+        $(id).value = String(locale[key]);
       }
     });
   async function renderPacks() {
@@ -430,8 +427,7 @@
     preferences = await store.get();
     locale = localeStore.sanitize((await chrome.storage.local.get(localeStore.KEY))[localeStore.KEY]);
     for (const [id, key] of Object.entries(localeControls)) {
-      if (id === "retain-source") $(id).checked = locale[key];
-      else $(id).value = String(locale[key]);
+      $(id).value = String(locale[key]);
     }
     $("live-duplicates").checked = preferences.liveDuplicates;
     renderPacks().catch((error) => {

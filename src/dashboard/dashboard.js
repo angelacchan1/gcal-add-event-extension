@@ -114,7 +114,8 @@
     return new Date(year, month - 1, day);
   };
 
-  const categoryColor = (id) => `var(--cat-${categories.isValidCategory(id) ? id : "other"})`;
+  const categoryColor = (id) =>
+    `var(--cat-${categories.isValidCategory(id) && !id.startsWith("custom:") ? id : "other"})`;
   const plural = (count, word) => `${count} ${count === 1 ? word : `${word}s`}`;
   const percentOf = (part, whole) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
 

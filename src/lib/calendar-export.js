@@ -18,6 +18,8 @@
     if (!calendarUrl.canOpenDirectly(event)) throw new Error("Add an event name and valid date before exporting.");
     const params = new URL(calendarUrl.buildCalendarUrl(event)).searchParams;
     const ready = calendarUrl.prepareEvent(event);
+    if (ready.endTimeUnknown && !ready.allDay && !ready.endTime)
+      throw new Error("Choose an end time before exporting.");
     const item = new ICAL.Component("vevent");
     calendar.addSubcomponent(item);
     item.updatePropertyWithValue("uid", `${crypto.randomUUID()}@gcal-add-event`);

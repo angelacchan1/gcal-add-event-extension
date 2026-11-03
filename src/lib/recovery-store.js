@@ -26,6 +26,8 @@
         event[key] = raw[key].slice(0, key === "details" ? 8000 : key === "url" ? 2000 : 500);
     }
     event.allDay = raw.allDay === true;
+    if (raw.endTimeUnknown === true) event.endTimeUnknown = true;
+    if (raw.aiExtracted === true) event.aiExtracted = true;
     event.repeat = raw.repeat && typeof raw.repeat === "object" ? JSON.parse(JSON.stringify(raw.repeat)) : null;
     if (Array.isArray(raw.recurrenceRules))
       event.recurrenceRules = raw.recurrenceRules

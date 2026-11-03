@@ -52,7 +52,10 @@
    * @returns {boolean}
    */
   function isValidCategory(id) {
-    return CATEGORIES.some((category) => category.id === id);
+    return (
+      CATEGORIES.some((category) => category.id === id) ||
+      (typeof id === "string" && /^custom:[^<>\r\n]{1,40}$/.test(id) && Boolean(id.slice(7).trim()))
+    );
   }
 
   /**
@@ -60,6 +63,7 @@
    * @returns {string} display label, falling back to "Other"
    */
   function categoryLabel(id) {
+    if (typeof id === "string" && id.startsWith("custom:") && isValidCategory(id)) return id.slice(7);
     return (CATEGORIES.find((category) => category.id === id) ?? CATEGORIES[CATEGORIES.length - 1]).label;
   }
 

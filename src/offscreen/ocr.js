@@ -3,7 +3,7 @@
  * bundled Tesseract.js. Runs entirely on this computer: images are never
  * uploaded, and nothing is saved.
  *
- * The engine starts on the first request and shuts down after a minute
+ * The engine starts on the first request and shuts down after five minutes
  * without requests, so it only uses memory while someone is snapping events.
  */
 (function () {
@@ -11,7 +11,7 @@
   const SnapCal = globalThis.SnapCal;
 
   const VENDOR_URL = chrome.runtime.getURL("vendor/tesseract/");
-  const IDLE_SHUTDOWN_MS = 60_000;
+  const IDLE_SHUTDOWN_MS = 5 * 60_000;
 
   let workerPromise = null;
   let activeJobs = 0;

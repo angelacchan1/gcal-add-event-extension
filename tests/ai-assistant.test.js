@@ -40,7 +40,7 @@ test("AI requires explicit consent, bounded input, real dates and valid zones", 
 });
 test("AI proposals reject invalid dates, impossible ranges and oversized event lists", async () => {
   const { validatePlan } = await load();
-  assert.equal(validatePlan(plan).events[0].checks.length, 1);
+  assert.equal(validatePlan(plan).events[0].checks.length, 0);
   for (const bad of [
     { date: "2027-02-30" },
     { startTime: "25:00" },
@@ -103,6 +103,7 @@ test("AI provider receives selected text without credentials or persistent inter
     }
   );
   assert.equal(sent.store, false);
+  assert.equal(sent.generation_config.thinking_level, "low");
   assert.equal(sent.input, input.text);
   assert.equal(sent.model, "test-model");
   assert.match(sent.system_instruction, /untrusted/);
@@ -205,4 +206,69 @@ test("AI endpoint authenticates, requires consent, reserves quota, and keeps tok
   assert.equal(sqlite.prepare("SELECT SUM(requests) AS n FROM ai_daily_usage").get().n, 1);
   const disabled = await worker.fetch(request(input), { ...env, GEMINI_API_KEY: "" });
   assert.equal(disabled.status, 503);
+});
+
+test("AI provider failures identify configuration problems without exposing provider content", async () => {
+  const { generatePlan } = await load();
+  for (const status of [400, 401, 403, 404, 429, 500]) {
+    await assert.rejects(
+      () =>
+        generatePlan(
+          input,
+          { GEMINI_API_KEY: "private-key" },
+          async () => new Response("private-key and private source text", { status })
+        ),
+      (error) =>
+        error.message.includes(`HTTP ${status}`) &&
+        !error.message.includes("private") &&
+        error.status === (status === 429 ? 429 : 502)
+    );
+  }
+});
+
+test("AI retries a temporary 503 once and accepts the recovered proposal", async () => {
+  const { generatePlan } = await load();
+  let calls = 0;
+  const result = await generatePlan(input, { GEMINI_API_KEY: "secret" }, async () => {
+    calls++;
+    return calls === 1
+      ? new Response("unavailable", { status: 503 })
+      : Response.json({ output_text: JSON.stringify(plan) });
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.events.length, plan.events.length);
+});
+
+test("AI stops after two 503 responses", async () => {
+  const { generatePlan } = await load();
+  let calls = 0;
+  await assert.rejects(
+    () =>
+      generatePlan(input, { GEMINI_API_KEY: "secret" }, async () => {
+        calls++;
+        return new Response("private upstream details", { status: 503 });
+      }),
+    /after one automatic retry/
+  );
+  assert.equal(calls, 2);
+});
+
+test("AI preserves an unspecified end time instead of assuming a duration", async () => {
+  const { validatePlan } = await load();
+  const event = validatePlan({ ...plan, events: [{ ...plan.events[0], endTime: "" }] }).events[0];
+  assert.equal(event.endTime, "");
+  assert.equal(event.endTimeUnknown, true);
+});
+
+test("long documents and planning retain medium thinking", async () => {
+  const { generatePlan } = await load();
+  for (const request of [
+    { ...input, text: "x".repeat(4001) },
+    { ...input, mode: "study" },
+  ]) {
+    await generatePlan(request, { GEMINI_API_KEY: "secret" }, async (_url, init) => {
+      assert.equal(JSON.parse(init.body).generation_config.thinking_level, "medium");
+      return Response.json({ output_text: JSON.stringify(plan) });
+    });
+  }
 });

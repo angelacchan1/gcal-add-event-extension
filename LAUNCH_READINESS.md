@@ -8,7 +8,7 @@ Beta website: https://gcal-add-event-site.gcal-add-event-extension.workers.dev/
 
 The missing `ai_daily_usage` table was created using D1's query API. Its bulk-import endpoint returned an authentication error; it was not treated as a successful migration. Existing account tables were confirmed present. No production data was exported or deleted as part of these checks.
 
-An unused credential-named Worker secret entry was removed. The correctly named OAuth secret was preserved; replacing that exposed credential in Google Cloud remains an owner action. No `GEMINI_API_KEY` is configured.
+An unused credential-named Worker secret entry was removed. The correctly named OAuth secret was preserved; replacing that exposed credential in Google Cloud remains an owner action. Gemini is configured, and the owner confirmed a live extraction with `gemini-3.6-flash`. New captures use Gemini automatically; its existing preview allowlist and quotas remain unchanged.
 
 Store copy and screenshots are prepared in [STORE_LISTING.md](STORE_LISTING.md). Nothing has been submitted to the Chrome Web Store.
 
@@ -43,7 +43,7 @@ After restoring a database into staging, invalidate all restored `account_sessio
 2. Confirm OAuth production publishing and the necessary Calendar scope/brand verification. Only the project owner can complete Google's review and verification.
 3. Test the installed release with a real non-admin Google account: signup, returning signup, cancellation, account switching, browser restart with Remember me, sign-out in another tab, account deletion, and an actual Calendar save followed by Undo. Automated provider calls are mocked.
 4. Create the Chrome Web Store draft listing with accurate screenshots, description, privacy disclosures and testing instructions. Confirm the draft's extension ID; if different, add its callback to the Web client, add the ID to `GOOGLE_EXTENSION_IDS`, and configure its Chrome-extension OAuth client before release. Do not assume the unpacked ID is the Store ID.
-5. For live AI, install `GEMINI_API_KEY` through Wrangler's secret prompt and test an allowed account, ambiguous source, cancellation, provider failure and quota handling. No Gemini key was configured at the time of this review. Public AI access needs an explicit audience/budget decision.
+5. For live AI, install `GEMINI_API_KEY` through Wrangler's secret prompt and test an allowed account, ambiguous source, cancellation, provider failure and quota handling. A live owner extraction has succeeded; automated model tests remain mocked. Public AI access needs an explicit audience/budget decision.
 6. Enable provider billing/usage alerts and GitHub failed-workflow notifications in the owner's accounts. Keep encrypted database backups off-device with their key stored separately. A local restore check is not an off-site disaster-recovery plan.
 
 Keep this as a beta until these account-level actions and real-provider tests are complete. Preparing hosting and a release package does not publish a Chrome Web Store listing or imply Google approval.

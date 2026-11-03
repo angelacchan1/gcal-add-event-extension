@@ -4,6 +4,16 @@
  */
 (function () {
   "use strict";
+  // Browser-created navigation transitions can be skipped during navigation or
+  // when reduced motion changes. Handle their promises, not unrelated errors.
+  for (const name of ["pageswap", "pagereveal"]) {
+    globalThis.addEventListener(name, (event) => {
+      const transition = /** @type {any} */ (event).viewTransition;
+      if (!transition) return;
+      transition.ready.catch(() => {});
+      transition.finished.catch(() => {});
+    });
+  }
 
   const { theme, settings } = globalThis.SnapCal;
   theme.applyToPage(document);

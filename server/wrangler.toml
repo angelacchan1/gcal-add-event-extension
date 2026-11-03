@@ -9,7 +9,8 @@ compatibility_date = "2026-09-01"
 # Account chooser secret is stored with Wrangler, never in this file.
 GOOGLE_WEB_CLIENT_ID = "607980528684-akc56bd6d4dre692rgtsi09cnkj8pfl6.apps.googleusercontent.com"
 GOOGLE_EXTENSION_IDS = "gmhopmfkaekljlpkpmkkehdpfnlmkckc"
-AI_MODEL = "gemini-3.8-flash"
+# Alternate supported Flash model while 3.8 repeatedly returns HTTP 503.
+AI_MODEL = "gemini-3.6-flash"
 AI_DAILY_REQUEST_LIMIT = "100"
 # Initially limit AI to the owner; remove this variable to allow all verified accounts.
 AI_ALLOWED_EMAILS = "angelacchan1@gmail.com"

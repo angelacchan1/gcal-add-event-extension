@@ -22,8 +22,6 @@
     textExtractor,
     screenshot,
     progress,
-    pageEvents,
-    structuredData,
     calendarActions,
     fontFiles,
     theme: designTokens,
@@ -48,78 +46,31 @@
   const themeChoice = calendarActions.loadTheme();
 
   /**
-   * Reads the page's own event data. Microdata items inside the box (for a
-   * screenshot) are known to be the captured events even before matching names.
-   * @param {Box|null} box
-   */
-  function readPageEvents(box) {
-    try {
-      const { jsonLd, microdata } = pageEvents.collectPageEvents(document);
-      const all = [];
-      const inBox = [];
-      for (const item of microdata) {
-        const [draft] = structuredData.eventsFromStructuredData({ microdata: [item.data] });
-        if (!draft) continue;
-        all.push(draft);
-        const rect = item.element.getBoundingClientRect();
-        if (box && rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top) {
-          inBox.push(draft);
-        }
-      }
-      all.push(...structuredData.eventsFromStructuredData({ jsonLd }));
-      return { all, inBox };
-    } catch (error) {
-      console.warn(LOG_PREFIX, "Couldn't read the page's event data:", error);
-      return { all: [], inBox: [] };
-    }
-  }
-
-  /**
    * @param {string} text
    * @param {{ source: "screenshot"|"highlight"|"image", imageDataUrl?: string|null, readFromImage?: boolean, box?: Box|null, headline?: string }} options
    */
-  async function openCard(text, { source, imageDataUrl = null, readFromImage = false, box = null, headline = "" }) {
+  async function openCard(text, { source, imageDataUrl = null, readFromImage = false }) {
     if (!isLatestRun()) return;
-    const page = readPageEvents(box);
-    const { drafts: found, usedPageData } = structuredData.applyPageEvents(
-      await calendarActions.parseText(text),
-      page.all,
-      {
-        capturedText: text,
-        inBox: page.inBox,
-      }
-    );
-    // A flyer read from an image is named by its biggest words, not its first line ("Co-Sponsored by").
-    const headlineTitle =
-      headline && found.length === 1 && !usedPageData ? SnapCal.eventParser.titleFromHeadline(headline) : "";
-    if (headlineTitle) found[0] = { ...found[0], title: headlineTitle };
-    const [drafts, combined, theme, calendar] = await Promise.all([
-      calendarActions.withCategories(found),
-      found.length > 1 && !usedPageData
-        ? calendarActions
-            .parseText(text, { single: true })
-            .then(calendarActions.withCategories)
-            .then(([draft]) => draft)
-        : Promise.resolve(null),
+    const [found, theme, calendar] = await Promise.all([
+      calendarActions.parseText(text),
       themeChoice,
       calendarActions.calendarStatus(),
     ]);
-    if (calendar.locale?.retainSource && /^https?:$/.test(location.protocol)) {
-      const sourceUrl = new URL(location.href);
-      sourceUrl.search = "";
-      sourceUrl.hash = "";
-      sourceUrl.username = "";
-      sourceUrl.password = "";
-      for (const draft of drafts) {
-        draft.url = sourceUrl.href;
-        draft.details = `${draft.details || ""}\n\nSource: ${sourceUrl.href}`;
-      }
+    if (!isLatestRun()) return;
+    const usedPageData = false;
+    const combined = null;
+    const drafts = await calendarActions.withCategories(found);
+    if (typeof location !== "undefined" && /^https?:$/.test(location.protocol)) {
+      for (let index = 0; index < drafts.length; index++)
+        drafts[index] = SnapCal.eventLinks.withSourceLink(drafts[index], location.href);
     }
 
     if (!isLatestRun()) return;
     // Settings → After a capture: show the card (the default), open a filled-in Calendar tab, or save
     // straight away (only while Google Calendar is connected; otherwise the card shows instead).
-    const after = calendar.preferences?.afterCapture ?? "card";
+    const after = drafts.some((draft) => draft.endTimeUnknown && !draft.allDay && !draft.endTime)
+      ? "card"
+      : (calendar.preferences?.afterCapture ?? "card");
     if (after === "open" || (after === "save" && calendar.connected)) {
       // Text was read, but nothing in it resembles an event or a plan.
       const noEventFound = Boolean(text) && !usedPageData && !drafts.some(SnapCal.eventParser.looksLikeEvent);
@@ -311,14 +262,17 @@
    * @param {Box} box
    * @param {{ source: "screenshot"|"image", forceOcr?: boolean, extraText?: string }} options
    */
-  async function captureAndRead(box, { source, forceOcr = false, extraText = "" }) {
+  async function captureAndRead(box, { source, forceOcr = false }) {
     const pageText = attempt(() => textExtractor.extractTextInBox(box), "", "read text from the selection");
-    const altText = attempt(() => textExtractor.altTextInBox(box), "", "read picture descriptions in the selection");
-    const coverage = attempt(() => textExtractor.pictureCoverage(box), 0, "measure pictures in the selection");
+    const coverage =
+      forceOcr || !pageText
+        ? 0
+        : attempt(() => textExtractor.pictureCoverage(box), 0, "measure pictures in the selection");
+    const needsOcr = forceOcr || !pageText || coverage >= PICTURE_COVERAGE_FOR_OCR;
 
     // Capture before the card opens so the card itself can't appear in the shot.
     // The capture is for the preview and OCR; failing to capture shouldn't block the event.
-    const images = await screenshot.captureRegion(box).catch((error) => {
+    const images = await screenshot.captureRegion(box, { includeOcr: needsOcr }).catch((error) => {
       console.warn(LOG_PREFIX, "Screenshot failed:", error);
       progress.showProgress(error.message, {
         loading: false,
@@ -333,18 +287,15 @@
     });
     if (!images) return;
 
-    const needsOcr = images && (forceOcr || !pageText || coverage >= PICTURE_COVERAGE_FOR_OCR);
     const { text: imageText, headline } = needsOcr
       ? await readImageWithProgress(images.ocr)
       : { text: "", headline: "" };
 
     // What's visible comes first: a flyer's own words, then the page's text in the box.
     const seen = [imageText, forceOcr ? "" : pageText].filter(Boolean).join("\n");
-    // A picture's description (alt text) isn't on screen, and on social sites it's often the whole
-    // post caption, whose dates would add events of their own. So it only fills in when nothing
-    // visible has a date.
-    const hidden = forceOcr ? extraText : altText;
-    const text = hasDate(seen) || !hidden ? seen : [seen, hidden].filter(Boolean).join("\n");
+    // Only visibly selected text/pixels go to Gemini; hidden image captions can
+    // contain unrelated performances and must not expand the selected source.
+    const text = seen;
     await openCard(text, {
       source,
       imageDataUrl: images?.preview ?? null,
@@ -353,9 +304,6 @@
       headline,
     });
   }
-
-  /** @param {string} text */
-  const hasDate = (text) => Boolean(text) && SnapCal.dateParser.findDateRange(text).start !== null;
 
   async function runScreenshotFlow() {
     const box = await selectionOverlay.selectRegion(document, { theme: await themeChoice });
@@ -394,7 +342,7 @@
       right: Math.min(window.innerWidth, rect.right),
       bottom: Math.min(window.innerHeight, rect.bottom),
     };
-    await captureAndRead(box, { source: "image", forceOcr: true, extraText: image.alt?.trim() ?? "" });
+    await captureAndRead(box, { source: "image", forceOcr: true });
   }
 
   /** Registers the extension's fonts with the page (once), so the overlay and card use them. */
@@ -415,5 +363,8 @@
 
   fontsOrTimeout()
     .then(() => (FLOWS[mode] ?? runScreenshotFlow)())
-    .catch((error) => console.error(LOG_PREFIX, error));
+    .catch((error) => {
+      console.error(LOG_PREFIX, error);
+      progress.showProgress(error.message || "AI extraction failed. Nothing was saved.", { loading: false });
+    });
 })(globalThis);

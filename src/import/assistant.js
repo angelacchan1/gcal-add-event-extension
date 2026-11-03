@@ -16,8 +16,28 @@
     maxLength: 20000,
     placeholder: "Paste event details or describe your plan…",
   });
+  // The source stays in device session storage and is consumed once. No model call
+  // happens until the user selects Generate proposal.
+  const reviewId = new URLSearchParams(location.search).get("aiReview");
+  if (
+    new URLSearchParams(location.search).get("assistant") === "widget" &&
+    reviewId &&
+    /^[a-f0-9-]{36}$/.test(reviewId)
+  ) {
+    const key = `aiReview:${reviewId}`;
+    chrome.storage.session
+      .get(key)
+      .then(async (stored) => {
+        await chrome.storage.session.remove(key);
+        const source = /** @type {{ text?: string, at?: number }} */ (stored[key]);
+        if (source && Date.now() - source.at < 10 * 60 * 1000 && typeof source.text === "string") {
+          input.value = source.text.slice(0, 20000);
+          input.dispatchEvent(new Event("input"));
+        }
+      })
+      .catch(() => {});
+  }
   const count = el("span", { className: "ai-count" }, ["0 / 20,000"]);
-  const consent = el("input", { id: "ai-consent", type: "checkbox" });
   const generate = el("button", { type: "submit", className: "button primary ai-generate" }, ["Generate proposal"]);
   const cancel = el("button", { type: "button", className: "button ghost", hidden: true }, ["Cancel"]);
   const login = el("button", { type: "button", className: "button ghost ai-login" }, ["Sign in for AI"]);
@@ -28,7 +48,7 @@
   const review = el("button", { type: "button", className: "button primary", disabled: true }, [
     "Review selected events",
   ]);
-  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Use local import instead"]);
+  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Import a calendar file"]);
   let mode = "extract",
     revision = 0,
     controller = null,
@@ -62,7 +82,6 @@
     status.textContent = "";
     if (clear) {
       input.value = "";
-      consent.checked = false;
       count.textContent = "0 / 20,000";
     }
   }
@@ -77,14 +96,13 @@
       invalidate();
       mode = value;
       optionsSummary.textContent = value === "extract" ? "More options" : `More options · ${label}`;
-      consent.checked = false;
       modes.querySelectorAll("button").forEach((node) => node.setAttribute("aria-pressed", String(node === button)));
     });
     modes.append(button);
   }
   composer.append(
     el("p", { className: "ai-privacy" }, [
-      "Limited AI preview. Access depends on your account. Local import is available to everyone.",
+      "Limited AI preview. Access depends on your account. Calendar-file import is available without AI.",
     ]),
     el("div", { className: "ai-source-label" }, [
       el("label", { htmlFor: input.id }, ["What would you like to plan?"]),
@@ -104,12 +122,7 @@
       ]),
       local,
     ]),
-    el("label", { className: "ai-consent", htmlFor: consent.id }, [
-      consent,
-      el("span", {}, [
-        "Send this text and task through our server to Google Gemini. I’ll review AI suggestions before saving.",
-      ]),
-    ]),
+    el("p", { className: "muted" }, ["Uses Google Gemini."]),
     el("div", { className: "ai-actions" }, [generate, cancel, login]),
     status,
     error,
@@ -145,10 +158,12 @@
         available = state.available === true;
         if (!available) {
           generate.disabled = true;
-          status.textContent = state.message || "AI is not available for this account. Local import still works.";
+          status.textContent =
+            state.message || "AI is not available for this account. Calendar-file import still works.";
         }
       } catch {
-        if (accountId === next) status.textContent = "AI availability could not be checked. Local import is available.";
+        if (accountId === next)
+          status.textContent = "AI availability could not be checked. Calendar-file import is available.";
       }
     }
   }
@@ -173,7 +188,6 @@
   });
   input.addEventListener("input", () => {
     invalidate();
-    consent.checked = false;
     count.textContent = `${input.value.length.toLocaleString()} / 20,000`;
   });
   cancel.addEventListener("click", () => {
@@ -182,14 +196,12 @@
   });
   local.addEventListener("click", () => {
     invalidate();
-    /** @type {HTMLTextAreaElement} */ (document.getElementById("text-input")).value = input.value;
-    document.getElementById("tab-text").click();
+    document.getElementById("tab-ics").click();
   });
   attachment.addEventListener("change", async () => {
     const file = /** @type {HTMLInputElement} */ (attachment).files?.[0];
     if (!file) return;
     invalidate();
-    consent.checked = false;
     const current = revision;
     generate.disabled = true;
     attachment.disabled = true;
@@ -290,12 +302,6 @@
       input.focus();
       return;
     }
-    if (!consent.checked) {
-      error.hidden = false;
-      error.textContent = "Agree to cloud processing before generating a proposal.";
-      consent.focus();
-      return;
-    }
     const pending = revision;
     generate.disabled = true;
     const session = await auth.session().catch(() => null);
@@ -303,7 +309,7 @@
     if (!session) {
       generate.disabled = !available;
       error.hidden = false;
-      error.textContent = "Sign in with Google to use AI. Local import works without sign-in.";
+      error.textContent = "Sign in with Google to use AI. Calendar-file import works without sign-in.";
       login.focus();
       return;
     }
@@ -365,6 +371,8 @@
           endDate: draft.endDate,
           startTime: draft.startTime,
           endTime: draft.endTime,
+          aiExtracted: true,
+          endTimeUnknown: draft.endTimeUnknown === true || (!draft.allDay && !draft.endTime),
           allDay: draft.allDay === true,
           location: String(draft.location || "").slice(0, 500),
           details: String(draft.details || "").slice(0, 3000),
@@ -380,10 +388,7 @@
         return {
           ...prepared,
           timeZone: prepared.timeZone || timeZones.browserTimeZone(),
-          checks: [
-            { field: "title", message: "AI suggestion: verify all details before saving." },
-            ...calendarUrl.checkEvent(draft).filter((warning) => !still.has(warning.message)),
-          ],
+          checks: [...calendarUrl.checkEvent(draft).filter((warning) => !still.has(warning.message))],
         };
       });
       render(plan);
@@ -426,9 +431,7 @@
     review.disabled = !selected.size;
     layout();
   });
-  consent.addEventListener("change", () => {
-    if (!consent.checked && controller) invalidate();
-  });
+
   new MutationObserver(() => {
     if (pane.hidden) {
       invalidate();

@@ -64,6 +64,23 @@ const test = base.extend({
               const recovery = (state.recovery ??= window.SnapCal.recoveryStore.createStore(
                 window.chrome.storage.local
               ));
+              if (message.type === "AI_EXTRACT") {
+                // Provider stand-in: tests verify consent/routing, not Gemini accuracy.
+                const drafts =
+                  document.getElementById("tab-syllabus")?.getAttribute("aria-selected") === "true"
+                    ? window.SnapCal.syllabus
+                        .findItems(message.text)
+                        .map((item) => window.SnapCal.syllabus.toDraft(item))
+                    : window.SnapCal.eventParser.parseEvents(message.text);
+                return {
+                  ok: true,
+                  plan: {
+                    summary: "Mock Gemini extraction",
+                    questions: drafts.some((draft) => !draft.date) ? ["Provide an event title and date."] : [],
+                    events: drafts,
+                  },
+                };
+              }
               if (message.type === "RECOVERY_LIST") return { ok: true, ...(await recovery.list()) };
               if (message.type === "DRAFT_SAVE")
                 return { ok: true, draft: await recovery.saveDraft(message.id, message.events, message.source) };

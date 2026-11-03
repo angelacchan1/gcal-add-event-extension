@@ -57,3 +57,11 @@ describe("suggestCategory: title first", () => {
     assert.equal(suggestCategory({ title: "Résumé review" }), "work"); // accents don't matter
   });
 });
+
+test("custom category labels survive validation without allowing markup or unbounded names", () => {
+  assert.equal(isValidCategory("custom:Personal projects"), true);
+  assert.equal(categoryLabel("custom:Personal projects"), "Personal projects");
+  assert.equal(isValidCategory("custom:<script>"), false);
+  assert.equal(isValidCategory("custom:" + "x".repeat(41)), false);
+  assert.equal(isValidCategory("custom:   "), false);
+});

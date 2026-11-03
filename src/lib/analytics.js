@@ -137,7 +137,11 @@
     const lastWeek = records.filter((record) => record.addedOn >= twoWeeksAgo && record.addedOn < weekAgo).length;
 
     const perCategory = countBy(records, (record) => record.category);
-    const byCategory = categories.CATEGORIES.map((category) => ({
+    const customCategories = [...perCategory.keys()]
+      .map(String)
+      .filter((id) => id.startsWith("custom:") && categories.isValidCategory(id))
+      .map((id) => ({ id, label: categories.categoryLabel(id) }));
+    const byCategory = [...categories.CATEGORIES, ...customCategories].map((category) => ({
       id: category.id,
       label: category.label,
       count: perCategory.get(category.id) ?? 0,

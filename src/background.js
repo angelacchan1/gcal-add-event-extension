@@ -123,7 +123,7 @@ const MAX_EVENTS_PER_ADD = 150; // a whole syllabus
 // Undo can delete only events this extension created, and only for a while after.
 const UNDO_KEY = "undoableEvents";
 const UNDO_WINDOW_MS = 30 * 60 * 1000;
-const CALENDAR_LIST_CACHE_MS = 5 * 60 * 1000;
+const CALENDAR_ACCOUNT_CACHE_MS = 30 * 1000;
 // Set when the user connects Calendar on the settings page, cleared when they disconnect. Chrome can
 // hand out a token silently once access was ever granted, so a token alone doesn't mean "connected".
 const CALENDAR_CONNECTED_KEY = "calendarConnected";
@@ -432,10 +432,12 @@ async function handleOpenCalendar(message, sender) {
   // Never open arbitrary URLs on a page's behalf; only Calendar's create page.
   if (!calendarUrl.isCalendarUrl(message.url)) throw new Error("Blocked an unexpected link.");
 
+  const signedIn = await globalThis.SnapCal.googleAuth.session();
+  const targetUrl = calendarUrl.withAccount(message.url, signedIn?.user?.email);
   const position = Number.isInteger(message.position) && message.position > 0 ? message.position : 0;
   const openerIndex = sender.tab?.index;
   await chrome.tabs.create({
-    url: message.url,
+    url: targetUrl,
     index: openerIndex === undefined ? undefined : openerIndex + 1 + position,
     active: position === 0,
   });
@@ -449,7 +451,7 @@ async function handleOpenCalendar(message, sender) {
       created: [],
       email: "",
       calendarId: "",
-      link: message.url,
+      link: targetUrl,
     });
 }
 
@@ -459,16 +461,27 @@ async function handleOpenCalendar(message, sender) {
 const isExtensionPage = (sender) =>
   sender.id === chrome.runtime.id && typeof sender.url === "string" && sender.url.startsWith(chrome.runtime.getURL(""));
 
-let calendarListCache = { at: 0, calendars: /** @type {any[]} */ ([]) };
+let calendarAccountCache = { token: "", at: 0, email: "", calendars: /** @type {any[]} */ ([]) };
 
-/** @param {boolean} [fresh] */
-async function listCalendars(fresh = false) {
-  if (!fresh && calendarListCache.calendars.length && Date.now() - calendarListCache.at < CALENDAR_LIST_CACHE_MS) {
-    return calendarListCache.calendars;
-  }
-  const calendars = await calendarAccess.withToken((token) => calendarClient.listCalendars(token));
-  calendarListCache = { at: Date.now(), calendars };
-  return calendars;
+/** Cache metadata only, briefly and in memory, scoped to the current OAuth token. */
+async function readCalendarAccount(fresh = false, interactive = false) {
+  return calendarAccess.withToken(
+    async (token) => {
+      if (
+        !fresh &&
+        calendarAccountCache.token === token &&
+        Date.now() - calendarAccountCache.at < CALENDAR_ACCOUNT_CACHE_MS
+      )
+        return { email: calendarAccountCache.email, calendars: calendarAccountCache.calendars };
+      const [email, calendars] = await Promise.all([
+        calendarClient.connectedEmail(token),
+        calendarClient.listCalendars(token),
+      ]);
+      calendarAccountCache = { token, at: Date.now(), email, calendars };
+      return { email, calendars };
+    },
+    { interactive }
+  );
 }
 
 /** Whether the user connected Calendar here (and hasn't disconnected), and access still works. */
@@ -479,30 +492,30 @@ async function isCalendarConnected() {
 
 /** How events will be added, for the card and popup. Never shows a Google window. */
 async function handleCalendarStatus() {
-  const preferences = await calendarPrefs.get();
+  const [preferences, connected, locale] = await Promise.all([
+    calendarPrefs.get(),
+    isCalendarConnected(),
+    localeSettings(),
+  ]);
   // Saving straight to Calendar follows the connection (the card can still open a tab instead).
-  const connected = await isCalendarConnected();
   preferences.addMode = connected ? "direct" : "tab";
-  const locale = await localeSettings();
-  const account = connected ? await handleCalendarAccount() : { email: "", calendars: [] };
+  const account = connected
+    ? await readCalendarAccount()
+    : { email: (await globalThis.SnapCal.googleAuth.session())?.user?.email || "", calendars: [] };
   return { preferences, connected, email: account.email, calendars: account.calendars, locale };
 }
 
 /** The connected account and its calendars, for the settings page. */
 async function handleCalendarAccount() {
   if (!(await isCalendarConnected())) return { connected: false, email: "", calendars: [] };
-  const [email, calendars] = await Promise.all([
-    calendarAccess.withToken((token) => calendarClient.connectedEmail(token)),
-    listCalendars(true),
-  ]);
+  const { email, calendars } = await readCalendarAccount(true);
   return { connected: true, email, calendars };
 }
 
 /** Shows Google's consent window, then switches to one-click add. Settings page only. */
 async function handleCalendarConnect(_message, sender) {
   if (!isExtensionPage(sender)) throw new Error("Connect Google Calendar from the settings page.");
-  const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token), { interactive: true });
-  const calendars = await listCalendars(true);
+  const { email, calendars } = await readCalendarAccount(true, true);
   await chrome.storage.local.set({ [CALENDAR_CONNECTED_KEY]: true });
   const preferences = await calendarPrefs.update({ addMode: "direct" });
   return { connected: true, email, calendars, preferences };
@@ -512,7 +525,7 @@ async function handleCalendarDisconnect(_message, sender) {
   if (!isExtensionPage(sender)) throw new Error("Disconnect Google Calendar from the settings page.");
   await chrome.storage.local.set({ [CALENDAR_CONNECTED_KEY]: false });
   await calendarAccess.disconnect();
-  calendarListCache = { at: 0, calendars: [] };
+  calendarAccountCache = { token: "", at: 0, email: "", calendars: [] };
   // Saving straight away needs the connection, so captures show the card again.
   const { afterCapture } = await calendarPrefs.get();
   const preferences = await calendarPrefs.update({
@@ -582,6 +595,14 @@ async function runAddEvents(message) {
     throw Object.assign(new Error("Connect Google Calendar in Settings before saving."), { code: "auth" });
   const email = await calendarAccess.withToken((token) => calendarClient.connectedEmail(token));
   if (!email) throw new Error("Couldn't verify the destination account. Reconnect Calendar.");
+  const signedInEmail = (await globalThis.SnapCal.googleAuth.session())?.user?.email;
+  if (signedInEmail && signedInEmail.toLowerCase() !== email.toLowerCase())
+    throw Object.assign(
+      new Error(
+        `Calendar is connected as ${email}, but you are signed in as ${signedInEmail}. Reconnect Calendar in Settings with the same account before saving.`
+      ),
+      { code: "account_mismatch" }
+    );
   if (message.expectedEmail && message.expectedEmail !== email)
     throw Object.assign(
       new Error("The destination Google account changed. Reopen review to confirm it before saving."),
@@ -1053,6 +1074,50 @@ const MESSAGE_HANDLERS = {
   GET_DIRECT_PREFERENCES: async () => ({
     preferences: (await chrome.storage.local.get("directPreferences")).directPreferences ?? {},
   }),
+  AI_EXTRACT: async (message) => {
+    if (
+      message.consent !== true ||
+      typeof message.text !== "string" ||
+      !message.text.trim() ||
+      message.text.length > 20000
+    )
+      throw new Error("Approve the selected text before sending it to Gemini. Maximum 20,000 characters.");
+    const auth = globalThis.SnapCal.googleAuth;
+    const [session, prefs] = await Promise.all([auth.session(), localeSettings()]);
+    if (!session) throw new Error("Sign in on the GCal dashboard to use Gemini, then capture the event again.");
+    const timeZone = prefs.timeZone || timeZones.browserTimeZone();
+    const parts = new Intl.DateTimeFormat("en", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type) => parts.find((item) => item.type === type).value;
+    const plan = await auth.api("/v1/ai/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: "extract",
+        text: message.text,
+        today: `${part("year")}-${part("month")}-${part("day")}`,
+        timeZone,
+        dateOrder: prefs.dateOrder,
+        duration: prefs.duration,
+        consent: true,
+      }),
+    });
+    if ((await auth.session())?.user.id !== session.user.id)
+      throw new Error("Your account changed during extraction. Capture the event again.");
+    return { plan };
+  },
+  OPEN_AI_REVIEW: async (message) => {
+    if (typeof message.text !== "string" || !message.text.trim() || message.text.length > 20000)
+      throw new Error("Choose between 1 and 20,000 characters to review with AI.");
+    const id = crypto.randomUUID();
+    await chrome.storage.session.set({ [`aiReview:${id}`]: { text: message.text, at: Date.now() } });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(`src/import/import.html?aiReview=${id}#ai`) });
+    return {};
+  },
   OPEN_CALENDAR: async (message, sender) => {
     await handleOpenCalendar(message, sender);
     return {};

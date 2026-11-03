@@ -190,18 +190,13 @@
    * @param {{ source: "image"|"text", readFromImage?: boolean }} options
    */
   async function showCard(text, { source, readFromImage = false }, revision = ++reviewRevision) {
-    const found = await calendarActions.parseText(text);
-    const [drafts, combined, theme, calendar] = await Promise.all([
-      calendarActions.withCategories(found),
-      found.length > 1
-        ? calendarActions
-            .parseText(text, { single: true })
-            .then(calendarActions.withCategories)
-            .then(([draft]) => draft)
-        : null,
+    const [found, theme, calendar] = await Promise.all([
+      calendarActions.parseText(text),
       calendarActions.loadTheme(),
       calendarActions.calendarStatus(),
     ]);
+    const drafts = await calendarActions.withCategories(found);
+    const combined = null;
 
     if (revision !== reviewRevision) return;
     // A card for a new event replaces an open syllabus list for now (the list is kept as a draft); cancelling
@@ -421,7 +416,11 @@
       showError("Paste or type the event's details first.");
       return $("text-input").focus();
     }
-    await showCard(text.trim(), { source: "text" });
+    try {
+      await showCard(text.trim(), { source: "text" });
+    } catch (error) {
+      showError(error.message || "Gemini could not extract this event. Nothing was saved.");
+    }
   }
 
   // ---------- Input ----------

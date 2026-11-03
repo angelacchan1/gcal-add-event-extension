@@ -42,26 +42,27 @@
   // button, and one sky-blue accent for what's selected or in focus (see DESIGN.md).
   const STYLES = `
     :host { all: initial; }
+    /* Shared website treatment: readable labels, rounded fields, blue actions. */
+
     * { box-sizing: border-box; }
     ${global.SnapCal.theme.cssVariables(".card")}
 
     .card {
       position: fixed; top: 16px; right: 16px; z-index: 2147483647;
-      width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+      width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
       display: flex; flex-direction: column; overflow: hidden;
       /* Frosted glass over the page, mostly black and white; Google blue only as the top stripe. */
       background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--text);
       -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
       border: 1px solid var(--hairline-strong); border-radius: var(--radius-xl);
-      box-shadow: var(--shadow-lg), 0 30px 80px -40px rgba(0, 0, 0, 0.45);
+      box-shadow: none;
       font: 400 14px/1.45 var(--font);
       -webkit-font-smoothing: antialiased;
       animation: spring-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
       transform-origin: top right;
     }
     .card::before {
-      content: ""; flex: none; height: 3px;
-      background: #1a73e8;
+      content: none;
     }
     /* Fields arrive one after another as the card opens. */
     .card.entering form > * { animation: field-in 340ms cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards; animation-delay: calc(min(var(--i, 0), 10) * 22ms + 60ms); }
@@ -378,7 +379,46 @@
       form.slide-next, form.slide-previous { animation: none; }
       .button.busy::before { animation: none; }
     }
-  `;
+
+    .card { border-radius: 24px; background: var(--surface); border-color: light-dark(#c4cbd4, #59616d); box-shadow: none; }
+    .card.embedded { width: min(100%, 960px); margin-inline: auto; }
+    .card .badge { background: var(--accent-soft); color: var(--accent-strong); }
+    .card header { padding: 20px; }
+    .card h2 { font: 600 17px/1.35 var(--font); letter-spacing: -0.02em; text-transform: none; color: var(--text); }
+    .card h2::before { display: none; }
+    .card .label, .card .checks-title, .card details summary { font: 650 14px/1.4 var(--font); letter-spacing: 0; text-transform: none; }
+    .card input:not([type="checkbox"]), .card select { min-height: 42px; border-radius: 12px; }
+    .card .title-input {
+      min-height: 52px; padding: 10px 14px; border: 1px solid var(--field-border); border-radius: 12px;
+      box-shadow: none; background: var(--surface-muted); font-size: 23px; font-weight: 650;
+    }
+    .card .title-input:hover { border-color: var(--text-secondary); }
+    .card .title-input:focus { border-color: #4285f4; box-shadow: none; padding: 10px 14px; }
+    .card .title-input:focus-visible { outline: 2px solid #4285f4; outline-offset: 3px; }
+    .card .title-input[aria-invalid="true"] { border-color: var(--error-text); }
+    .card .badge { background: transparent; width: 34px; height: 34px; }
+    .card .badge svg { width: 32px; height: 32px; display: block; }
+    .title-editor { position: relative; }
+    .title-editor .title-input { padding-inline-end: 44px; }
+    .title-editor .title-input:focus { padding-inline-end: 44px; }
+    .title-editor > svg { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 17px; height: 17px; color: var(--text-secondary); pointer-events: none; }
+    .card form { padding: 20px 24px 0; gap: 18px; }
+    .card footer { margin-inline: -24px; padding: 16px 24px; }
+    .card .destination { background: var(--surface-muted); border: 1px solid var(--hairline); }
+    @media (max-width: 480px) {
+      .card form { padding-inline: 16px; }
+      .card footer { margin-inline: -16px; padding-inline: 16px; }
+    }
+    .card input, .card select, .card textarea, .card .button { font-size: 15px; }
+    .card textarea { min-height: 110px; }
+    .card .button { min-height: 42px; border-radius: 999px; padding: 10px 18px; }
+    .card .button.primary { background: #1a73e8; color: #fff; }
+    .card .button.primary:hover { background: #1765cc; }
+    .card .chip { min-height: 36px; border-radius: 999px; }
+    .card .chip[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-strong); border-color: #4285f4; }
+    .card .destination { display: block; overflow: visible; padding: 10px 12px; background: var(--surface-muted); border-radius: 12px; }
+    .card input[hidden], .card .field[hidden], .card .chips[hidden] { display: none; }
+`;
 
   const ICON_ATTRIBUTES =
     'width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -386,7 +426,9 @@
   const PREVIEW_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>`;
   const HIGHLIGHT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>`;
   const TEXT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>`;
-  const CALENDAR_ICON = `<svg ${ICON_ATTRIBUTES}><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></svg>`;
+  // Exact bundled logo, inlined so host-page image policies cannot hide it.
+  const BRAND_LOGO =
+    '<svg width="1643" height="1716" viewBox="0 0 1643 1716" fill="none" xmlns="http://www.w3.org/2000/svg">\n<rect x="123" y="179" width="1398" height="1398" fill="white"/>\n<mask id="stroke0_229_130">\n<path d="M410.98 80L410.001 319M1232 80V319M485.648 890.668C511.863 904.647 547.715 917.636 595.578 926.036M595.578 926.036C629.792 932.04 670.144 935.699 717.5 935.699C831.105 935.699 967.827 873.506 1016.78 783.607C1065.74 693.709 1081.44 597.272 994.614 538.429C943.81 508.694 817.261 497.566 717.5 636.5C667.966 705.484 618.653 814.638 595.578 926.036ZM595.578 926.036C572.18 1038.99 575.76 1154.25 633.442 1232.28C745.211 1383.48 988.148 1216.75 988.148 1216.75M380.545 1636H1262.46C1367.66 1636 1420.26 1636 1460.44 1615.53C1495.78 1597.52 1524.52 1568.78 1542.53 1533.44C1563 1493.26 1563 1440.66 1563 1335.46V453.545C1563 348.344 1563 295.744 1542.53 255.563C1524.52 220.218 1495.78 191.482 1460.44 173.473C1420.26 153 1367.66 153 1262.46 153H380.545C275.344 153 222.744 153 182.563 173.473C147.218 191.482 118.482 220.218 100.473 255.563C80 295.744 80 348.344 80 453.545V1335.46C80 1440.66 80 1493.26 100.473 1533.44C118.482 1568.78 147.218 1597.52 182.563 1615.53C222.744 1636 275.344 1636 380.545 1636Z" stroke-width="160" stroke-linecap="round" stroke="white"/>\n</mask>\n<g clip-path="url(#paint0_angular_229_130_clip_path)" data-figma-skip-parse="true" mask="url(#stroke0_229_130)"><g transform="matrix(0.523 -0.539 0.663386 0.643694 1040 1040.5)"><foreignObject x="-2814.81" y="-2814.81" width="5629.62" height="5629.62"><div xmlns="http://www.w3.org/1999/xhtml" style="background:conic-gradient(from 90deg,rgba(191, 104, 205, 1) 0deg,rgba(191, 105, 209, 1) 1.24224deg,rgba(0, 142, 253, 1) 51.9231deg,rgba(0, 142, 253, 1) 149.975deg,rgba(0, 165, 171, 1) 171.335deg,rgba(0, 188, 90, 1) 189.608deg,rgba(255, 206, 85, 1) 227.992deg,rgba(220, 75, 69, 1) 312.667deg,rgba(191, 104, 205, 1) 360deg);height:100%;width:100%;opacity:1"></div></foreignObject></g></g><path d="M410.98 80L410.001 319M1232 80V319M485.648 890.668C511.863 904.647 547.715 917.636 595.578 926.036M595.578 926.036C629.792 932.04 670.144 935.699 717.5 935.699C831.105 935.699 967.827 873.506 1016.78 783.607C1065.74 693.709 1081.44 597.272 994.614 538.429C943.81 508.694 817.261 497.566 717.5 636.5C667.966 705.484 618.653 814.638 595.578 926.036ZM595.578 926.036C572.18 1038.99 575.76 1154.25 633.442 1232.28C745.211 1383.48 988.148 1216.75 988.148 1216.75M380.545 1636H1262.46C1367.66 1636 1420.26 1636 1460.44 1615.53C1495.78 1597.52 1524.52 1568.78 1542.53 1533.44C1563 1493.26 1563 1440.66 1563 1335.46V453.545C1563 348.344 1563 295.744 1542.53 255.563C1524.52 220.218 1495.78 191.482 1460.44 173.473C1420.26 153 1367.66 153 1262.46 153H380.545C275.344 153 222.744 153 182.563 173.473C147.218 191.482 118.482 220.218 100.473 255.563C80 295.744 80 348.344 80 453.545V1335.46C80 1440.66 80 1493.26 100.473 1533.44C118.482 1568.78 147.218 1597.52 182.563 1615.53C222.744 1636 275.344 1636 380.545 1636Z" stroke-width="160" stroke-linecap="round" stroke="black" stroke-opacity="0" data-figma-gradient-stroke="{&#34;type&#34;:&#34;GRADIENT_ANGULAR&#34;,&#34;stops&#34;:[{&#34;color&#34;:{&#34;r&#34;:0.74901962280273438,&#34;g&#34;:0.41176471114158630,&#34;b&#34;:0.81960785388946533,&#34;a&#34;:1.0},&#34;position&#34;:0.0034506595693528652},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.55686277151107788,&#34;b&#34;:0.99215686321258545,&#34;a&#34;:1.0},&#34;position&#34;:0.14423076808452606},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.55686277151107788,&#34;b&#34;:0.99215686321258545,&#34;a&#34;:1.0},&#34;position&#34;:0.41659587621688843},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.64705884456634521,&#34;b&#34;:0.67254900932312012,&#34;a&#34;:1.0},&#34;position&#34;:0.47593045234680176},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.73725491762161255,&#34;b&#34;:0.35294118523597717,&#34;a&#34;:1.0},&#34;position&#34;:0.52668941020965576},{&#34;color&#34;:{&#34;r&#34;:1.0,&#34;g&#34;:0.80878072977066040,&#34;b&#34;:0.33614408969879150,&#34;a&#34;:1.0},&#34;position&#34;:0.63330972194671631},{&#34;color&#34;:{&#34;r&#34;:0.86274510622024536,&#34;g&#34;:0.29411765933036804,&#34;b&#34;:0.27058824896812439,&#34;a&#34;:1.0},&#34;position&#34;:0.86851978302001953}],&#34;transform&#34;:{&#34;m00&#34;:1045.9997558593750,&#34;m01&#34;:1326.7727050781250,&#34;m02&#34;:-146.38616943359375,&#34;m10&#34;:-1077.9998779296875,&#34;m11&#34;:1287.3878173828125,&#34;m12&#34;:935.8059082031250},&#34;opacity&#34;:1.0,&#34;blendMode&#34;:&#34;NORMAL&#34;,&#34;stopsVar&#34;:[{&#34;color&#34;:{&#34;r&#34;:0.74901962280273438,&#34;g&#34;:0.41176471114158630,&#34;b&#34;:0.81960785388946533,&#34;a&#34;:1.0},&#34;position&#34;:0.0034506595693528652},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.55686277151107788,&#34;b&#34;:0.99215686321258545,&#34;a&#34;:1.0},&#34;position&#34;:0.14423076808452606},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.55686277151107788,&#34;b&#34;:0.99215686321258545,&#34;a&#34;:1.0},&#34;position&#34;:0.41659587621688843},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.64705884456634521,&#34;b&#34;:0.67254900932312012,&#34;a&#34;:1.0},&#34;position&#34;:0.47593045234680176},{&#34;color&#34;:{&#34;r&#34;:0.0,&#34;g&#34;:0.73725491762161255,&#34;b&#34;:0.35294118523597717,&#34;a&#34;:1.0},&#34;position&#34;:0.52668941020965576},{&#34;color&#34;:{&#34;r&#34;:1.0,&#34;g&#34;:0.80878072977066040,&#34;b&#34;:0.33614408969879150,&#34;a&#34;:1.0},&#34;position&#34;:0.63330972194671631},{&#34;color&#34;:{&#34;r&#34;:0.86274510622024536,&#34;g&#34;:0.29411765933036804,&#34;b&#34;:0.27058824896812439,&#34;a&#34;:1.0},&#34;position&#34;:0.86851978302001953}],&#34;visible&#34;:true}"/>\n<defs>\n<clipPath id="paint0_angular_229_130_clip_path"><rect x="-640" y="-640" width="2923" height="2996"/></clipPath></defs>\n</svg>\n';
   const CLOSE_ICON = `<svg ${ICON_ATTRIBUTES}><path d="M18 6 6 18M6 6l12 12"/></svg>`;
   const PREVIOUS_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m15 18-6-6 6-6"/></svg>`;
   const NEXT_ICON = `<svg ${ICON_ATTRIBUTES}><path d="m9 18 6-6-6-6"/></svg>`;
@@ -415,7 +457,16 @@
     let value = categories.DEFAULT_CATEGORY_ID;
     const group = el("div", { className: "chips", role: "radiogroup", "aria-label": "Category" });
 
-    const chips = categories.CATEGORIES.map((category) =>
+    // Keep historical categories readable in saved records, but remove them from new choices.
+    const choices = categories.CATEGORIES.filter((item) => !["fitness", "before-lunch"].includes(item.id));
+    const custom = el("input", {
+      type: "text",
+      maxLength: 40,
+      placeholder: "Name your category",
+      "aria-label": "Custom category name",
+      hidden: true,
+    });
+    const chips = choices.map((category) =>
       el("button", { type: "button", className: "chip", role: "radio" }, [
         el("span", { className: "dot", style: { background: `var(--cat-${category.id})` } }),
         category.label,
@@ -423,7 +474,8 @@
     );
 
     function select(index, { focus = false } = {}) {
-      value = categories.CATEGORIES[index].id;
+      value = choices[index].id;
+      custom.hidden = value !== "other";
       chips.forEach((chip, chipIndex) => {
         const checked = chipIndex === index;
         chip.setAttribute("aria-checked", String(checked));
@@ -435,7 +487,17 @@
     /** @param {string} id */
     function setValue(id) {
       const valid = categories.isValidCategory(id) ? id : categories.DEFAULT_CATEGORY_ID;
-      select(categories.CATEGORIES.findIndex((category) => category.id === valid));
+      const isCustom = valid.startsWith("custom:");
+      select(
+        Math.max(
+          0,
+          choices.findIndex(
+            (category) => category.id === (isCustom || ["fitness", "before-lunch"].includes(valid) ? "other" : valid)
+          )
+        )
+      );
+      custom.value = isCustom ? valid.slice(7) : "";
+      if (isCustom) value = valid;
     }
 
     chips.forEach((chip, index) => {
@@ -452,9 +514,14 @@
       });
     });
 
+    custom.addEventListener("input", () => {
+      value = custom.value.trim() ? `custom:${custom.value.trim().replace(/[<>\r\n]/g, "")}` : "other";
+      onChange(value);
+    });
     group.append(...chips);
+    const wrapper = el("div", { className: "field" }, [group, custom]);
     setValue(selectedId);
-    return { element: group, getValue: () => value, setValue };
+    return { element: wrapper, getValue: () => value, setValue };
   }
 
   /**
@@ -500,10 +567,47 @@
     const select = el("select", { "aria-label": "Repeats" });
     const until = el("input", { type: "date", "aria-label": "Repeat until (optional)" });
     let options = [];
+    const interval = el("input", { type: "number", min: 1, max: 99, value: "1", "aria-label": "Repeat every" });
+    const frequency = el("select", { "aria-label": "Repeat unit" }, [
+      ...[
+        ["DAILY", "Days"],
+        ["WEEKLY", "Weeks"],
+        ["MONTHLY", "Months"],
+        ["YEARLY", "Years"],
+      ].map(([value, label]) => el("option", { value }, [label])),
+    ]);
+    const days = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"].map((code, index) => ({
+      code,
+      control: el("input", {
+        type: "checkbox",
+        "aria-label": ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][index],
+      }),
+    }));
+    const weekdays = el(
+      "div",
+      { className: "chips" },
+      days.map(({ code, control }) => el("label", { className: "toggle" }, [control, code]))
+    );
+    const custom = el("div", { className: "field", hidden: true }, [
+      el("label", { className: "field" }, [el("span", { className: "label" }, ["Repeat every"]), interval]),
+      frequency,
+      weekdays,
+      el("p", { className: "share-hint" }, [
+        "Choose an interval and unit. For weekly repeats, select days; leave them clear to use the event’s weekday. Monthly repeats use the event’s day of the month.",
+      ]),
+    ]);
+    const syncCustom = () => {
+      custom.hidden = select.value !== "custom";
+      weekdays.hidden = frequency.value !== "WEEKLY";
+    };
+    select.addEventListener("change", syncCustom);
+    frequency.addEventListener("change", syncCustom);
 
     function render(chosenIndex) {
       select.replaceChildren(...options.map((option, index) => el("option", { value: String(index) }, [option.label])));
+      select.append(el("option", { value: "custom" }, ["Custom…"]));
       select.value = String(Math.max(0, chosenIndex));
+      syncCustom();
     }
 
     /**
@@ -514,10 +618,14 @@
       options = recurrence.recurrenceOptions(startIso, rule);
       render(options.findIndex((option) => recurrence.samePattern(option.rule, rule, startIso)));
       until.value = rule?.until ?? "";
+      interval.value = String(rule?.interval || 1);
+      frequency.value = rule?.freq || "WEEKLY";
+      for (const { code, control } of days) control.checked = Boolean(rule?.byDay?.includes(code));
     }
 
     /** Keeps the same kind of repeat when the start date moves. */
     function followStartDate(startIso) {
+      if (select.value === "custom") return;
       const current = getPattern();
       const kind = recurrence.kindOf(current);
       const presets = recurrence.recurrenceOptions(startIso, null);
@@ -530,7 +638,16 @@
       }
     }
 
-    const getPattern = () => options[Number(select.value)]?.rule ?? null;
+    const getPattern = () =>
+      select.value === "custom"
+        ? {
+            freq: /** @type {RepeatRule["freq"]} */ (frequency.value),
+            interval: Math.max(1, Math.min(99, Math.floor(Number(interval.value) || 1))),
+            byDay:
+              frequency.value === "WEEKLY" ? days.filter(({ control }) => control.checked).map(({ code }) => code) : [],
+            until: "",
+          }
+        : (options[Number(select.value)]?.rule ?? null);
 
     /** @returns {RepeatRule|null} */
     function getValue() {
@@ -538,7 +655,7 @@
       return pattern ? { ...pattern, until: until.value } : null;
     }
 
-    return { select, until, setValue, followStartDate, getValue };
+    return { select, until, custom, setValue, followStartDate, getValue };
   }
 
   /**
@@ -590,7 +707,12 @@
 
     const opener = /** @type {HTMLElement|null} */ (document.activeElement);
     return new Promise((resolve) => {
-      let events = drafts.map((draft) => ({ ...draft, added: false }));
+      /** @type {Array<EventDraft & { added: boolean }>} */
+      let events = drafts.map((draft) => ({
+        ...draft,
+        checks: (draft.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")),
+        added: false,
+      }));
       let index = 0;
       const draftId = recoveryId || crypto.randomUUID();
       let draftQueue = Promise.resolve();
@@ -663,7 +785,9 @@
       const destination = el("p", { className: "destination", role: "status" }, [
         oneClick
           ? `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`
-          : "Open in Google Calendar to save event.",
+          : calendar?.email
+            ? `Opening for ${calendar.email}. Before saving, check Calendar’s profile icon and switch to this account if needed.`
+            : "No account selected. Check Calendar’s profile icon and choose the account you want before saving.",
       ]);
       calendarSelect.addEventListener("change", () => {
         destination.textContent = `Save to ${calendar?.email || "your connected Google account"}. Calendar: ${calendarSelect.selectedOptions[0]?.textContent || "Primary"}.`;
@@ -773,7 +897,7 @@
       const exportButton = el("button", { className: "button secondary", type: "button" }, ["Export .ics"]);
       // With Google Calendar connected, Add saves straight away; this opens a filled-in Calendar tab instead.
       const openInsteadButton = el("button", { className: "button secondary", type: "button", hidden: !oneClick }, [
-        "Open in Google Calendar instead",
+        "Edit in Google Calendar",
       ]);
       const shareButton = el("button", { className: "button secondary", type: "button" }, ["Share"]);
       const reportText = el("textarea", { "aria-label": "Text to include in the report", maxlength: "2000" });
@@ -880,7 +1004,7 @@
         el("label", { className }, [el("span", { className: "label" }, [label]), control]);
       const untilField = field("Until (optional)", repeat.until, "field until-field");
       const zoneField = el("div", { className: "field zone-field" }, [timeZone.element]);
-      const notesDetails = el("details", { open: !foundText }, [el("summary", {}, ["Notes"]), fields.details]);
+      const notesDetails = field("Notes", fields.details);
 
       const startsLabel = el("span", { className: "label" }, ["Starts"]);
       const endsLabel = el("span", { className: "label" }, ["Ends"]);
@@ -907,7 +1031,26 @@
             el("span", {}, [noEventMessage]),
           ])
         : null;
+      const aiReview = el("button", { type: "button", className: "button tonal", hidden: !capturedText?.trim() }, [
+        "Review source with AI",
+      ]);
+      aiReview.addEventListener("click", async () => {
+        aiReview.disabled = true;
+        try {
+          const result = await chrome.runtime.sendMessage({
+            type: "OPEN_AI_REVIEW",
+            text: capturedText.slice(0, 20000),
+          });
+          if (!result?.ok) throw new Error(result?.error || "Could not open AI review.");
+        } catch (error) {
+          errorNotice.hidden = false;
+          errorNotice.textContent = error.message;
+        } finally {
+          aiReview.disabled = false;
+        }
+      });
       const form = el("form", { noValidate: true }, [
+        aiReview,
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
         noEventNotice,
         readFromImage
@@ -919,7 +1062,15 @@
         duplicateNotice,
         conflictNotice,
         alternativeList,
-        fields.title,
+        field(
+          "Title",
+          el("div", { className: "title-editor" }, [
+            fields.title,
+            svgIcon(
+              `<svg ${ICON_ATTRIBUTES} aria-hidden="true"><path d="m16 3 5 5-12 12H4v-5Z"/><path d="m14 5 5 5"/></svg>`
+            ),
+          ])
+        ),
         glancePanel,
         el("div", { className: "when" }, [
           startsLabel,
@@ -932,6 +1083,7 @@
         el("div", { className: "alt-row" }, [dateChoice.element, timeChoice.element]),
         el("div", { className: "row" }, [el("label", { className: "toggle" }, [fields.allDay, "All day"]), zoneField]),
         el("div", { className: "row split" }, [field("Repeats", repeat.select), untilField]),
+        repeat.custom,
         field("Location", fields.location),
         travelRow,
         el("div", { className: "field" }, [
@@ -945,7 +1097,6 @@
         recoveryNote,
         el("details", {}, [
           el("summary", {}, ["More actions"]),
-          openInsteadButton,
           alternativeButton,
           shareButton,
           exportButton,
@@ -956,7 +1107,7 @@
         el("footer", {}, [
           destination,
           el("span", { className: "shortcut" }, [isMac ? "⌘ Enter to add" : "Ctrl+Enter to add"]),
-          el("div", { className: "actions" }, [cancelButton, addAllButton, submitButton]),
+          el("div", { className: "actions" }, [cancelButton, openInsteadButton, addAllButton, submitButton]),
         ]),
       ]);
       // Each part of the form gets its place in the opening animation.
@@ -973,7 +1124,7 @@
 
       const header = el("header", {}, [
         el("div", { className: "header-row" }, [
-          el("span", { className: "badge" }, [svgIcon(CALENDAR_ICON)]),
+          el("span", { className: "badge", "aria-hidden": "true" }, [svgIcon(BRAND_LOGO)]),
           el("div", { className: "heading" }, [
             el("h2", { id: "snapcal-heading" }, ["Add to Google Calendar"]),
             badges,
@@ -1212,6 +1363,7 @@
           startTime: allDay ? "" : fields.startTime.value,
           endDate: fields.endDate.value || fields.date.value,
           endTime: allDay ? "" : fields.endTime.value,
+          endTimeUnknown: events[index]?.endTimeUnknown === true,
           allDay,
           timeZone: allDay ? "" : timeZone.getValue(),
           location: fields.location.value.trim(),
@@ -1244,7 +1396,7 @@
           const end = dateParser.shiftDateTime(date, startTime, Math.max(length, 0));
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
-        } else if (date && startTime && !endTime) {
+        } else if (date && startTime && !endTime && !events[index]?.endTimeUnknown) {
           const end = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES);
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
@@ -1255,7 +1407,8 @@
       function onAllDayChange() {
         if (!fields.allDay.checked && !fields.startTime.value) {
           fields.startTime.value = DEFAULT_START_TIME;
-          fields.endTime.value = dateParser.addMinutes(DEFAULT_START_TIME, DEFAULT_DURATION_MINUTES);
+          if (!events[index]?.endTimeUnknown)
+            fields.endTime.value = dateParser.addMinutes(DEFAULT_START_TIME, DEFAULT_DURATION_MINUTES);
           if (fields.date.value) fields.endDate.value = fields.date.value;
         }
         syncAllDay();
@@ -1422,7 +1575,7 @@
         statusNotice.textContent = saves
           ? "Saved to your calendar."
           : "Opened in Google Calendar. Save it there to finish.";
-        if (document.visibilityState !== "hidden") await new Promise((resolve) => setTimeout(resolve, 650));
+        if (document.visibilityState !== "hidden") await new Promise((resolve) => setTimeout(resolve, 200));
       }
 
       /** @param {{ openInstead?: boolean }} [choice] openInstead: a Calendar tab, even with one-click add */
@@ -1431,6 +1584,11 @@
         const saves = oneClick && !openInstead;
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
+        if (event.endTimeUnknown && !event.allDay && !event.endTime) {
+          showError("No end time was provided. Choose an end time before adding.");
+          fields.endTime.focus();
+          return;
+        }
         if (!calendarUrl.canOpenDirectly(event)) {
           showError("Add an event title and valid date first.");
           (!event.title ? fields.title : fields.date).focus();

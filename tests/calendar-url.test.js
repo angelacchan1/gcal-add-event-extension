@@ -173,3 +173,32 @@ describe("isCalendarUrl", () => {
     assert.equal(isCalendarUrl("not a url"), false);
   });
 });
+
+test("Calendar account routing overrides stale accounts without losing event details", () => {
+  const { withAccount } = require("../src/lib/calendar-url.js");
+  const url = new URL(
+    withAccount(
+      "https://calendar.google.com/calendar/render?action=TEMPLATE&text=Review&authuser=0",
+      "chosen@example.com"
+    )
+  );
+  assert.equal(url.searchParams.get("authuser"), "chosen@example.com");
+  assert.equal(url.searchParams.get("text"), "Review");
+  assert.equal(new URL(withAccount(url.href, "")).searchParams.has("authuser"), false);
+  assert.throws(() => withAccount("https://example.com/", "chosen@example.com"));
+});
+
+test("unknown AI end times stay blank and cannot produce a default-duration Calendar link", () => {
+  const draft = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "", endTimeUnknown: true };
+  assert.equal(prepareEvent(draft).endTime, "");
+  assert.match(checkEvent(draft).find((warning) => warning.field === "endTime").message, /Choose one/);
+  assert.throws(() => buildCalendarUrl(draft), /Choose an end time/);
+  assert.equal(prepareEvent({ ...draft, endTime: "21:15" }).endTime, "21:15");
+});
+
+test("direct capture preferences do not replace Gemini's explicit end time", () => {
+  const { directDefaults } = require("../src/lib/calendar-url.js");
+  const event = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "22:00", aiExtracted: true };
+  assert.equal(directDefaults(event, { duration: 60 }).endTime, "22:00");
+  assert.equal(directDefaults({ ...event, endTime: "", endTimeUnknown: true }, { duration: 60 }).endTime, "");
+});

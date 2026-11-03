@@ -332,13 +332,29 @@
    * @param {Object} context
    * @param {string} context.capturedText
    * @param {EventDraft[]} [context.inBox] page drafts known to be inside the captured area (microdata)
+   * @param {boolean} [context.restrictToCaptured] enrich captured drafts only; never add page-wide events
    * @returns {{ drafts: EventDraft[], usedPageData: boolean }}
    */
-  function applyPageEvents(textDrafts, pageDrafts, { capturedText, inBox = [] }) {
+  function applyPageEvents(textDrafts, pageDrafts, { capturedText, inBox = [], restrictToCaptured = false }) {
     const relevant = [
       ...inBox,
       ...pageDrafts.filter((draft) => !inBox.includes(draft) && nameAppearsIn(draft.title, capturedText)),
     ];
+    if (restrictToCaptured) {
+      let usedPageData = false;
+      const drafts = textDrafts.map((draft) => {
+        let matches = relevant.filter((item) => sameEvent(item.title, draft.title));
+        if (draft.date) matches = matches.filter((item) => item.date === draft.date);
+        if (matches.length > 1 && draft.startTime)
+          matches = matches.filter((item) => item.startTime === draft.startTime);
+        // Repeated titles (e.g. 18 performances) are not evidence that all dates
+        // were selected. Ambiguity keeps the captured draft for manual review.
+        if (matches.length !== 1) return draft;
+        usedPageData = true;
+        return mergeDraft(draft, matches[0]);
+      });
+      return { drafts, usedPageData };
+    }
     // An event page with one event: use it when the capture itself had no usable date (e.g. a hero image).
     if (relevant.length === 0 && pageDrafts.length === 1 && textDrafts.every((draft) => !draft.date)) {
       return { drafts: [mergeDraft(textDrafts[0], pageDrafts[0])], usedPageData: true };

@@ -78,3 +78,13 @@
     backdrop-filter: none;
   }
 }
+
+/* Load the navigation opt-in with the page, before its extension-only nav is mounted. */
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}

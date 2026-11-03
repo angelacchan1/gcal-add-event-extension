@@ -24,7 +24,7 @@
     { id: "class", label: "Class topics" },
   ];
 
-  /** @type {Array<ReturnType<typeof syllabus.findItems>[number] & { title: string }>} */
+  /** @type {Array<ReturnType<typeof syllabus.findItems>[number] & { title: string, aiDraft?: EventDraft }>} */
   let items = [];
   let filter = "all";
   let draftId = crypto.randomUUID();
@@ -88,7 +88,9 @@
     return SnapCal.localePreferences.apply(
       selected().map((item) => ({
         ...syllabus.toDraft(item, course),
-        timeZone: zone || status.locale?.timeZone || "",
+        ...(item.aiDraft || {}),
+        title: course.trim() ? `${course.trim()} · ${item.title}` : item.title,
+        timeZone: zone || item.aiDraft?.timeZone || status.locale?.timeZone || "",
         suggestedCategory: undefined,
       })),
       status.locale
@@ -227,23 +229,38 @@
 
   /** Lists the items found in a syllabus's text. */
   async function show(text) {
-    status = await calendarActions.calendarStatus();
+    const [proposals, nextStatus] = await Promise.all([
+      calendarActions.parseText(text),
+      calendarActions.calendarStatus(),
+    ]);
+    status = nextStatus;
     draftId = crypto.randomUUID();
     recoveryRequired = false;
-    items = SnapCal.dateParser
-      .withDateOrder(status.locale?.dateOrder || "auto", () => syllabus.findItems(text))
-      .map((item) => ({ ...item }));
-    if (items.length === 0) {
-      setStatus("No dates found. Check that the schedule has days like “Oct 14” or “10/14”.");
-      return;
-    }
-    if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(text);
+    const today = SnapCal.dateParser.formatIsoDate(new Date());
+    items = proposals.map((draft) => {
+      const kind = syllabus.kindOf(`${draft.title} ${draft.details || ""}`);
+      return {
+        ...draft,
+        id: crypto.randomUUID(),
+        title: draft.title,
+        date: draft.date,
+        endDate: draft.endDate || draft.date,
+        startTime: draft.startTime || "",
+        endTime: draft.endTime || "",
+        allDay: Boolean(draft.allDay),
+        kind: kind.kind,
+        kindLabel: kind.label,
+        line: draft.details || draft.title,
+        past: (draft.endDate || draft.date) < today,
+        selected: true,
+        aiDraft: draft,
+      };
+    });
     filter = "all";
-    setStatus(`Found ${items.length} dates. Pick the ones you want on the right.`);
+    setStatus(`Gemini proposed ${items.length} dates. Review the details and choose which to add.`);
     hooks.onShow();
     $("syllabus-review").hidden = false;
     render();
-    $("syllabus-review").scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   /** @param {Blob & { type: string, name?: string }} file a PDF or an image */

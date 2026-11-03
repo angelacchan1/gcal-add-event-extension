@@ -103,9 +103,49 @@
 
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       range.selectNodeContents(node);
-      const hit = Array.from(range.getClientRects()).find((rect) => overlaps(rect, selection));
-      if (hit && isUncovered(/** @type {Element} */ (node.parentElement), hit, selection, doc))
+      const rects = Array.from(range.getClientRects());
+      const hit = rects.find((rect) => overlaps(rect, selection));
+      if (!hit || !isUncovered(/** @type {Element} */ (node.parentElement), hit, selection, doc)) continue;
+      if (
+        rects.every(
+          (rect) =>
+            rect.left >= selection.left &&
+            rect.right <= selection.right &&
+            rect.top >= selection.top &&
+            rect.bottom <= selection.bottom
+        )
+      ) {
         pieces.push({ text: node.textContent.trim(), top: hit.top, left: hit.left });
+        continue;
+      }
+      // A text node can span an entire event list. Include only characters whose
+      // painted centers lie in the selected rectangle, never the whole node.
+      let text = "",
+        first = null;
+      const flush = () => {
+        if (text.trim() && first) pieces.push({ text: text.trim(), top: first.top, left: first.left });
+        text = "";
+        first = null;
+      };
+      for (let offset = 0; offset < node.textContent.length; offset++) {
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const rect = range.getBoundingClientRect();
+        const x = rect.left + rect.width / 2,
+          y = rect.top + rect.height / 2;
+        if (
+          rect.height > 0 &&
+          x >= selection.left &&
+          x <= selection.right &&
+          y >= selection.top &&
+          y <= selection.bottom
+        ) {
+          if (first && Math.abs(first.top - rect.top) > 3) flush();
+          first ||= rect;
+          text += node.textContent[offset];
+        } else flush();
+      }
+      flush();
     }
     return pieces;
   }
