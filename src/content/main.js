@@ -273,6 +273,7 @@
     // Capture before the card opens so the card itself can't appear in the shot.
     // The capture is for the preview and OCR; failing to capture shouldn't block the event.
     const images = await screenshot.captureRegion(box, { includeOcr: needsOcr }).catch((error) => {
+      if (!isLatestRun()) return null;
       console.warn(LOG_PREFIX, "Screenshot failed:", error);
       progress.showProgress(error.message, {
         loading: false,
@@ -285,7 +286,7 @@
       });
       return null;
     });
-    if (!images) return;
+    if (!images || !isLatestRun()) return;
 
     const { text: imageText, headline } = needsOcr
       ? await readImageWithProgress(images.ocr)
@@ -364,6 +365,7 @@
   fontsOrTimeout()
     .then(() => (FLOWS[mode] ?? runScreenshotFlow)())
     .catch((error) => {
+      if (!isLatestRun()) return;
       console.error(LOG_PREFIX, error);
       progress.showProgress(error.message || "AI extraction failed. Nothing was saved.", { loading: false });
     });

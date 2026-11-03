@@ -1,6 +1,6 @@
 # Browser checks
 
-The old temporary, machine-specific scripts have been consolidated into 15 maintained Playwright suites.
+Maintained Playwright suites, one file per area (`tests/e2e/*.spec.js`).
 Paths resolve from the repo; there is no dependency on a developer's temporary folder or Chrome installation.
 
 ```bash
@@ -21,9 +21,11 @@ record of how a page was opened.
 E2E_DATE=2026-12-31T23:30:00 npm run test:e2e
 ```
 
-Suites cover public navigation, capture selectors/carousels, card and skip-the-card walkthroughs and pause, Google login UI,
-cancelled consent, dashboard gates, planner/activity details, account-switch races, templates/ICS export, opt-in
-wrong-read reports, welcome/practice, popup validation, Calendar settings, admin tabs/menus, and site/privacy assets.
+Suites cover public navigation and page transitions, capture selectors/carousels, card and skip-the-card walkthroughs
+and pause, Google login UI and the account chooser, cancelled consent, account lifecycle and deletion, dashboard gates,
+planner/activity details, account-switch races, templates/ICS export, the AI assistant and its corner panel, AI
+captures, social-page captures, form controls, visual consistency, motion, opt-in wrong-read reports,
+welcome/practice, popup validation, Calendar settings, admin tabs/menus, recovery, and site/privacy assets.
 
 ## Boundaries
 

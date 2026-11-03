@@ -48,6 +48,8 @@
    */
   function travelEvent(event, minutes) {
     if (!event?.date || !event.startTime || event.allDay || !(minutes > 0)) return null;
+    // Imported series can include timezone-specific exclusions; do not create a misleading one-off block.
+    if (event.recurrenceRules?.length) return null;
     const start = dateParser.shiftDateTime(event.date, event.startTime, -minutes);
     if (event.repeat && start.date !== event.date) return null;
     const place = placeName(event.location);

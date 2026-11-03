@@ -88,7 +88,11 @@
       );
     }
     try {
-      const pages = Math.min(pdf.numPages, MAX_PAGES);
+      if (pdf.numPages > MAX_PAGES)
+        throw new Error(
+          `This PDF has ${pdf.numPages} pages. Split it into files of at most ${MAX_PAGES} pages so no events are missed.`
+        );
+      const pages = pdf.numPages;
       const lines = [];
       let scannedPages = 0;
       for (let number = 1; number <= pages; number += 1) {

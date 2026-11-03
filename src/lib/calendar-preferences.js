@@ -93,7 +93,7 @@
      * @param {Partial<CalendarPreferences>} changes
      * @returns {Promise<CalendarPreferences>}
      */
-    async function update(changes) {
+    async function writeChanges(changes) {
       if ("addMode" in changes && !ADD_MODES.includes(changes.addMode))
         throw new Error("Unknown way of adding events.");
       if ("afterCapture" in changes && !AFTER_CAPTURE.includes(changes.afterCapture))
@@ -107,6 +107,19 @@
       return next;
     }
 
+    let writes = Promise.resolve();
+    function update(changes) {
+      const snapshot = structuredClone(changes);
+      const run = () => writeChanges(snapshot);
+      const next = writes.then(() =>
+        global.navigator?.locks ? global.navigator.locks.request(`gcal-settings:${STORAGE_KEY}`, run) : run()
+      );
+      writes = next.then(
+        () => {},
+        () => {}
+      );
+      return next;
+    }
     return { get, update };
   }
 

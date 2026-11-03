@@ -39,6 +39,7 @@
       if (!start) throw new Error(`Event ${index + 1} has no start date.`);
       const endProperty = component.getFirstProperty("dtend");
       let end = endProperty?.getFirstValue()?.clone();
+      const endTimeUnknown = !start.isDate && !end && !component.hasProperty("duration");
       if (!end) {
         end = start.clone();
         const duration = component.getFirstPropertyValue("duration");
@@ -101,9 +102,10 @@
       return {
         title,
         date,
-        endDate: allDay ? dates.addDays(endDay, -1) : endDay,
+        endDate: endTimeUnknown ? date : allDay ? dates.addDays(endDay, -1) : endDay,
         startTime: allDay ? "" : begin.toString().slice(11, 16),
-        endTime: allDay ? "" : end.toString().slice(11, 16),
+        endTime: allDay || endTimeUnknown ? "" : end.toString().slice(11, 16),
+        ...(endTimeUnknown ? { endTimeUnknown: true } : {}),
         allDay,
         timeZone: allDay ? "" : zone,
         location: String(component.getFirstPropertyValue("location") || "").slice(0, 500),

@@ -1210,9 +1210,11 @@
       let duplicateTimer = 0;
       let duplicateRequest = 0;
       function updateDuplicate() {
+        const requestId = ++duplicateRequest;
         clearTimeout(duplicateTimer);
+        duplicateNotice.hidden = true;
+        duplicateNotice.textContent = "";
         duplicateTimer = window.setTimeout(async () => {
-          const requestId = ++duplicateRequest;
           const earlier = await findEarlierCopy({
             title: fields.title.value.trim(),
             date: fields.date.value,
@@ -1286,17 +1288,19 @@
       function updateTravel() {
         const offCampus = Boolean(travel?.looksOffCampus(fields.location.value));
         const timed = !fields.allDay.checked && Boolean(fields.startTime.value);
-        travelRow.hidden = !(offCampus && timed);
+        travelRow.hidden = !(offCampus && timed) || Boolean(events[index]?.recurrenceRules?.length);
       }
 
       // Like duplicates, conflict checks ask the background, debounced, and only the latest answer counts.
       let conflictTimer = 0;
       let conflictRequest = 0;
       function updateConflicts() {
-        if (!oneClick || !calendar?.preferences?.checkConflicts) return;
+        const requestId = ++conflictRequest;
         clearTimeout(conflictTimer);
+        conflictNotice.hidden = true;
+        conflictNotice.textContent = "";
+        if (!oneClick || !calendar?.preferences?.checkConflicts) return;
         conflictTimer = window.setTimeout(async () => {
-          const requestId = ++conflictRequest;
           const event = readEvent();
           const message = event.date && !event.allDay ? await findConflicts(event, calendarSelect.value) : "";
           if (requestId !== conflictRequest) return;
@@ -1331,7 +1335,7 @@
         repeat.until.disabled = Boolean(event.recurrenceRules?.length);
         if (event.recurrenceRules?.length) {
           statusNotice.textContent =
-            "Imported recurrence and holiday exclusions are preserved. Edit the series in Google Calendar after saving.";
+            "Imported recurrence and holiday exclusions are preserved. Edit the series and add travel time in Google Calendar after saving.";
           statusNotice.hidden = false;
         }
         categoryPicker.setValue(event.category);

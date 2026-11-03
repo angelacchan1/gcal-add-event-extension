@@ -272,7 +272,10 @@
         let ocrPages = 0;
         const { text, scannedPages } = await pdfText.readPdf(file, {
           onScannedPage: async (dataUrl, page) => {
-            if (++ocrPages > MAX_OCR_PAGES) return "";
+            if (++ocrPages > MAX_OCR_PAGES)
+              throw new Error(
+                `This PDF has more than ${MAX_OCR_PAGES} scanned pages. Split it into smaller files so no events are missed.`
+              );
             setStatus(`Page ${page} is a scan. Reading it…`, { busy: true });
             return calendarActions.readTextInImage(dataUrl, 20);
           },

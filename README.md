@@ -41,9 +41,9 @@ Connect Google Calendar on the **Settings** page and **Save to Calendar** puts t
 your calendar: no tab to check and save. The card then lets you pick the **calendar** and **color**, shows the
 category's **reminders** (exams get a day's and an hour's notice by default; change them per category in Settings),
 warns about **conflicts** ("You have Chem lab then"), and an **Added · Undo · Open** toast follows. Requests go from your browser straight to Google; the owner turns this on once by
-following [step 5 of the Google setup](GOOGLE-SIGN-IN-SETUP.md#5-turn-on-one-click-add-optional).
+following [step 6 of the owner setup](SETUP.md#6-turn-on-one-click-add-optional).
 
-Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to activate login.
+Dashboards require Google sign-in. **My dashboard** is personal; its **Admin** link requires a server-authorized admin account. Follow [owner setup](SETUP.md) to activate login.
 
 ### After a capture
 
@@ -67,7 +67,7 @@ its final link opens the real Google Calendar site with a sample event. The demo
 
 The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and locally extracted text from PDFs/images. Explicit cloud-processing consent is required before selected text is sent through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Local import remains available without AI.
 
-The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [AI_ASSISTANT_SETUP.md](AI_ASSISTANT_SETUP.md) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
+The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [step 7 of the owner setup](SETUP.md#7-turn-on-the-ai-assistant) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
 
 ### Recovery and import tools
 
@@ -429,7 +429,7 @@ extension updates. Fingerprints use SHA-256 with a random per-browser salt, so t
 The anonymous usage count is separate from Google dashboard accounts. It records random install IDs, versions, and
 days of use. Users can disable it on the Saved work & privacy page. Counts are estimates, not verified account totals.
 
-Follow [Google sign-in setup](GOOGLE-SIGN-IN-SETUP.md) to create the Worker and database. Admin statistics now require
+Follow [owner setup](SETUP.md) to create the Worker and database. Admin statistics now require
 Google sign-in and the server allowlist; `STATS_TOKEN` no longer grants access.
 
 To enable anonymous counting too, run this from the project root with your deployed Worker URL:
@@ -633,7 +633,7 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 
 ### Design decisions
 
-- **Capture without login.** Toolbar and right-click capture do not require sign-in. Dashboards use Google authentication.
+- **AI capture access.** Toolbar and right-click extraction require Google sign-in and preview access. Calendar-file import works without sign-in.
 - **Scoped permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR), and `identity`
   (for Google login). A host permission allows requests to the configured dashboard server.
 - **No Calendar API credentials.** Calendar events use Google's public create-event link. Dashboard authentication

@@ -67,7 +67,7 @@
       return "Turn on Chrome sign-in (Chrome Settings → You and Google) to sign in. Adding events works without it.";
     if (/did not approve|cancel|closed/i.test(message)) return "Google sign-in was cancelled.";
     if (/bad client|invalid.client|oauth2.*client|invalid.*redirect|redirect_uri_mismatch/i.test(message))
-      return "Google sign-in setup needs attention: the OAuth client must match this extension’s ID. See GOOGLE-SIGN-IN-SETUP.md.";
+      return "Google sign-in setup needs attention: the OAuth client must match this extension’s ID. See SETUP.md, step 2.";
     return message || "Google sign-in didn't work. Please try again.";
   }
   async function connect(options = {}) {
@@ -82,11 +82,9 @@
       });
       const body = await response.json().catch(() => ({}));
       if (response.status === 404)
-        throw new Error("Deploy the updated Google sign-in server first. See GOOGLE-ACCOUNT-CHOOSER-SETUP.md.");
+        throw new Error("Deploy the updated Google sign-in server first. See SETUP.md, step 5.");
       if (!response.ok)
-        throw new Error(
-          body.error || "Google account selection needs server setup. See GOOGLE-ACCOUNT-CHOOSER-SETUP.md."
-        );
+        throw new Error(body.error || "Google account selection needs server setup. See SETUP.md, step 5.");
       return body;
     };
     const config = await publicRequest("/v1/auth/config");

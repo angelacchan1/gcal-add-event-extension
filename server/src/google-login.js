@@ -5,7 +5,7 @@ import { createAccountSession } from "./account-sessions.js";
 
 export function loginConfig(env) {
   if (!env.GOOGLE_WEB_CLIENT_ID || !env.GOOGLE_WEB_CLIENT_SECRET)
-    throw new AuthError("Google account selection needs server setup. See GOOGLE-ACCOUNT-CHOOSER-SETUP.md.", 503);
+    throw new AuthError("Google account selection needs server setup. See SETUP.md, step 5.", 503);
   return { clientId: env.GOOGLE_WEB_CLIENT_ID };
 }
 

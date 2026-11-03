@@ -42,7 +42,7 @@
      * @param {Partial<Settings>} changes
      * @returns {Promise<Settings>} the saved settings
      */
-    async function update(changes) {
+    async function writeChanges(changes) {
       if ("theme" in changes && !THEMES.includes(changes.theme)) throw new Error(`Unknown theme: ${changes.theme}`);
       if ("shareUsage" in changes && typeof changes.shareUsage !== "boolean") {
         throw new Error("shareUsage must be true or false.");
@@ -52,6 +52,19 @@
       return next;
     }
 
+    let writes = Promise.resolve();
+    function update(changes) {
+      const snapshot = structuredClone(changes);
+      const run = () => writeChanges(snapshot);
+      const next = writes.then(() =>
+        global.navigator?.locks ? global.navigator.locks.request(`gcal-settings:${STORAGE_KEY}`, run) : run()
+      );
+      writes = next.then(
+        () => {},
+        () => {}
+      );
+      return next;
+    }
     return { get, update };
   }
 
