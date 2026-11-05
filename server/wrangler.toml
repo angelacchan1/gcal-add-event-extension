@@ -8,14 +8,14 @@ compatibility_date = "2026-09-01"
 [vars]
 # Account chooser secret is stored with Wrangler, never in this file.
 GOOGLE_WEB_CLIENT_ID = "607980528684-akc56bd6d4dre692rgtsi09cnkj8pfl6.apps.googleusercontent.com"
-GOOGLE_EXTENSION_IDS = "gmhopmfkaekljlpkpmkkehdpfnlmkckc"
+GOOGLE_EXTENSION_IDS = "gmhopmfkaekljlpkpmkkehdpfnlmkckc,bjklmgmpeamofbbpgcilibmpcdhpcplj"
 # Alternate supported Flash model while 3.8 repeatedly returns HTTP 503.
 AI_MODEL = "gemini-3.6-flash"
 AI_DAILY_REQUEST_LIMIT = "100"
 # Initially limit AI to the owner; remove this variable to allow all verified accounts.
 AI_ALLOWED_EMAILS = "angelacchan1@gmail.com"
 ADMIN_EMAILS = "angelacchan1@gmail.com"
-GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com"
+GOOGLE_CLIENT_ID = "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com,607980528684-mn53qhere2b0v27a7sud76ouufd267r4.apps.googleusercontent.com"
 
 # No request logs: the worker never keeps IP addresses.
 [observability]
