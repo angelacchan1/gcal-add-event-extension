@@ -58,7 +58,7 @@ test("preview expansion and Escape restore focus to the invoking control", async
 
 test("glass search retains keyboard navigation and dismissal", async ({ page }) => {
   await page.goto("/src/personal/personal.html#overview");
-  const opener = page.getByRole("button", { name: "Search pages and actions" });
+  const opener = page.getByRole("button", { name: "Search your events and pages" });
   await opener.click();
   await expect(page.getByRole("combobox")).toBeFocused();
   await page.getByRole("combobox").fill("settings");

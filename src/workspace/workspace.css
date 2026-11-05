@@ -143,3 +143,29 @@ progress::-webkit-progress-value {
     }
   }
 }
+
+/* The section switcher stays in view while you scroll, so it reads as moving within one page. */
+@media (min-width: 720px) {
+  .section-nav {
+    position: sticky;
+    top: calc(var(--app-nav-height, 64px) + 12px);
+    z-index: 5;
+    width: fit-content;
+  }
+}
+.group {
+  scroll-margin-top: calc(var(--app-nav-height, 64px) + 96px);
+}
+.group.section-arrived > .section-title {
+  animation: section-arrived 900ms ease-out;
+}
+@keyframes section-arrived {
+  from {
+    color: var(--brand-strong);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group.section-arrived > .section-title {
+    animation: none;
+  }
+}

@@ -26,15 +26,6 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
-.list-layout-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.list-layout-options button[aria-pressed="true"] {
-  background: var(--brand-soft);
-  border-color: var(--brand);
-}
 .saved-work-tools {
   display: grid;
   grid-template-columns: minmax(180px, 2fr) 1fr 1fr;
@@ -139,11 +130,6 @@
   .entry,
   .saved-work-tools button {
     transition: none;
-  }
-}
-@media (forced-colors: active) {
-  .list-layout-options button[aria-pressed="true"] {
-    border: 2px solid Highlight;
   }
 }
 .history-controls select {

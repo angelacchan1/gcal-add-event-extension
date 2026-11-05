@@ -229,11 +229,17 @@
   const sectionLinks = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll(".section-nav a")]);
   const markSection = (id) =>
     sectionLinks.forEach((link) => link.setAttribute("aria-current", String(link.hash === `#${id}`)));
+  // A section picked in the switcher stays marked until you scroll yourself, even when it's too near the end
+  // of the page to reach the top (Privacy & data) and an earlier section is still on screen.
+  let picked = "";
+  for (const type of ["wheel", "touchmove", "keydown"])
+    window.addEventListener(type, () => (picked = ""), { passive: true });
   if ("IntersectionObserver" in globalThis) {
     const seen = new Map();
     const watcher = new IntersectionObserver(
       (records) => {
         for (const record of records) seen.set(record.target.id, record.isIntersecting);
+        if (picked) return markSection(picked);
         const first = ["drafts", "batches", "receipts", "privacy"].find((id) => seen.get(id));
         if (first) markSection(first);
       },
@@ -241,7 +247,30 @@
     );
     for (const id of ["drafts", "batches", "receipts", "privacy"]) watcher.observe($(id));
   }
-  markSection(location.hash.slice(1) || "drafts");
+  picked = ["drafts", "batches", "receipts", "privacy"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "";
+  markSection(picked || "drafts");
+
+  // Glide to a section instead of jumping, so it's clear you stayed on the same page.
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  for (const link of sectionLinks) {
+    link.addEventListener("click", (event) => {
+      const target = document.getElementById(link.hash.slice(1));
+      if (!target || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+      event.preventDefault();
+      target.scrollIntoView({ behavior: reducedMotion?.matches ? "auto" : "smooth", block: "start" });
+      history.replaceState(null, "", link.hash);
+      picked = target.id;
+      markSection(target.id);
+      target.classList.remove("section-arrived");
+      void target.offsetWidth; // restart the cue on a repeat click
+      target.classList.add("section-arrived");
+      const heading = /** @type {HTMLElement | null} */ (target.querySelector(".section-title"));
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    });
+  }
 
   async function edit(receipt, id = receipt.created[0].id) {
     const { event } = await ask({ type: "EVENT_LOAD", receiptId: receipt.id, id });
