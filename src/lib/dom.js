@@ -95,6 +95,20 @@
     ]);
   }
 
-  const api = { el, svgIcon, uiHost, emptyState };
+  // Events that typing and editing send. A closed shadow root reports them as coming from the host element,
+  // which pages can't tell apart from a click on the page itself.
+  const KEY_EVENTS = Object.freeze(["keydown", "keypress", "keyup", "beforeinput", "input", "paste", "cut", "copy"]);
+
+  /**
+   * Stops typing inside `host` from reaching the page's own key handlers (they'd see the host, not a text
+   * field, and some pages then steal focus). Listeners added in the capture phase still run first, so the
+   * card's own Esc and Cmd/Ctrl+Enter shortcuts on the document keep working.
+   * @param {EventTarget} host
+   */
+  function keepKeysInside(host) {
+    for (const type of KEY_EVENTS) host.addEventListener(type, (event) => event.stopPropagation());
+  }
+
+  const api = { el, svgIcon, uiHost, emptyState, keepKeysInside, KEY_EVENTS };
   (global.SnapCal ??= {}).dom = api;
 })(globalThis);

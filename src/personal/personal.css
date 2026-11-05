@@ -11,6 +11,12 @@
 body {
   min-height: 100vh;
 }
+/* My dashboard and Support share the utility pages' soft wash (Home keeps its own canvas). */
+body:not(:has(main[data-view="overview"])) {
+  background:
+    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--brand) 6%, var(--bg))) var(--bg);
+}
 
 a {
   color: var(--text);
@@ -1356,7 +1362,7 @@ body[data-account="public"] #workspace-view {
   white-space: nowrap;
 }
 .button.ghost {
-  border-color: light-dark(#ffffff, #45474c);
+  border-color: light-dark(var(--hairline-strong), #45474c);
   box-shadow:
     2px 2px 6px #172e450e,
     -2px -2px 6px #ffffff60;
