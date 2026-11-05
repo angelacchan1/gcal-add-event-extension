@@ -1,42 +1,8 @@
-const { test, expect } = require("./fixtures");
+const { test, expect, CONTENT_SCRIPTS } = require("./fixtures");
 
 // Dragging a box around a flyer on a social post (Instagram lays a see-through layer over each picture
 // and puts the whole caption in its alt text). Screenshots and OCR are stubbed; the page reading is real.
 const FLYER = "Co-Sponsored by\nCornell CSA\nMID-\nAUTUMN\nFESTIVAL\nOCT 2, 2026\n8:00PM - 12:00AM\nHo Plaza";
-const CONTENT_SCRIPTS = [
-  "src/lib/date-parser.js",
-  "src/lib/time-zones.js",
-  "src/lib/recurrence.js",
-  "src/lib/event-text.js",
-  "src/lib/event-parser.js",
-  "src/lib/alternatives.js",
-  "src/lib/categories.js",
-  "src/lib/calendar-url.js",
-  "src/lib/event-links.js",
-  "src/lib/reminders.js",
-  "src/lib/google-calendar.js",
-  "src/lib/travel.js",
-  "vendor/qr/qrcode.js",
-  "src/lib/share.js",
-  "vendor/calendar/ical.js",
-  "src/lib/calendar-export.js",
-  "src/lib/settings.js",
-  "src/lib/locale-preferences.js",
-  "src/lib/calendar-actions.js",
-  "src/lib/structured-data.js",
-  "src/lib/selection-geometry.js",
-  "src/lib/event-summary.js",
-  "src/lib/dom.js",
-  "src/ui/theme.js",
-  "src/lib/font-files.js",
-  "src/content/text-extractor.js",
-  "src/content/screenshot.js",
-  "src/content/page-events.js",
-  "src/content/selection-overlay.js",
-  "src/content/progress.js",
-  "src/content/card-widgets.js",
-  "src/content/event-panel.js",
-];
 
 /** Captures the flyer and returns what the card would show. */
 async function captureFlyer(page, ocr, url = "/tests/e2e/pages/social-post.html") {

@@ -41,9 +41,23 @@
 .glass-tabs.segmented > button {
   flex: 1 1 auto;
   min-width: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+/* Layout toggles (Calendar / List, List / Cards): the same rail, sized to its words. */
+.glass-tabs.segmented.compact {
+  display: inline-flex;
+  width: auto;
+  justify-self: start;
+}
+.glass-tabs.segmented.compact > button {
+  flex: 0 0 auto;
 }
 .glass-tabs.segmented > button[aria-checked="true"],
 .glass-tabs.segmented > button[aria-selected="true"],
+.glass-tabs.segmented > button[aria-pressed="true"],
 .glass-tabs.section-nav > a[aria-current="true"],
 .glass-tabs.sliding-tabs .sliding-tab-indicator {
   box-sizing: border-box;
@@ -60,7 +74,10 @@
   border-color: transparent;
   box-shadow: none;
 }
-.glass-tabs > :is(button, a):not([aria-selected="true"]):not([aria-current="true"]):not([aria-checked="true"]):hover {
+.glass-tabs
+  > :is(button, a):not([aria-selected="true"]):not([aria-current="true"]):not([aria-checked="true"]):not(
+    [aria-pressed="true"]
+  ):hover {
   background: light-dark(#ffffff80, #ffffff0c);
   color: var(--text);
 }
@@ -95,7 +112,7 @@
   }
 }
 @media (forced-colors: active) {
-  .glass-tabs > :is(button[aria-selected="true"], a[aria-current="true"]),
+  .glass-tabs > :is(button[aria-selected="true"], button[aria-pressed="true"], a[aria-current="true"]),
   .glass-tabs.sliding-tabs .sliding-tab-indicator {
     border-color: Highlight;
     color: Highlight;

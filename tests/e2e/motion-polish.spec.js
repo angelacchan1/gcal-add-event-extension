@@ -71,7 +71,7 @@ for (const saves of [true, false])
         }
       );
     }, saves);
-    await page.getByRole("button", { name: saves ? "Save to Calendar" : "Open in Calendar", exact: true }).click();
+    await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
     const busy = page
       .getByRole("button", { name: saves ? "Saving…" : "Opening…", exact: true })
       .filter({ visible: true });
@@ -100,9 +100,9 @@ test("failed saves restore the action and never show a success state", async ({ 
       }
     );
   });
-  await page.getByRole("button", { name: "Save to Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
   await expect(page.getByText("Connection failed. Try again.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeEnabled();
   await expect(page.locator('[data-save-state="saved"]')).toHaveCount(0);
 });
 

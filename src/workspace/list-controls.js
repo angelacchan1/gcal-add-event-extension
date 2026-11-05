@@ -19,8 +19,8 @@
     new Option("Confirmed saves", "saved"),
   ]);
   const reset = el("button", { type: "button", className: "button ghost", hidden: true }, ["Clear search and filter"]);
-  const listView = el("button", { type: "button", className: "button ghost", "aria-pressed": "true" }, ["List"]);
-  const cardsView = el("button", { type: "button", className: "button ghost", "aria-pressed": "false" }, ["Cards"]);
+  const listView = el("button", { type: "button", "aria-pressed": "true" }, ["List"]);
+  const cardsView = el("button", { type: "button", "aria-pressed": "false" }, ["Cards"]);
   const summary = el("p", {
     className: "list-result-summary",
     role: "status",
@@ -31,14 +31,22 @@
     el("label", { htmlFor: search.id }, ["Find your saved work", search]),
     el("label", { htmlFor: sort.id }, ["Sort by", sort]),
     el("label", { htmlFor: status.id }, ["Show", status]),
-    el("div", { className: "list-layout-options", role: "group", "aria-label": "Saved work layout" }, [
-      listView,
-      cardsView,
-    ]),
+    el(
+      "div",
+      {
+        className: "list-layout-options segmented glass-tabs compact",
+        role: "group",
+        "aria-label": "Saved work layout",
+      },
+      [listView, cardsView]
+    ),
     reset,
     summary,
   ]);
   document.querySelector(".section-nav").after(toolbar);
+  // Search in the top bar opens this page filtered to one event (?q=…).
+  const requested = new URLSearchParams(location.search).get("q");
+  if (requested) search.value = requested.slice(0, 120);
   const limit = new Map(containers.map((list) => [list, 6]));
   const storedNodes = new Map();
   const extras = new Map();
