@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.7 — 2026-11-05
+
+- The event card's main button is now "Add to Calendar" in both modes. The line beside it says whether it saves or
+  opens a Calendar tab.
+- Typing in the event card on Discord and other chat sites stays in the card instead of jumping to the site's
+  message box.
+- Search (⌘K / Ctrl+K) also finds events you added and unfinished drafts, and its label is no longer cut off.
+- Saved work: the section switcher glides to each section, stays in view while scrolling, and marks the section you
+  picked.
+- Calendar / List and List / Cards toggles match the page tabs; dropdown arrows sit further from the edge; settings
+  row buttons match the dropdowns' height; a soft background wash makes white cards and buttons easier to see.
+- A timing-sensitive browser test now records button states instead of racing a 200ms success message.
+
 ## 0.10.6 — 2026-11-02
 
 - Explicit Google account selection, returning-account notices, and optional remembered app sessions.

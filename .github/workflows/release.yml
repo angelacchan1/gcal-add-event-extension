@@ -23,7 +23,7 @@ jobs:
       - run: npm run test:e2e
       - name: Verify version tag
         run: node -e 'if (process.env.GITHUB_REF_NAME !== "v" + require("./manifest.json").version) process.exit(1)'
-      - run: npm run package:versioned
+      - run: npm run package:webstore
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
