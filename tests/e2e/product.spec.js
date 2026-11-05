@@ -235,7 +235,7 @@ test.describe("11. Welcome and practice onboarding", () => {
     await noOverflow(page);
     await page.screenshot({ path: testInfo.outputPath("welcome.png"), fullPage: true });
     await page.getByRole("link", { name: "Try a practice event" }).click();
-    await expect(page.getByRole("button", { name: "Open in Calendar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     expect(
       await page.evaluate(() =>
         window.__mock.messages.some((message) => ["ADD_EVENTS", "OPEN_CALENDAR"].includes(message.type))

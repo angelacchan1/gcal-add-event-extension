@@ -21,11 +21,11 @@ test.describe("16. Search in the top bar", () => {
     ]) {
       await page.goto(path);
       await page.keyboard.press("Control+K");
-      await expect(page.getByRole("combobox", { name: "Search pages and actions" })).toBeFocused();
+      await expect(page.getByRole("combobox", { name: "Search your events and pages" })).toBeFocused();
       await page.keyboard.press("Escape");
       await expect(page.locator(".app-palette")).toBeHidden();
     }
-    await page.getByRole("button", { name: "Search pages and actions" }).click();
+    await page.getByRole("button", { name: "Search your events and pages" }).click();
     await page.keyboard.type("drafts");
     await expect(page.getByRole("option").first()).toContainText("Unfinished drafts");
     await page.keyboard.press("Enter");
@@ -538,7 +538,7 @@ test.describe("26. One setting for what happens after a capture", () => {
     });
     await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
     await page.getByRole("button", { name: "Find the event" }).click();
-    await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Edit in Google Calendar", exact: true }).click();
     await expect(page.locator("#done-title")).toHaveText("Opened in Google Calendar");
     const types = await page.evaluate(() => window.__mock.messages.map((m) => m.type));
@@ -548,7 +548,7 @@ test.describe("26. One setting for what happens after a capture", () => {
 
   test("without a connection, the card has no Open instead (Add already opens Calendar)", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
-    await expect(page.getByRole("button", { name: "Open in Calendar", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     await page.getByText("More actions", { exact: true }).click();
     await expect(page.getByRole("button", { name: "Open in Google Calendar instead" })).toBeHidden();
   });

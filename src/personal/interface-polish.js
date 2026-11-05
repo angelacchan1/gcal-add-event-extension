@@ -41,9 +41,13 @@
     { passive: true }
   );
 
-  const plannerModes = el("div", { className: "planner-layout-toggle", role: "group", "aria-label": "Planner layout" });
-  const calendar = el("button", { type: "button", className: "button ghost", "aria-pressed": "true" }, ["Calendar"]);
-  const list = el("button", { type: "button", className: "button ghost", "aria-pressed": "false" }, ["List"]);
+  const plannerModes = el("div", {
+    className: "planner-layout-toggle segmented glass-tabs compact",
+    role: "group",
+    "aria-label": "Planner layout",
+  });
+  const calendar = el("button", { type: "button", "aria-pressed": "true" }, ["Calendar"]);
+  const list = el("button", { type: "button", "aria-pressed": "false" }, ["List"]);
   plannerModes.append(calendar, list);
   document.querySelector("#planner-view .section-head").append(plannerModes);
   function layout(showCalendar) {
