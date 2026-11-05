@@ -76,11 +76,27 @@ for (const saves of [true, false])
       .getByRole("button", { name: saves ? "Saving…" : "Opening…", exact: true })
       .filter({ visible: true });
     await expect(busy).toBeDisabled();
-    await page.evaluate(() => window.__finishMotionSave());
-    const success = page.getByRole("button", { name: saves ? "✓ Saved" : "✓ Opened", exact: true });
-    await expect(success).toBeVisible();
-    await expect(success).toBeDisabled();
+    // The success state only shows for 200ms, so a slow runner can miss it between two separate checks.
+    // Record every state the button goes through instead, and check the success one was shown disabled.
+    const states = await busy.evaluate(
+      (button) =>
+        new Promise((resolve) => {
+          const seen = [];
+          const record = () => seen.push({ text: button.textContent, disabled: button.disabled });
+          const observer = new MutationObserver(() => {
+            record();
+            if (seen.some((state) => state.text.startsWith("✓")) && !button.textContent.startsWith("✓")) {
+              observer.disconnect();
+              resolve(seen);
+            }
+          });
+          observer.observe(button, { childList: true, characterData: true, subtree: true, attributes: true });
+          window.__finishMotionSave();
+        })
+    );
+    expect(states).toContainEqual({ text: saves ? "✓ Saved" : "✓ Opened", disabled: true });
     expect(await page.evaluate(() => window.__submitCount)).toBe(1);
+    const success = page.getByRole("button", { name: saves ? "✓ Saved" : "✓ Opened", exact: true });
     await expect(success).toHaveCount(0);
   });
 
