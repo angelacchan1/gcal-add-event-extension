@@ -4,6 +4,10 @@
 
 - Google sign-in and one-click Calendar now work in the Chrome Web Store version (its own OAuth client).
 
+## 0.10.8 — 2026-11-05
+
+- Google sign-in and one-click Calendar now work in the Chrome Web Store version (its own OAuth client).
+
 ## 0.10.7 — 2026-11-05
 
 - The event card's main button is now "Add to Calendar" in both modes. The line beside it says whether it saves or
