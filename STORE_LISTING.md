@@ -1,4 +1,4 @@
-# Chrome Web Store submission — 0.10.7
+# Chrome Web Store submission — 0.10.8
 
 This is prepared submission copy, not a submitted or approved listing.
 
@@ -33,7 +33,7 @@ This is an independent extension and is not affiliated with Google.
 
 - Icon: `icons/icon-128.png`
 - Screenshots: `store-assets/home.png`, `store-assets/event-review.png`, `store-assets/settings.png` (1280×800, illustrative test data only)
-- Upload: `site/downloads/gcal-add-event-extension-0.10.7-webstore.zip`, built by `npm run package:webstore`. It is the
+- Upload: `site/downloads/gcal-add-event-extension-0.10.8-webstore.zip`, built by `npm run package:webstore`. It is the
   release package with the manifest `key` removed, because the Web Store rejects packages that include one. Keep `key`
   in the repo: it pins the unpacked extension's ID for local OAuth testing.
 - These copy/assets must be checked in the Store draft against its actual package and available features before submission.
