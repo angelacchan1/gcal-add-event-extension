@@ -280,8 +280,8 @@ rollout audience and budget before changing this restriction.
   in the selected time zone, time zone, numeric-date preference, and default duration are model context.
   Files/OCR/PDF extraction stay local.
 - AI preserves explicit event time zones rather than replacing them with the device's zone. Ambiguous dates/zones
-  require clarification. Missing end times stay blank and require a user choice before saving or exporting; explicit
-  end times take precedence.
+  require clarification. Gemini leaves a missing end time blank; the extension fills in the default duration (1 hour
+  unless changed in Settings) and says so on the card. Explicit end times take precedence.
 - Refusals, ambiguity, provider failures and cancellation do not save events. Generated text is rendered as text, not
   HTML. Calendar mutations go through the existing review flow after explicit user action.
 
@@ -298,30 +298,32 @@ show an account-verification reminder; Google controls the active account in its
 mismatch between the app sign-in and the connected Calendar identity. Custom category names belong to extension
 records, not Google Calendar's calendar list.
 
-### Gemini-first extraction
+### Gemini first, the built-in reader always
 
-Screenshots, highlighted text, image/text imports, pasted sources, syllabus PDFs/images, and class schedules use the
-same Gemini extraction service. OCR and PDF decoding stay on-device; starting a capture or import sends its extracted
-text to Gemini immediately, without an approval dialog. The server's consent field remains an internal API requirement
-supplied by these user-initiated actions. No local-parser fallback substitutes a guessed title after an AI error.
-Page-wide metadata and OCR headline heuristics do not overwrite Gemini proposals. `.ics` files retain lossless
+For accounts with AI preview access (the extension asks `/v1/ai/status`, at most every five minutes), screenshots,
+highlighted text, image/text imports, pasted sources, syllabus PDFs/images, and class schedules go to Gemini. OCR and
+PDF decoding stay on-device; starting a capture or import sends its extracted text to Gemini immediately, without an
+approval dialog. The server's consent field remains an internal API requirement supplied by these user-initiated
+actions. Page-wide metadata and OCR headline heuristics do not overwrite Gemini proposals. `.ics` files retain lossless
 structured import, including recurrence and exceptions; editing and export do not invoke a model.
 
-Verified sign-in and the AI preview allowlist remain required. The limits above are not expanded by enabling more
-capture types. Split longer sources; do not assume every date in a long syllabus was extracted. Questions or missing
-titles/dates stop the flow for clarification. Existing After a capture preferences still control review, Calendar
-tabs, or direct saving. The default remains review first.
+Everyone else (signed out, or not on the preview list) gets the built-in reader, on the device, with nothing sent. So
+does any capture Gemini can't read: an error, a timeout, quota, only questions, or no event with a title and date.
+Then the card says “Gemini wasn't available, so this was read on this computer. Check the details.” (or repeats
+Gemini's question). When Gemini returns some events without a title or date, those are left out and the rest kept.
+A schedule with more than 20 dates skips Gemini, which returns at most 20 events. Existing After a capture
+preferences still control review, Calendar tabs, or direct saving. The default remains review first.
 
 Concurrent identical extraction calls on the same page share an in-flight request; no source or result cache is
 persisted. Theme and Calendar status loading run alongside extraction. Input limits, ambiguity checks, account-change
 guards, and Calendar save preferences remain in place.
 
-Missing end times are preserved through Gemini validation, draft recovery, and review. A capture with an unknown end
-returns to review even if automatic saving is enabled. Local default-duration settings do not overwrite Gemini-derived
-times. The extraction status spinner remains fixed on-screen while the request is pending, including during scrolling.
+A timed event without an end time gets the default duration, with a note on the card, whichever reader read it.
+The default duration never overwrites an end time Gemini read from the source. The extraction status spinner remains
+fixed on-screen while the request is pending, including during scrolling.
 
 Notes retain only facts supplied in the selected source. Capture cards do not show a generic AI-suggestion notice;
-actionable warnings such as missing end times remain. Web captures prepend their actual page URL to Notes without a
+actionable warnings such as a filled-in end time remain. Web captures prepend their actual page URL to Notes without a
 second model request. Functional query parameters are retained, while common tracking and sign-in parameters are
 removed. Captures do not fetch or claim to verify external webpage content beyond what was selected.
 

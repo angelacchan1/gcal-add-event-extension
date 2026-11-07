@@ -203,6 +203,19 @@
     const status = el("p", { className: "share-status", role: "status" });
     const copyButton = el("button", { type: "button", className: "button primary" }, ["Copy link"]);
     const downloadButton = el("button", { type: "button", className: "button tonal" }, ["Save QR code"]);
+    const exportButton = el("button", { type: "button", className: "button primary", hidden: true }, [
+      "Export series (.ics)",
+    ]);
+    let series = null;
+    exportButton.addEventListener("click", () => {
+      if (!series) return;
+      try {
+        global.SnapCal.calendarExport.download(share.sharedEvent(series), "shared-series.ics");
+        status.textContent = "Series exported. Share the file to preserve repeats and exclusions.";
+      } catch (error) {
+        status.textContent = error.message;
+      }
+    });
     const backButton = el("button", { type: "button", className: "button secondary" }, ["Back"]);
     const element = el("section", { className: "share-sheet", hidden: true, "aria-label": "Share this event" }, [
       el("p", { className: "label" }, ["Share with friends"]),
@@ -213,11 +226,12 @@
       ]),
       linkInput,
       status,
-      el("div", { className: "share-actions" }, [backButton, downloadButton, copyButton]),
+      el("div", { className: "share-actions" }, [backButton, downloadButton, copyButton, exportButton]),
     ]);
     let current = { url: "", title: "", size: 0, path: "" };
 
     copyButton.addEventListener("click", async () => {
+      if (!current.url) return;
       await copyText(current.url, linkInput);
       status.textContent = "Link copied.";
     });
@@ -240,7 +254,34 @@
       element,
       /** @param {Partial<EventDraft>} event */
       open(event) {
-        const url = share.shareUrl(event);
+        series = event.recurrenceRules?.length ? event : null;
+        exportButton.hidden = !series;
+        copyButton.hidden = linkInput.hidden = Boolean(series);
+        downloadButton.hidden = true;
+        qrSlot.replaceChildren();
+        current = { url: "", title: event.title ?? "", size: 0, path: "" };
+        element.querySelector(".share-title").textContent = event.title || "Untitled event";
+        status.textContent = "";
+        element.hidden = false;
+        if (series) {
+          linkInput.value = "";
+          element.querySelector(".share-hint").textContent =
+            "Share an .ics file to keep this series’ repeats and exclusions. Private notes are excluded.";
+          exportButton.focus({ preventScroll: true });
+          return;
+        }
+        element.querySelector(".share-hint").textContent =
+          "Anyone who scans or opens it can add the event to their own Google Calendar.";
+        let url;
+        try {
+          url = share.shareUrl(event);
+        } catch (error) {
+          linkInput.value = "";
+          copyButton.hidden = linkInput.hidden = true;
+          status.textContent = error.message;
+          backButton.focus({ preventScroll: true });
+          return;
+        }
         current = { url, title: event.title ?? "", size: 0, path: "" };
         element.querySelector(".share-title").textContent = event.title || "Untitled event";
         linkInput.value = url;

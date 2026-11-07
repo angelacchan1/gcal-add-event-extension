@@ -1367,7 +1367,6 @@
           startTime: allDay ? "" : fields.startTime.value,
           endDate: fields.endDate.value || fields.date.value,
           endTime: allDay ? "" : fields.endTime.value,
-          endTimeUnknown: events[index]?.endTimeUnknown === true,
           allDay,
           timeZone: allDay ? "" : timeZone.getValue(),
           location: fields.location.value.trim(),
@@ -1400,7 +1399,7 @@
           const end = dateParser.shiftDateTime(date, startTime, Math.max(length, 0));
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
-        } else if (date && startTime && !endTime && !events[index]?.endTimeUnknown) {
+        } else if (date && startTime && !endTime) {
           const end = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES);
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
@@ -1411,8 +1410,7 @@
       function onAllDayChange() {
         if (!fields.allDay.checked && !fields.startTime.value) {
           fields.startTime.value = DEFAULT_START_TIME;
-          if (!events[index]?.endTimeUnknown)
-            fields.endTime.value = dateParser.addMinutes(DEFAULT_START_TIME, DEFAULT_DURATION_MINUTES);
+          fields.endTime.value = dateParser.addMinutes(DEFAULT_START_TIME, DEFAULT_DURATION_MINUTES);
           if (fields.date.value) fields.endDate.value = fields.date.value;
         }
         syncAllDay();
@@ -1579,7 +1577,7 @@
         statusNotice.textContent = saves
           ? "Saved to your calendar."
           : "Opened in Google Calendar. Save it there to finish.";
-        if (document.visibilityState !== "hidden") await new Promise((resolve) => setTimeout(resolve, 200));
+        if (document.visibilityState !== "hidden") await new Promise((resolve) => setTimeout(resolve, 650));
       }
 
       /** @param {{ openInstead?: boolean }} [choice] openInstead: a Calendar tab, even with one-click add */
@@ -1588,11 +1586,6 @@
         const saves = oneClick && !openInstead;
         // Keep what the card doesn't show (where the event came from, the suggested category, …).
         const event = { ...forCalendar(events[index]), ...readEvent() };
-        if (event.endTimeUnknown && !event.allDay && !event.endTime) {
-          showError("No end time was provided. Choose an end time before adding.");
-          fields.endTime.focus();
-          return;
-        }
         if (!calendarUrl.canOpenDirectly(event)) {
           showError("Add an event title and valid date first.");
           (!event.title ? fields.title : fields.date).focus();

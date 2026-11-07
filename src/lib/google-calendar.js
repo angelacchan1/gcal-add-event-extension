@@ -71,8 +71,6 @@
    */
   function eventResource(event, { timeZone, colorId = "", reminders: reminderList = null }) {
     const ready = calendarUrl.prepareEvent(eventLinks.withMeetingLinks(event));
-    if (ready.endTimeUnknown && !ready.allDay && !ready.endTime)
-      throw new CalendarError("Choose an end time before saving.", "invalid");
     if (!ready.date) throw new CalendarError("Pick a date before adding.", "invalid");
     const zone = ready.timeZone || timeZone;
 

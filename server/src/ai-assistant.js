@@ -143,15 +143,11 @@ export async function reserveAiRequest(db, accountId, env, now = new Date()) {
     )
     .bind(day, accountId, day, globalLimit, day, accountId)
     .first();
-  if (!result)
-    throw new AuthError("Today’s AI request limit has been reached. Calendar-file import is still available.", 429);
+  if (!result) throw new AuthError("Today’s AI request limit has been reached. Local import is still available.", 429);
 }
 export async function generatePlan(input, env, fetchImpl = fetch) {
   if (!env.GEMINI_API_KEY)
-    throw new AuthError(
-      "AI assistance is not enabled on this server yet. You can still use calendar-file import.",
-      503
-    );
+    throw new AuthError("AI assistance is not enabled on this server yet. You can still use local import.", 503);
   const system = `You propose calendar events for user review. Never claim to save, read, move, or delete live Calendar events. You have no Calendar access.
 Task: ${input.mode}. Today: ${input.today}. User time zone: ${input.timeZone}.
 Numeric date preference: ${input.dateOrder || "auto"}. Default event duration: ${input.duration || 60} minutes.
@@ -202,12 +198,12 @@ If a date, year, AM/PM, or recurrence is ambiguous, return a question instead of
       401: "Gemini authentication failed (HTTP 401). Check the server's GEMINI_API_KEY.",
       403: "Gemini denied access (HTTP 403). Check the key's API permissions and project access.",
       404: "The configured Gemini model or API endpoint was not found (HTTP 404). Check AI_MODEL availability.",
-      503: "Gemini is still unavailable after one automatic retry (HTTP 503). Try again later; calendar-file import remains available.",
+      503: "Gemini is still unavailable after one automatic retry (HTTP 503). Try again later; local import remains available.",
       429: "Gemini quota or rate limit reached (HTTP 429). Check the project's API quota and billing before retrying.",
     };
     throw new AuthError(
       messages[response.status] ||
-        `Gemini is temporarily unavailable (HTTP ${response.status}). Calendar-file import is still available.`,
+        `Gemini is temporarily unavailable (HTTP ${response.status}). Local import is still available.`,
       response.status === 429 ? 429 : 502
     );
   }

@@ -669,9 +669,9 @@ const worker = {
           available,
           preview: allowed.length > 0,
           message: !permitted
-            ? "AI is in a limited preview for selected accounts. Calendar-file import is available to everyone."
+            ? "AI is in a limited preview for selected accounts. Local import is available to everyone."
             : !available
-              ? "AI is not enabled yet. Calendar-file import is available."
+              ? "AI is not enabled yet. Local import is available."
               : "AI proposals are available. Review all details before saving.",
         });
       }
@@ -683,15 +683,12 @@ const worker = {
           .filter(Boolean);
         if (allowed.length && !allowed.includes(user.email.toLowerCase()))
           throw new AuthError(
-            "AI assistance is currently in a limited preview. Calendar-file import is available to everyone.",
+            "AI assistance is currently in a limited preview. Local import is available to everyone.",
             403
           );
         if (await limited(env.AI_LIMITER, `ai:${user.id}`, 5)) return tooMany();
         if (!env.GEMINI_API_KEY)
-          throw new AuthError(
-            "AI assistance is not enabled on this server yet. Calendar-file import is still available.",
-            503
-          );
+          throw new AuthError("AI assistance is not enabled on this server yet. Local import is still available.", 503);
         let body;
         try {
           body = JSON.parse(await readLimitedBody(request, 90000));

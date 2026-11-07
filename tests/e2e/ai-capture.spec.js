@@ -58,16 +58,46 @@ test("simultaneous identical extractions share one model request", async ({ page
   });
   expect(calls).toBe(1);
 });
-test("a failed Gemini capture cannot silently return a local title", async ({ page }) => {
+test("a failed Gemini capture is read on this computer instead, and the card says so", async ({ page }) => {
   await setup(page, true);
-  await expect.poll(() => page.evaluate(() => window.__captureOutcome)).toBe("Gemini unavailable");
+  await expect.poll(() => page.evaluate(() => Array.isArray(window.__captureOutcome))).toBe(true);
+  const outcome = await page.evaluate(() => window.__captureOutcome);
+  expect(outcome.some((event) => event.aiExtracted)).toBe(false);
+  expect(outcome[0].checks.map((check) => check.message)).toContain(
+    "Gemini wasn't available, so this was read on this computer. Check the details."
+  );
+});
+
+test("without AI access, captures are read on this computer and nothing is sent", async ({ page }) => {
+  await page.goto("/src/import/import.html#text");
+  const result = await page.evaluate(async () => {
+    window.__aiAvailable = false;
+    const sent = [];
+    const original = window.chrome.runtime.sendMessage;
+    window.chrome.runtime.sendMessage = async (message) => {
+      sent.push(message.type);
+      return original(message);
+    };
+    const events = await window.SnapCal.calendarActions.parseText("Team meeting April 22, 2027 at 2 PM");
+    return { sent, events };
+  });
+  expect(result.sent).not.toContain("AI_EXTRACT");
+  expect(result.events[0].title).toMatch(/Team meeting/);
+  expect(result.events[0].endTime).toBe("15:00");
+  expect(result.events[0].checks.map((check) => check.message)).toEqual([
+    "No end time was given, so it's set to 1 hour.",
+  ]);
 });
 
 test("Gemini loading stays visible during scrolling and disappears after failure", async ({ page }) => {
   await setup(page);
   await expect.poll(() => page.evaluate(() => Array.isArray(window.__captureOutcome))).toBe(true);
   await page.evaluate(() => {
-    window.chrome.runtime.sendMessage = async () => new Promise((resolve) => (window.__finishExtraction = resolve));
+    const original = window.chrome.runtime.sendMessage;
+    window.chrome.runtime.sendMessage = async (message) =>
+      message.type === "AI_EXTRACT"
+        ? new Promise((resolve) => (window.__finishExtraction = resolve))
+        : original(message);
     window.SnapCal.calendarActions.parseText("Another event awaiting extraction").catch(() => {});
   });
   await expect(page.locator("#gcal-ai-loading")).toBeAttached();

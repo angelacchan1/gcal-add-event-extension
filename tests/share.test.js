@@ -51,3 +51,19 @@ test("names the downloaded QR file after the event", () => {
   assert.equal(fileNameFor("Fall Mixer @ Willard!", "svg"), "fall-mixer-willard-qr.svg");
   assert.equal(fileNameFor("", "png"), "event-qr.png");
 });
+
+test("imported series require file sharing and preserve recurrence without private notes", () => {
+  const { sharedEvent } = require("../src/lib/share.js");
+  const { serialize } = require("../src/lib/calendar-export.js");
+  const { parse } = require("../src/lib/calendar-import.js");
+  const series = {
+    ...event,
+    timeZone: "UTC",
+    recurrenceRules: ["RRULE:FREQ=WEEKLY;BYDAY=FR", "EXDATE:20261023T190000Z"],
+  };
+  assert.throws(() => shareUrl(series, "UTC"), /\.ics.*repeats and exclusions/);
+  const exported = serialize(sharedEvent(series));
+  assert.ok(!exported.includes("555-0100"));
+  assert.deepEqual(parse(exported).events[0].recurrenceRules, series.recurrenceRules);
+  assert.equal(series.details, event.details);
+});

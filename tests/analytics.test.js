@@ -351,3 +351,10 @@ describe("analytics store", () => {
     assert.deepEqual(await createAnalyticsStore(storage).getRecords(), []);
   });
 });
+
+test("a custom category is kept here but counted as Other on the account server", () => {
+  const record = createRecord({ date: "2026-10-20", category: "custom:Choir" }, { inputType: "text" }, NOW);
+  assert.equal(record.category, "custom:Choir");
+  assert.equal(analytics.accountRecord(record).category, "other");
+  assert.equal(analytics.accountRecord({ ...record, category: "academic" }).category, "academic");
+});

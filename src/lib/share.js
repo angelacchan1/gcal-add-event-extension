@@ -24,8 +24,14 @@
    * @param {string} [defaultTimeZone]
    */
   function shareUrl(event, defaultTimeZone) {
-    const shared = { ...event, details: event?.url && /^https:\/\//.test(event.url) ? event.url : "" };
-    return calendarUrl.buildCalendarUrl(shared, defaultTimeZone);
+    if (event.recurrenceRules?.length)
+      throw new Error("Share this imported series as an .ics file to preserve repeats and exclusions.");
+    return calendarUrl.buildCalendarUrl(sharedEvent(event), defaultTimeZone);
+  }
+
+  /** Keep private captured notes out of both shared links and shared files. */
+  function sharedEvent(event) {
+    return { ...event, details: event?.url && /^https:\/\//.test(event.url) ? event.url : "" };
   }
 
   /**
@@ -62,7 +68,7 @@
     return `${slug || "event"}-qr.${extension}`;
   }
 
-  const api = { shareUrl, qrPath, fileNameFor, MAX_QR_LENGTH };
+  const api = { shareUrl, sharedEvent, qrPath, fileNameFor, MAX_QR_LENGTH };
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).share = api;
 })(globalThis);

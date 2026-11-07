@@ -7,13 +7,12 @@ const { travelEvent } = require("../src/lib/travel.js");
 const { createPreferencesStore } = require("../src/lib/calendar-preferences.js");
 const { createSettingsStore } = require("../src/lib/settings.js");
 
-test("start-only calendar imports preserve a missing end, including near midnight", () => {
+test("start-only calendar imports get 1 hour, including past midnight", () => {
   const { events } = parse(
     "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nSUMMARY:Late event\r\nDTSTART:20261110T234500Z\r\nEND:VEVENT\r\nEND:VCALENDAR"
   );
-  assert.equal(events[0].endTimeUnknown, true);
-  assert.equal(events[0].endTime, "");
-  assert.equal(events[0].endDate, "2026-11-10");
+  assert.equal(events[0].endTime, "00:45");
+  assert.equal(events[0].endDate, "2026-11-11");
 });
 
 test("imported recurrence exclusions cannot turn into a misleading single travel block", () => {

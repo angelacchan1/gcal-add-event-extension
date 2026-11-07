@@ -148,15 +148,19 @@ test.describe("8. Account isolation and saved-view races", () => {
   });
 });
 test.describe("9. Text import, templates and calendar export", () => {
-  test("unclear text asks for clarification before a draft is shown", async ({ page }) => {
+  test("no-event warning clears after correction and returns when the correction is removed", async ({ page }) => {
     await page.goto("/src/import/import.html#text");
     await page.locator("#text-input").fill("Hello the grass is green");
     await page.getByRole("button", { name: "Find the event", exact: true }).click();
-    await expect(page.getByText(/Gemini needs clarification/)).toBeVisible();
-    await expect(page.locator("#snapcal-event-panel")).toHaveCount(0);
-    await page.locator("#text-input").fill("Team meeting April 22, 2027 at 2 PM");
-    await page.getByRole("button", { name: "Find the event", exact: true }).click();
-    await expect(page.getByLabel("Title", { exact: true })).toHaveValue(/Team meeting/);
+    const panel = page.locator("#snapcal-event-panel");
+    const warning = panel.getByRole("alert").filter({ hasText: "No event found" });
+    await expect(warning).toBeVisible();
+    await panel.getByLabel("Title", { exact: true }).fill("Team meeting");
+    await panel.getByLabel("Start date", { exact: true }).fill("2027-04-22");
+    await expect(warning).toBeHidden();
+    await panel.getByLabel("Title", { exact: true }).fill("Hello the grass is green");
+    await panel.getByLabel("Start date", { exact: true }).fill("");
+    await expect(warning).toBeVisible();
   });
   test("template persists and the real card exports ICS", async ({ page }) => {
     await page.goto("/src/import/import.html");

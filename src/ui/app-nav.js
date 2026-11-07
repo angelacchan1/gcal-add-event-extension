@@ -233,12 +233,14 @@
   async function readSession() {
     try {
       const stored = await global.chrome.storage.session.get(SESSION_KEY);
-      if (stored[SESSION_KEY]) return /** @type {any} */ (stored[SESSION_KEY]);
+      const session = /** @type {any} */ (stored[SESSION_KEY]);
+      if (session && (!session.expiresAt || session.expiresAt > Date.now())) return session;
       const remembered = /** @type {any} */ (
         (await global.chrome.storage.local.get("rememberedGoogleSession")).rememberedGoogleSession
       );
       if (remembered?.authMethod === "app" && remembered.expiresAt > Date.now()) {
-        await global.chrome.storage.session.set({ [SESSION_KEY]: remembered });
+        // Navigation only reads identity. Restoring sessions belongs to googleAuth,
+        // so a delayed navigation read cannot recreate credentials after sign-out.
         return remembered;
       }
       return undefined;
@@ -594,12 +596,15 @@
     slot.replaceChildren(button, menu);
   }
 
+  let accountSyncRevision = 0;
   /**
    * Reads the real sign-in, remembers it for the next page, and corrects the bar if it changed.
    * @param {HTMLElement} nav
    */
   async function syncAccount(nav) {
+    const revision = ++accountSyncRevision;
     const user = (await readSession())?.user ?? null;
+    if (revision !== accountSyncRevision) return;
     rememberAccount(user);
     isAdmin = user?.role === "admin";
     showAdminLink(nav);
@@ -678,7 +683,8 @@
     syncAccount(nav);
     global.addEventListener("hashchange", () => highlight(nav));
     global.chrome.storage?.onChanged?.addListener((changes, area) => {
-      if (area === "session" && changes[SESSION_KEY]) syncAccount(nav);
+      if ((area === "session" && changes[SESSION_KEY]) || (area === "local" && changes.rememberedGoogleSession))
+        syncAccount(nav);
     });
     // A click anywhere else closes the account menu.
     document.addEventListener("click", (event) => {

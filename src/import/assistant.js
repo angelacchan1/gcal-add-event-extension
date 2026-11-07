@@ -48,7 +48,7 @@
   const review = el("button", { type: "button", className: "button primary", disabled: true }, [
     "Review selected events",
   ]);
-  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Import a calendar file"]);
+  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Use local import instead"]);
   let mode = "extract",
     revision = 0,
     controller = null,
@@ -102,7 +102,7 @@
   }
   composer.append(
     el("p", { className: "ai-privacy" }, [
-      "Limited AI preview. Access depends on your account. Calendar-file import is available without AI.",
+      "Limited AI preview. Access depends on your account. Adding events works for everyone without AI.",
     ]),
     el("div", { className: "ai-source-label" }, [
       el("label", { htmlFor: input.id }, ["What would you like to plan?"]),
@@ -158,12 +158,10 @@
         available = state.available === true;
         if (!available) {
           generate.disabled = true;
-          status.textContent =
-            state.message || "AI is not available for this account. Calendar-file import still works.";
+          status.textContent = state.message || "AI is not available for this account. Local import still works.";
         }
       } catch {
-        if (accountId === next)
-          status.textContent = "AI availability could not be checked. Calendar-file import is available.";
+        if (accountId === next) status.textContent = "AI availability could not be checked. Local import is available.";
       }
     }
   }
@@ -196,7 +194,8 @@
   });
   local.addEventListener("click", () => {
     invalidate();
-    document.getElementById("tab-ics").click();
+    /** @type {HTMLTextAreaElement} */ (document.getElementById("text-input")).value = input.value;
+    document.getElementById("tab-text").click();
   });
   attachment.addEventListener("change", async () => {
     const file = /** @type {HTMLInputElement} */ (attachment).files?.[0];
@@ -309,7 +308,7 @@
     if (!session) {
       generate.disabled = !available;
       error.hidden = false;
-      error.textContent = "Sign in with Google to use AI. Calendar-file import works without sign-in.";
+      error.textContent = "Sign in with Google to use AI. Local import works without sign-in.";
       login.focus();
       return;
     }
@@ -372,7 +371,6 @@
           startTime: draft.startTime,
           endTime: draft.endTime,
           aiExtracted: true,
-          endTimeUnknown: draft.endTimeUnknown === true || (!draft.allDay && !draft.endTime),
           allDay: draft.allDay === true,
           location: String(draft.location || "").slice(0, 500),
           details: String(draft.details || "").slice(0, 3000),

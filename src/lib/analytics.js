@@ -74,6 +74,18 @@
   }
 
   /**
+   * The copy of a record kept with the Google account. The server knows only the built-in categories, and
+   * a custom category's name stays on this computer, so it's counted as "Other" there.
+   * @param {EventRecord} record
+   * @returns {EventRecord}
+   */
+  function accountRecord(record) {
+    return String(record.category).startsWith("custom:")
+      ? { ...record, category: categories.DEFAULT_CATEGORY_ID }
+      : record;
+  }
+
+  /**
    * Keeps only the allowed fields of a stored record, converting records saved
    * by older versions (which also held titles, sites, and times). Returns null
    * for anything that can't be a record.
@@ -349,6 +361,7 @@
     WEEKDAYS,
     SAMPLE_EVENTS,
     createRecord,
+    accountRecord,
     sanitizeRecord,
     summarize,
     eventCalendar,

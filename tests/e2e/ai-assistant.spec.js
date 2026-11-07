@@ -99,15 +99,16 @@ test("source edits and cancellation discard stale AI responses", async ({ page }
   await expect(page.getByLabel("What would you like to plan?")).not.toHaveValue("");
   await expect(page.getByRole("button", { name: "Generate proposal" })).toBeEnabled();
 });
-test("AI failures preserve text and calendar-file import remains available", async ({ page }) => {
+test("AI failures preserve text and local import remains available", async ({ page }) => {
   await openAssistant(page);
   await compose(page);
   await page.evaluate(() => (window.__aiFail = true));
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await expect(page.locator(".ai-error")).toContainText("temporarily unavailable");
   await page.getByText("More options", { exact: true }).click();
-  await page.getByRole("button", { name: "Import a calendar file" }).click();
-  await expect(page.locator("#tab-ics")).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Use local import instead" }).click();
+  await expect(page.locator("#text-input")).toHaveValue(/Design review/);
+  await expect(page.locator("#tab-text")).toHaveAttribute("aria-selected", "true");
   await noOverflow(page);
 });
 test("AI displays clarification questions and never executes model markup", async ({ page }) => {
@@ -188,10 +189,8 @@ test("a proposal keeps events with warnings for review and leaves out only ones 
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Old meetup");
   await expect(page.getByText("This date has already passed.", { exact: true })).toHaveCount(1);
-  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
-  await expect(
-    page.getByText("No end time was provided. Choose one before adding to Calendar.", { exact: true })
-  ).toHaveCount(1);
+  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("11:00");
+  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toHaveCount(1);
 });
 test("a proposal with no usable event asks for more detail", async ({ page }) => {
   await openAssistant(page);
@@ -285,7 +284,7 @@ test("connected Calendar keeps direct save and Calendar editing visible together
   await expect(page.getByRole("button", { name: "Edit in Google Calendar", exact: true })).toBeVisible();
 });
 
-test("an AI event without an end time remains editable without silently adding an hour", async ({ page }) => {
+test("an AI event without an end time gets 1 hour, says so, and can still be added", async ({ page }) => {
   await openAssistant(page);
   await compose(page);
   await page.evaluate(() => {
@@ -293,15 +292,10 @@ test("an AI event without an end time remains editable without silently adding a
   });
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
-  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
-  await page.getByLabel("Start time", { exact: true }).fill("15:30");
-  await page.getByLabel("Title", { exact: true }).click();
-  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("15:00");
+  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Open in Calendar", exact: true }).click();
-  await expect(
-    page.getByText("No end time was provided. Choose an end time before adding.", { exact: true })
-  ).toBeVisible();
-  expect(await page.evaluate(() => window.__mock.messages.some((message) => message.type === "OPEN_CALENDAR"))).toBe(
-    false
-  );
+  await expect
+    .poll(() => page.evaluate(() => window.__mock.messages.some((message) => message.type === "OPEN_CALENDAR")))
+    .toBe(true);
 });

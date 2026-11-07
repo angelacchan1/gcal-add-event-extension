@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.10.7 — 2026-11-03
+
+- Capturing works for everyone again. Gemini reads captures only for accounts with AI preview access; for everyone
+  else (signed out, or not on the preview list), the built-in reader reads them on this computer, and nothing is
+  sent. When Gemini fails, times out, only asks a question, or finds no event, the built-in reader takes over and the
+  card says so ("Gemini wasn't available, so this was read on this computer. Check the details."). Welcome's practice
+  event, the Add event page, and syllabus import work without an account again.
+- A timed event without an end time gets the default duration (1 hour unless changed in Settings) instead of blocking
+  Add, and the card says "No end time was given, so it's set to 1 hour." so it can be changed. Calendar files whose
+  events have no end time get 1 hour again too.
+- Right-click → "… straight to Google Calendar" for highlighted text, a screenshot, or an image skips the card: it
+  saves straight away with Undo when Google Calendar is connected, and otherwise opens a filled-in Calendar tab.
+- Syllabus import no longer stops with "Invalid time value" when a date has a start time but no end. A schedule with
+  more than 20 dates is read on this computer (Gemini returns at most 20), so no dates are lost.
+- When Gemini returns some events without a title or date, only those are left out; the rest are kept.
+- Events with a custom category reach the signed-in dashboard (counted as Other there; the name stays on this
+  computer). The server rejected them before.
+- "✓ Saved" stays up long enough to see again.
+- The store listing, privacy page, Welcome, the website, and the extension's description say capture needs no
+  sign-in, and that only AI preview accounts send text to Gemini. The AI panel's "Use local import instead" is back.
+
 ## 0.10.6 — 2026-11-02
 
 - Explicit Google account selection, returning-account notices, and optional remembered app sessions.

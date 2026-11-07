@@ -54,8 +54,13 @@ One setting, **Settings → After a capture**, decides what happens when you cap
 - **Open Google Calendar**: skip the card; a filled-in Calendar tab opens, and you press **Save** there.
 - **Save straight away**: skip the card and save to your calendar, with **Undo** (needs Google Calendar connected).
 
+Each right-click item also has a **straight to Google Calendar** version (for example **Add a screenshot straight to
+Google Calendar**) that always skips the card: it saves straight away with Undo when Google Calendar is connected, and
+otherwise opens a filled-in Calendar tab. A timed event without an end time gets the default duration (1 hour unless
+changed), and the card says so.
+
 The card's **Add** opens a filled-in Calendar tab, or, with Google Calendar connected, saves straight to your calendar
-(**More actions → Open in Google Calendar instead** still opens a tab). Without an event name and a valid date, the
+(**Edit in Google Calendar** still opens a tab). Without an event name and a valid date, the
 two card-skipping choices show a short note instead. In **Preferences** on Home, choose the default duration and
 whether a start time is required when the card is skipped. The Add event page always shows the card.
 
@@ -65,9 +70,9 @@ its final link opens the real Google Calendar site with a sample event. The demo
 
 ### Optional AI assistant
 
-The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and locally extracted text from PDFs/images. Explicit cloud-processing consent is required before selected text is sent through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Local import remains available without AI.
+The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and locally extracted text from PDFs/images, which **Generate proposal** sends through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Local import remains available without AI.
 
-The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [step 7 of the owner setup](SETUP.md#7-turn-on-the-ai-assistant) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
+For accounts with AI preview access, Gemini also reads captures and imports; for everyone else, and whenever Gemini is unavailable, the built-in reader reads them on the device, so capturing never needs an account. The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [step 7 of the owner setup](SETUP.md#7-turn-on-the-ai-assistant) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
 
 ### Recovery and import tools
 
@@ -633,7 +638,8 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 
 ### Design decisions
 
-- **AI capture access.** Toolbar and right-click extraction require Google sign-in and preview access. Calendar-file import works without sign-in.
+- **AI is optional.** Gemini reads captures only for AI preview accounts. Everyone else, and every capture Gemini can't
+  read, uses the built-in reader on the device, so capture works without sign-in.
 - **Scoped permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR), and `identity`
   (for Google login). A host permission allows requests to the configured dashboard server.
 - **No Calendar API credentials.** Calendar events use Google's public create-event link. Dashboard authentication
@@ -642,7 +648,7 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
   Direct requires an event name and valid date, and optionally a start time.
 - **Privacy by design.** Analytics keep only dates, categories, and capture types. Duplicate checks and learned
   categories use salted fingerprints. Signed-in dashboard records store dates, categories, and capture methods
-  under the verified Google account ID. Ordinary local capture does not send event titles, locations, source text, or images to the dashboard server. Optional AI assistance sends only the text explicitly approved by the user through that server to Gemini; AI prompts and proposals are not stored in our database. Google receives event details when Calendar opens. Anonymous usage counting is optional and separate.
+  under the verified Google account ID. Ordinary local capture does not send event titles, locations, source text, or images to the dashboard server. For AI preview accounts, captured text goes through that server to Gemini; AI prompts and proposals are not stored in our database. Google receives event details when Calendar opens. Anonymous usage counting is optional and separate.
 - **OCR stays on the device.** Tesseract.js and its English model ship inside the extension (about 7 MB).
 - **Safe rendering.** Page text is only set via `textContent` / `value`, never `innerHTML`. UI lives in a closed shadow
   DOM. The background only opens `https://calendar.google.com/calendar/render` links.

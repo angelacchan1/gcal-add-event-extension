@@ -57,7 +57,7 @@ async function captureFlyer(page, ocr, url = "/tests/e2e/pages/social-post.html"
         capturedText = text;
         if (text.includes("OCT 2, 2026"))
           return [
-            { title: "Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00", endTime: "", endTimeUnknown: true },
+            { title: "Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00", endTime: "", aiExtracted: true },
           ];
         if (text.includes("09.17.26"))
           return [
@@ -66,7 +66,7 @@ async function captureFlyer(page, ocr, url = "/tests/e2e/pages/social-post.html"
               date: "2026-09-17",
               startTime: "23:59",
               endTime: "",
-              endTimeUnknown: true,
+              aiExtracted: true,
             },
           ];
         throw new Error("Please provide the event date.");

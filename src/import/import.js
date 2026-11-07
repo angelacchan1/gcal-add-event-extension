@@ -195,8 +195,16 @@
       calendarActions.loadTheme(),
       calendarActions.calendarStatus(),
     ]);
-    const drafts = await calendarActions.withCategories(found);
-    const combined = null;
+    // Several events read on this computer can also be added as one (Gemini's reading is kept as it is).
+    const [drafts, combined] = await Promise.all([
+      calendarActions.withCategories(found),
+      found.length > 1 && !found.some((draft) => draft.aiExtracted)
+        ? calendarActions
+            .parseText(text, { single: true })
+            .then(calendarActions.withCategories)
+            .then(([draft]) => draft)
+        : null,
+    ]);
 
     if (revision !== reviewRevision) return;
     // A card for a new event replaces an open syllabus list for now (the list is kept as a draft); cancelling

@@ -38,8 +38,6 @@ interface EventDraft {
   endDate: string;
   /** HH:MM, or "" for all-day */
   endTime: string;
-  /** Source does not specify an end; never insert a default duration. */
-  endTimeUnknown?: boolean;
   /** Event details came from Gemini rather than the local duration heuristic. */
   aiExtracted?: boolean;
   allDay: boolean;

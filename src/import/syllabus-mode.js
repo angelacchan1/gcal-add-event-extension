@@ -165,7 +165,7 @@
         ? item.endDate !== item.date
           ? `through ${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(parseDay(item.endDate))}`
           : "All day"
-        : `${timeLabel(item.startTime)} – ${timeLabel(item.endTime)}`;
+        : [item.startTime, item.endTime].filter(Boolean).map(timeLabel).join(" – ") || "All day";
       rows.push(
         el(
           "li",
@@ -229,15 +229,21 @@
 
   /** Lists the items found in a syllabus's text. */
   async function show(text) {
-    const [proposals, nextStatus] = await Promise.all([
-      calendarActions.parseText(text),
-      calendarActions.calendarStatus(),
-    ]);
-    status = nextStatus;
+    status = await calendarActions.calendarStatus();
     draftId = crypto.randomUUID();
     recoveryRequired = false;
+    const found = SnapCal.dateParser
+      .withDateOrder(status.locale?.dateOrder || "auto", () => syllabus.findItems(text))
+      .map((item) => ({ ...item }));
+    // Gemini reads the schedule when it's available for the account and the schedule fits in one answer
+    // (it returns at most 20 events). Otherwise, and whenever Gemini can't help, the built-in reader's
+    // dates are listed, read on this computer.
+    const ai =
+      found.length <= calendarActions.GEMINI_MAX_EVENTS
+        ? await calendarActions.readWithGemini(text)
+        : { events: null, notice: "" };
     const today = SnapCal.dateParser.formatIsoDate(new Date());
-    items = proposals.map((draft) => {
+    items = (ai.events ?? []).map((draft) => {
       const kind = syllabus.kindOf(`${draft.title} ${draft.details || ""}`);
       return {
         ...draft,
@@ -256,8 +262,19 @@
         aiDraft: draft,
       };
     });
+    if (!ai.events) items = found;
+    if (items.length === 0) {
+      setStatus("No dates found. Check that the schedule has days like “Oct 14” or “10/14”.");
+      return;
+    }
+    if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(text);
     filter = "all";
-    setStatus(`Gemini proposed ${items.length} dates. Review the details and choose which to add.`);
+    const count = `${items.length} ${items.length === 1 ? "date" : "dates"}`;
+    setStatus(
+      ai.events
+        ? `Gemini proposed ${count}. Review the details and choose which to add.`
+        : `Found ${count}. Pick the ones you want on the right.${ai.notice ? ` ${ai.notice}` : ""}`
+    );
     hooks.onShow();
     $("syllabus-review").hidden = false;
     render();

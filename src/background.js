@@ -171,6 +171,9 @@ const MENU = Object.freeze({
   HIGHLIGHT: "snapcal-highlight",
   SCREENSHOT: "snapcal-screenshot",
   IMAGE: "snapcal-image",
+  HIGHLIGHT_DIRECT: "snapcal-highlight-direct",
+  SCREENSHOT_DIRECT: "snapcal-screenshot-direct",
+  IMAGE_DIRECT: "snapcal-image-direct",
   DASHBOARD: "snapcal-dashboard",
 });
 
@@ -206,7 +209,8 @@ async function showUnsupportedPage(tabId) {
 /**
  * Injects the content scripts with instructions for which flow to run.
  * @param {chrome.tabs.Tab | undefined} tab
- * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string }} request
+ * @param {{ mode: string, selectionText?: string, fromFrame?: boolean, srcUrl?: string, direct?: boolean }} request
+ *   `direct`: skip the card (save straight away when Calendar is connected, otherwise open a filled-in tab)
  * @returns {Promise<boolean>} false when Chrome doesn't allow extensions on the page
  */
 async function startSnap(tab, request) {
@@ -255,15 +259,16 @@ async function readFrameSelection(tabId, frameId, menuText) {
 /**
  * @param {chrome.contextMenus.OnClickData} info
  * @param {chrome.tabs.Tab | undefined} tab
+ * @param {boolean} [direct] skip the card (see startSnap)
  */
-async function startHighlight(info, tab) {
+async function startHighlight(info, tab, direct = false) {
   const menuText = info.selectionText ?? "";
   if (tab?.id === undefined || !info.frameId || info.frameId === TOP_FRAME_ID) {
-    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText });
+    return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText: menuText, direct });
   }
   // The card always opens in the top page, even when the text was highlighted inside a frame.
   const selectionText = await readFrameSelection(tab.id, info.frameId, menuText);
-  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true });
+  return startSnap(tab, { mode: MODE.HIGHLIGHT, selectionText, fromFrame: true, direct });
 }
 
 function openDashboard() {
@@ -283,12 +288,17 @@ chrome.runtime.onInstalled.addListener((details) => {
   store.removeOldFields().catch((error) => console.warn("Couldn't update stored analytics:", error));
   memoryStore.removeOldEntries().catch((error) => console.warn("Couldn't update learned categories:", error));
 
-  // One item per way of capturing. What happens next (the card, a Calendar tab, or saving straight away)
-  // is one setting: Settings → After a capture.
+  // One item per way of capturing, whose next step (the card, a Calendar tab, or saving straight away) is
+  // Settings → After a capture; and the same again "straight to Google Calendar", which skips the card.
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: MENU.HIGHLIGHT,
       title: "Add highlighted text to Google Calendar",
+      contexts: ["selection"],
+    });
+    chrome.contextMenus.create({
+      id: MENU.HIGHLIGHT_DIRECT,
+      title: "Add highlighted text straight to Google Calendar",
       contexts: ["selection"],
     });
     chrome.contextMenus.create({
@@ -297,8 +307,18 @@ chrome.runtime.onInstalled.addListener((details) => {
       contexts: ["page", "image", "link", "frame", "video"],
     });
     chrome.contextMenus.create({
+      id: MENU.SCREENSHOT_DIRECT,
+      title: "Add a screenshot straight to Google Calendar",
+      contexts: ["page", "image", "link", "frame", "video"],
+    });
+    chrome.contextMenus.create({
       id: MENU.IMAGE,
       title: "Add this image to Google Calendar",
+      contexts: ["image"],
+    });
+    chrome.contextMenus.create({
+      id: MENU.IMAGE_DIRECT,
+      title: "Add this image straight to Google Calendar",
       contexts: ["image"],
     });
     chrome.contextMenus.create({
@@ -313,10 +333,16 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   switch (info.menuItemId) {
     case MENU.HIGHLIGHT:
       return startHighlight(info, tab);
+    case MENU.HIGHLIGHT_DIRECT:
+      return startHighlight(info, tab, true);
     case MENU.SCREENSHOT:
       return startSnap(tab, { mode: MODE.SCREENSHOT });
+    case MENU.SCREENSHOT_DIRECT:
+      return startSnap(tab, { mode: MODE.SCREENSHOT, direct: true });
     case MENU.IMAGE:
       return startSnap(tab, { mode: MODE.IMAGE, srcUrl: info.srcUrl ?? "" });
+    case MENU.IMAGE_DIRECT:
+      return startSnap(tab, { mode: MODE.IMAGE, srcUrl: info.srcUrl ?? "", direct: true });
     case MENU.DASHBOARD:
       return openDashboard();
     default:
@@ -411,7 +437,7 @@ async function logAdded(event, source, suggestedCategory, link, { oneClick = fal
       await globalThis.SnapCal.googleAuth.api("/v1/me/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(record),
+        body: JSON.stringify(analytics.accountRecord(record)),
       });
     }
   } catch (error) {
@@ -1005,6 +1031,26 @@ async function handleGetFonts() {
   }
 }
 
+// Whether Gemini reads captures for the signed-in account; the server decides (preview list, key). Asked at
+// most every few minutes. Without it, captures are read on this computer, and nothing is sent.
+const AI_ACCESS_CACHE_MS = 5 * 60 * 1000;
+let aiAccess = { userId: "", at: 0, available: false };
+
+async function aiAvailable() {
+  const auth = globalThis.SnapCal.googleAuth;
+  const session = auth.configured() ? await auth.session() : null;
+  if (!session) return false;
+  if (aiAccess.userId === session.user.id && Date.now() - aiAccess.at < AI_ACCESS_CACHE_MS) return aiAccess.available;
+  try {
+    const state = await auth.api("/v1/ai/status");
+    aiAccess = { userId: session.user.id, at: Date.now(), available: state?.available === true };
+    return aiAccess.available;
+  } catch {
+    // The server can't say right now: this capture is read here, and the next one asks again.
+    return false;
+  }
+}
+
 /** @param {chrome.runtime.MessageSender} sender */
 async function handleCapture(sender) {
   return globalThis.SnapCal.captureSafety.capture(chrome.tabs, sender.tab);
@@ -1074,6 +1120,7 @@ const MESSAGE_HANDLERS = {
   GET_DIRECT_PREFERENCES: async () => ({
     preferences: (await chrome.storage.local.get("directPreferences")).directPreferences ?? {},
   }),
+  AI_AVAILABLE: async () => ({ available: await aiAvailable() }),
   AI_EXTRACT: async (message) => {
     if (
       message.consent !== true ||

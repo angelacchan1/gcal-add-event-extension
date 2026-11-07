@@ -64,6 +64,8 @@ const test = base.extend({
               const recovery = (state.recovery ??= window.SnapCal.recoveryStore.createStore(
                 window.chrome.storage.local
               ));
+              // Gemini is available unless a test turns it off (then the built-in reader reads captures).
+              if (message.type === "AI_AVAILABLE") return { ok: true, available: window.__aiAvailable !== false };
               if (message.type === "AI_EXTRACT") {
                 // Provider stand-in: tests verify consent/routing, not Gemini accuracy.
                 const drafts =

@@ -311,43 +311,129 @@
     document.documentElement.append(host);
     extractionIndicator = { close: () => host.remove() };
   }
-  async function parseText(text, { single = false } = {}) {
-    if (typeof text !== "string" || !text.trim() || text.length > 20000)
-      throw new Error(
-        "Choose between 1 and 20,000 characters for Gemini. Shorten the selection or split the document."
-      );
-    const source = text.trim();
+  // Gemini returns at most this many events, so a longer list (a whole syllabus) is read here instead.
+  const GEMINI_MAX_EVENTS = 20;
+  const READ_HERE = "so this was read on this computer. Check the details.";
+
+  /**
+   * Asks Gemini (through the server) to read the text, when Gemini is available for the signed-in account.
+   * @param {string} text
+   * @returns {Promise<{ events: any[] | null, notice: string }>} `events` is null when the built-in reader
+   *   should read it instead; `notice` then says why, when Gemini was tried and couldn't help.
+   */
+  async function extractWithGemini(text) {
+    const source = String(text ?? "").trim();
+    // Without sign-in or AI access for this account, nothing is sent; longer sources are read here too.
+    if (!source || source.length > 20000) return { events: null, notice: "" };
+    const access = await send({ type: "AI_AVAILABLE" }).catch(() => null);
+    if (!access?.available) return { events: null, notice: "" };
     let pending = pendingExtractions.get(source);
     if (!pending) {
-      if (pendingExtractions.size >= 5) throw new Error("Extraction is busy. Wait for a current request to finish.");
+      if (pendingExtractions.size >= 5) return { events: null, notice: `Gemini is busy, ${READ_HERE}` };
       showExtractionIndicator();
-      pending = send({ type: "AI_EXTRACT", text: source, consent: true }).finally(() => {
-        pendingExtractions.delete(source);
-        if (!pendingExtractions.size) {
-          extractionIndicator?.close();
-          extractionIndicator = null;
-        }
-      });
+      pending = send({ type: "AI_EXTRACT", text: source, consent: true })
+        .catch((error) => ({ ok: false, error: error.message }))
+        .finally(() => {
+          pendingExtractions.delete(source);
+          if (!pendingExtractions.size) {
+            extractionIndicator?.close();
+            extractionIndicator = null;
+          }
+        });
       pendingExtractions.set(source, pending);
     }
     const response = await pending;
-    if (!response?.ok) throw failure(response, "Gemini could not extract this event. Nothing was saved.");
+    if (!response?.ok) {
+      console.warn("[GCal Add Event] Gemini couldn't read this:", response?.error);
+      return { events: null, notice: `Gemini wasn't available, ${READ_HERE}` };
+    }
     const plan = response.plan;
-    if (!plan || !Array.isArray(plan.events) || !Array.isArray(plan.questions))
-      throw new Error("Gemini returned an invalid proposal. Nothing was saved.");
-    if (plan.questions.length) throw new Error(`Gemini needs clarification: ${plan.questions.join(" ")}`);
-    if (!plan.events.length)
-      throw new Error("Gemini could not find an event. Include its title and date, then try again.");
-    if (plan.events.some((event) => !calendarUrl.canOpenDirectly(event)))
-      throw new Error("Gemini could not confirm every event's title and date. Clarify the source and try again.");
-    if (single && plan.events.length !== 1)
-      throw new Error("The source contains multiple events. Select one event and try again.");
-    return plan.events.map((event) => ({
-      ...event,
-      aiExtracted: true,
-      endTimeUnknown: event.endTimeUnknown === true || (!event.allDay && !event.endTime),
-      checks: (event.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")),
-    }));
+    const questions = Array.isArray(plan?.questions) ? plan.questions.filter((q) => typeof q === "string") : [];
+    const asked = questions.length ? `Gemini asked: ${questions.join(" ")}` : "";
+    // Events without a title or a date are left out; the rest are kept, each with its own warnings.
+    const usable = Array.isArray(plan?.events) ? plan.events.filter((event) => calendarUrl.canOpenDirectly(event)) : [];
+    if (!usable.length)
+      return {
+        events: null,
+        notice: asked
+          ? `${asked} This was read on this computer instead. Check the details.`
+          : `Gemini didn't find an event, ${READ_HERE}`,
+      };
+    const left = plan.events.length - usable.length;
+    const notes = [
+      ...(asked ? [{ field: "reader", message: asked }] : []),
+      ...(left ? [{ field: "reader", message: `Gemini left out ${left} without a title or date.` }] : []),
+    ];
+    const events = usable.map((event) => {
+      const draft = {
+        ...event,
+        aiExtracted: true,
+        checks: [...(event.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")), ...notes],
+      };
+      // A missing end time gets the default length below, so nothing is left flagged as unknown.
+      delete draft.endTimeUnknown;
+      return draft;
+    });
+    return { events, notice: "" };
+  }
+
+  /** A length as the card says it: "1 hour", "2 hours", "45 minutes". */
+  const durationLabel = (minutes) =>
+    minutes % 60 ? `${minutes} minutes` : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
+
+  /**
+   * Gives a timed event without an end time the default length (Settings → Default duration, 1 hour unless
+   * changed), and says so on the card, where the end can be changed before adding.
+   * @param {any[]} drafts
+   * @param {any} locale the saved locale settings
+   */
+  function fillMissingEnds(drafts, locale) {
+    const prefs = global.SnapCal.localePreferences;
+    const minutes = prefs ? prefs.sanitize(locale).duration : 60;
+    const note = { field: "endTime", message: `No end time was given, so it's set to ${durationLabel(minutes)}.` };
+    const flagged = drafts.map((draft) =>
+      draft.durationAssumed === true || (!draft.allDay && draft.startTime && !draft.endTime)
+        ? { ...draft, durationAssumed: true, checks: [...(draft.checks ?? []), note] }
+        : draft
+    );
+    return prefs ? prefs.apply(flagged, locale) : flagged;
+  }
+
+  /**
+   * Gemini's reading of the text, with end times filled in, or null events when the built-in reader
+   * should read it (see extractWithGemini).
+   * @param {string} text
+   */
+  async function readWithGemini(text) {
+    const ai = await extractWithGemini(text);
+    if (!ai.events) return ai;
+    return { events: fillMissingEnds(ai.events, (await calendarStatus()).locale), notice: "" };
+  }
+
+  /**
+   * The events in some text. Gemini reads it when it's available for the signed-in account; otherwise, and
+   * whenever Gemini can't help, the built-in reader reads it on this computer, so capturing works for
+   * everyone. Gemini's events are marked `aiExtracted`.
+   * @param {string} text
+   * @param {{ single?: boolean, localText?: string }} [options] `single`: one event (built-in reader only);
+   *   `localText`: what the built-in reader reads, when it should see more than Gemini does
+   */
+  async function parseText(text, { single = false, localText = text } = {}) {
+    const ai = single ? { events: null, notice: "" } : await readWithGemini(text);
+    if (ai.events) return ai.events;
+    const status = await calendarStatus();
+    const prefs = global.SnapCal.localePreferences;
+    const parser = global.SnapCal.eventParser;
+    const read = (value) => (single ? [parser.parseEvent(value)] : parser.parseEvents(value));
+    const order = status.locale?.dateOrder || "auto";
+    const found = prefs
+      ? global.SnapCal.dateParser.withDateOrder(order, () => read(prefs.normalizeDates(localText, order)))
+      : read(localText);
+    const note = ai.notice ? [{ field: "reader", message: ai.notice }] : [];
+    return fillMissingEnds(
+      found.map((draft) => (note.length ? { ...draft, checks: [...(draft.checks ?? []), ...note] } : draft)),
+      status.locale
+    );
   }
 
   const saveDraft = (id, events, source) => send({ type: "DRAFT_SAVE", id, events, source });
@@ -366,6 +452,8 @@
     readTextInImage,
     loadFonts,
     parseText,
+    readWithGemini,
+    GEMINI_MAX_EVENTS,
     saveDraft,
     completeDraft,
   };

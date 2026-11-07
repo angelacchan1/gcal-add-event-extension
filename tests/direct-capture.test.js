@@ -10,11 +10,19 @@ const script = fs.readFileSync(require.resolve("../src/content/main.js"), "utf8"
  * Runs a capture on a pretend page with Settings → After a capture set to `after`.
  * @param {object} draft what the parser finds
  * @param {{ after?: "card"|"open"|"save", connected?: boolean, fail?: boolean, duplicate?: boolean,
- *   travel?: { autoOn: boolean, minutes: number } }} [options]
+ *   travel?: { autoOn: boolean, minutes: number }, direct?: boolean }} [options]
+ *   `direct`: right-click → "… straight to Google Calendar"
  */
 async function capture(
   draft,
-  { after = "open", connected = false, fail = false, duplicate = false, travel = { autoOn: false, minutes: 15 } } = {}
+  {
+    after = "open",
+    connected = false,
+    fail = false,
+    duplicate = false,
+    travel = { autoOn: false, minutes: 15 },
+    direct = false,
+  } = {}
 ) {
   const calls = { sent: 0, cards: 0, messages: [], toasts: [], options: null, events: null };
   let done;
@@ -22,7 +30,7 @@ async function capture(
     done = resolve;
   });
   const SnapCal = {
-    pendingRequest: { mode: "highlight", fromFrame: true, selectionText: "Event" },
+    pendingRequest: { mode: "highlight", fromFrame: true, selectionText: "Event", direct },
     calendarUrl,
     travel: { looksOffCampus: (location) => /street|avenue|\d+ /i.test(location) },
     eventParser: { parseEvents: () => [draft], looksLikeEvent },
@@ -173,4 +181,24 @@ test("Save straight away on a duplicate asks before adding a second copy", async
   assert.equal(result.sent, 0);
   assert.equal(result.cards, 0);
   assert.match(result.messages[0], /already added/);
+});
+
+test("straight to Google Calendar saves with Undo when Calendar is connected, even when Settings shows the card", async () => {
+  const result = await capture(meeting, { after: "card", connected: true, direct: true });
+  assert.equal(result.cards, 0);
+  assert.equal(result.sent, 1);
+  assert.equal(result.options.saveOnly, true);
+  assert.match(result.toasts[0], /Added to Google Calendar/);
+});
+test("straight to Google Calendar opens a filled-in Calendar tab when Calendar isn't connected", async () => {
+  const result = await capture(meeting, { after: "card", connected: false, direct: true });
+  assert.equal(result.cards, 0);
+  assert.equal(result.sent, 1);
+  assert.equal(result.options.openOnly, true);
+});
+test("straight to Google Calendar without a date says to use the card instead", async () => {
+  const result = await capture({ ...meeting, date: "" }, { after: "card", direct: true });
+  assert.equal(result.cards, 0);
+  assert.equal(result.sent, 0);
+  assert.match(result.messages[0], /without “straight”/);
 });
