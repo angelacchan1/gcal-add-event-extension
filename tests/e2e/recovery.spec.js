@@ -16,9 +16,10 @@ test("a closed draft is recoverable on another page and can be deleted", async (
   await noOverflow(page);
 });
 
-test("review actions distinguish opening from saving and identify the connected destination", async ({ page }) => {
+test("one Add to Calendar action, with a line that says whether it opens or saves and where", async ({ page }) => {
   await page.goto("/src/import/import.html?practice=1");
-  await expect(page.getByRole("button", { name: "Open in Calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
+  await expect(page.locator(".destination").filter({ visible: true })).toContainText(/before saving/i);
   await page.evaluate(() => {
     window.__mock.connected = true;
   });
@@ -26,7 +27,7 @@ test("review actions distinguish opening from saving and identify the connected 
   await page.locator("#tab-text").click();
   await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
   await page.getByRole("button", { name: "Find the event" }).click();
-  await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
   await expect(page.getByText("Save to tester@example.com. Calendar: My calendar.", { exact: true })).toBeVisible();
   await noOverflow(page);
 });
@@ -37,7 +38,7 @@ test("field validation is associated and a blank title cannot save", async ({ pa
   await title.fill("");
   await expect(title).toHaveAttribute("aria-invalid", "true");
   await expect(title).toHaveAttribute("aria-describedby", "snapcal-validation");
-  await page.getByRole("button", { name: "Open in Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
   await expect(page.getByText("Add an event title and valid date first.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.__mock.messages.some((m) => m.type === "OPEN_CALENDAR"))).toBe(false);
 });

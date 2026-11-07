@@ -9,10 +9,12 @@
 body.ui {
   --glass: color-mix(in srgb, var(--surface) 76%, transparent);
   min-height: 100vh;
+  /* A soft blue wash that deepens down the page, so white cards and buttons stand apart from the
+     background all the way down, not just at the top. */
   background:
-    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 60%),
-    radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, var(--brand-solid) 5%, transparent), transparent 60%),
-    var(--bg);
+    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 60%),
+    radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, var(--brand-solid) 6%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg), color-mix(in srgb, var(--brand) 6%, var(--bg))) var(--bg);
 }
 .ui-main {
   width: min(860px, calc(100% - 32px));
@@ -676,4 +678,11 @@ a.row-link:hover .row-chevron {
 }
 .ui .button.primary:hover {
   background: light-dark(#1967d2, #aecbfa);
+}
+
+/* Buttons inside a settings row match the row's dropdowns (38px) instead of standing taller than them. */
+.ui .row > .button,
+.ui .row > .row-actions > .button {
+  min-height: 38px;
+  padding: 7px 16px;
 }

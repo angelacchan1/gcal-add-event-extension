@@ -6,7 +6,8 @@
  *
  * The bar is the same on every page and is drawn complete in its first frame, so moving between pages
  * doesn't flicker:
- *  - Search (⌘K / Ctrl+K): every page and action, plus whatever the page adds with registerCommands().
+ *  - Search (⌘K / Ctrl+K): every page and action, whatever the page adds with registerCommands(), and,
+ *    once you type, your own saved events and unfinished drafts (read from this device).
  *  - The account: Sign in and Sign up, or a round initial that opens a menu. It starts from the account
  *    the bar last showed (kept on this device) and is corrected once the sign-in is read. A page with its
  *    own sign-in code (marked data-app-nav-account, the home page) gets the same controls, which press its
@@ -106,6 +107,52 @@
       .map((entry) => entry.command);
   }
 
+  /**
+   * The user's own events as search results: confirmed saves open Save history filtered to that event, and
+   * unfinished drafts reopen in the card. Titles stay on this device; this only reads local storage.
+   * @param {{ drafts?: any[], receipts?: any[] }} state the RECOVERY_LIST answer
+   * @returns {Array<{ label: string, keywords: string, path: string, group: string }>}
+   */
+  function eventCommands(state) {
+    const title = (event) =>
+      String(event?.title ?? "")
+        .trim()
+        .slice(0, 120);
+    const dateWords = (event) => {
+      const date = String(event?.date ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
+      const month = new Date(`${date}T12:00:00`).toLocaleString("en-US", { month: "long" });
+      return `${date} ${month} ${month.slice(0, 3)}`;
+    };
+    const seen = new Set();
+    const results = [];
+    for (const receipt of [...(state?.receipts ?? [])].sort((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
+      if (receipt?.undone) continue;
+      for (const event of receipt?.events ?? []) {
+        const label = title(event);
+        const key = `${label.toLowerCase()}|${event?.date ?? ""}`;
+        if (!label || seen.has(key)) continue;
+        seen.add(key);
+        results.push({
+          label,
+          keywords: `event saved added ${dateWords(event)} ${event?.location ?? ""}`.trim(),
+          path: `src/workspace/workspace.html?q=${encodeURIComponent(label)}#receipts`,
+          group: receipt.mode === "saved" ? "Saved event" : "Opened in Calendar",
+        });
+      }
+    }
+    for (const draft of [...(state?.drafts ?? [])].sort((a, b) => (b.at ?? 0) - (a.at ?? 0))) {
+      const label = title(draft?.events?.[0]) || "Untitled draft";
+      results.push({
+        label,
+        keywords: `draft unfinished ${dateWords(draft?.events?.[0])}`.trim(),
+        path: `src/import/import.html?draft=${encodeURIComponent(String(draft?.id ?? ""))}`,
+        group: "Unfinished draft",
+      });
+    }
+    return results;
+  }
+
   // ---------- Building the bar ----------
 
   /**
@@ -151,7 +198,7 @@
       {
         type: "button",
         className: "app-nav-search",
-        "aria-label": "Search pages and actions",
+        "aria-label": "Search your events and pages",
         "aria-keyshortcuts": isMac ? "Meta+K" : "Control+K",
         title: `Search (${isMac ? "⌘K" : "Ctrl+K"})`,
       },
@@ -271,7 +318,18 @@
   function registerCommands(provider) {
     providers.push(provider);
   }
-  function allCommands() {
+  /** The user's events, read when search opens (empty until the answer arrives, or outside the extension). */
+  let yourEvents = [];
+  async function loadYourEvents() {
+    try {
+      const response = await global.chrome?.runtime?.sendMessage?.({ type: "RECOVERY_LIST" });
+      yourEvents = response?.ok ? eventCommands(response) : [];
+    } catch {
+      yourEvents = [];
+    }
+    if (palette?.dialog.open && palette.input.value.trim()) renderPalette();
+  }
+  function allCommands(query = "") {
     const own = providers.flatMap((provider) => {
       try {
         return provider() ?? [];
@@ -283,9 +341,12 @@
       ...command,
       href: url(command.path),
     }));
+    // Your events show up once you type, so an empty search still reads as a menu of places.
+    const events = query.trim() ? yourEvents.map((command) => ({ ...command, href: url(command.path) })) : [];
     return [
       ...own.map((command) => ({ ...command, group: "On this page" })),
       ...places.map((command) => ({ ...command, group: "Go to" })),
+      ...events,
     ];
   }
 
@@ -299,12 +360,12 @@
       make("input", {
         type: "text",
         className: "app-palette-input",
-        placeholder: "Search pages and actions",
+        placeholder: "Search your events, drafts, and pages",
         role: "combobox",
         "aria-expanded": "true",
         "aria-controls": "app-palette-list",
         "aria-autocomplete": "list",
-        "aria-label": "Search pages and actions",
+        "aria-label": "Search your events and pages",
         autocomplete: "off",
         spellcheck: false,
       })
@@ -316,7 +377,7 @@
       "aria-label": "Results",
     });
     const empty = make("p", { className: "app-palette-empty", hidden: true }, [
-      "No matches. Try “add”, “drafts”, or “settings”.",
+      "No matches. Try an event name, “drafts”, or “settings”.",
     ]);
     const hint = make("p", { className: "app-palette-hint", "aria-hidden": "true" }, [
       "↑ ↓ to move · Enter to open · Esc to close",
@@ -353,7 +414,9 @@
     } else palette.input.removeAttribute("aria-activedescendant");
   }
   function renderPalette() {
-    const results = matchCommands(palette.input.value, allCommands());
+    const query = palette.input.value;
+    // Best name match first; on a tie, pages and actions come before your events.
+    const results = matchCommands(query, allCommands(query)).slice(0, 30);
     palette.results = results;
     palette.list.replaceChildren(
       ...results.map((command, index) => {
@@ -388,6 +451,7 @@
     renderPalette();
     palette.dialog.showModal();
     palette.input.focus();
+    loadYourEvents();
   }
 
   // ---------- The account ----------
@@ -743,6 +807,7 @@
     loginOptions,
     notify: (message) => mounted && toast(mounted, message),
     matchCommands,
+    eventCommands,
     refresh,
     registerCommands,
     registerAccountItems,

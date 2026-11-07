@@ -280,7 +280,7 @@ test("connected Calendar keeps direct save and Calendar editing visible together
   await compose(page);
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Save to Calendar", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit in Google Calendar", exact: true })).toBeVisible();
 });
 
@@ -294,7 +294,7 @@ test("an AI event without an end time gets 1 hour, says so, and can still be add
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
   await expect(page.getByLabel("End time", { exact: true })).toHaveValue("15:00");
   await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Open in Calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.__mock.messages.some((message) => message.type === "OPEN_CALENDAR")))
     .toBe(true);

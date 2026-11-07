@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.10.7 — 2026-11-03
+## 0.10.9 — 2026-11-07
 
 - Capturing works for everyone again. Gemini reads captures only for accounts with AI preview access; for everyone
   else (signed out, or not on the preview list), the built-in reader reads them on this computer, and nothing is
@@ -20,6 +20,25 @@
 - "✓ Saved" stays up long enough to see again.
 - The store listing, privacy page, Welcome, the website, and the extension's description say capture needs no
   sign-in, and that only AI preview accounts send text to Gemini. The AI panel's "Use local import instead" is back.
+- Navigation no longer restores credentials during sign-out; outdated account reads cannot overwrite the current state.
+- Imported recurring events can be shared as .ics files with repeats and exclusions preserved and private notes excluded.
+
+## 0.10.8 — 2026-11-05
+
+- Google sign-in and one-click Calendar now work in the Chrome Web Store version (its own OAuth client).
+
+## 0.10.7 — 2026-11-05
+
+- The event card's main button is now "Add to Calendar" in both modes. The line beside it says whether it saves or
+  opens a Calendar tab.
+- Typing in the event card on Discord and other chat sites stays in the card instead of jumping to the site's
+  message box.
+- Search (⌘K / Ctrl+K) also finds events you added and unfinished drafts, and its label is no longer cut off.
+- Saved work: the section switcher glides to each section, stays in view while scrolling, and marks the section you
+  picked.
+- Calendar / List and List / Cards toggles match the page tabs; dropdown arrows sit further from the edge; settings
+  row buttons match the dropdowns' height; a soft background wash makes white cards and buttons easier to see.
+- A timing-sensitive browser test now records button states instead of racing a 200ms success message.
 
 ## 0.10.6 — 2026-11-02
 

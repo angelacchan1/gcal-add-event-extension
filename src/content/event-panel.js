@@ -724,6 +724,9 @@
 
       const host = global.SnapCal.dom.uiHost(HOST_ID);
       const root = host.attachShadow({ mode: "closed" });
+      // Over a web page, keep typing inside the card. Chat sites like Discord listen for keys on the page and
+      // move focus to their own message box when the key didn't come from one of their inputs.
+      if (!container) global.SnapCal.dom.keepKeysInside(host);
 
       const fields = {
         title: el("input", {
@@ -1253,7 +1256,8 @@
         );
         // "No event found" already says what's missing, until the user starts filling in the card.
         checksList.hidden = warnings.length === 0 || (noEventFound && editedFields.size === 0);
-        submitButton.textContent = oneClick ? "Save to Calendar" : "Open in Calendar";
+        // One name for the main action; the line beside it says whether it saves or opens a Calendar tab.
+        submitButton.textContent = "Add to Calendar";
         const fieldsWithWarnings = new Set(warnings.map((warning) => warning.field));
         fields.title.setAttribute("aria-invalid", String(fieldsWithWarnings.has("title")));
         fields.date.setAttribute("aria-invalid", String(fieldsWithWarnings.has("date") && !fields.date.value));

@@ -155,8 +155,9 @@
   position: relative;
   display: inline-flex;
 }
+/* Room for the widest shortcut ("Ctrl K"), so the word Search is never cut off. */
 .app-nav-search-pill .app-nav-search {
-  padding-right: 52px;
+  padding-right: 64px;
 }
 .app-nav-search-pill kbd {
   position: absolute;

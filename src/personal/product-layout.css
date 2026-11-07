@@ -35,15 +35,10 @@
     width 200ms ease,
     height 200ms ease;
 }
-.planner-layout-toggle,
 .history-filter-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-.planner-layout-toggle [aria-pressed="true"] {
-  background: var(--brand-solid);
-  color: #fff;
 }
 .history-filter-chips[hidden] {
   display: none;

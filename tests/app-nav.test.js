@@ -2,7 +2,7 @@ const { test, describe } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { currentPage, matchCommands, PAGES, COMMANDS } = require("../src/ui/app-nav.js");
+const { currentPage, matchCommands, eventCommands, PAGES, COMMANDS } = require("../src/ui/app-nav.js");
 
 const ROOT = path.join(__dirname, "..");
 /** Every full page the extension opens in a tab (the popup is its own small window). */
@@ -108,6 +108,66 @@ describe("search (⌘K)", () => {
       { label: "My dashboard" },
     ]).map((command) => command.label);
     assert.deepEqual(labels, ["My dashboard", "Settings"]);
+  });
+});
+
+describe("search finds your own events", () => {
+  const state = {
+    receipts: [
+      {
+        mode: "saved",
+        at: 2,
+        events: [{ title: "Club fair", date: "2026-11-13", location: "Ho Plaza" }],
+      },
+      {
+        mode: "tab",
+        at: 1,
+        events: [
+          { title: "Club fair", date: "2026-11-13" },
+          { title: "Bake sale", date: "" },
+        ],
+      },
+      { mode: "saved", at: 3, undone: true, events: [{ title: "Cancelled talk", date: "2026-11-20" }] },
+    ],
+    drafts: [
+      { id: "d 1", at: 5, events: [{ title: "Midterm review", date: "2026-12-01" }] },
+      { id: "d2", events: [] },
+    ],
+  };
+  const commands = eventCommands(state);
+
+  test("lists each saved event once, skips undone saves, and adds drafts", () => {
+    assert.deepEqual(
+      commands.map((command) => [command.label, command.group]),
+      [
+        ["Club fair", "Saved event"],
+        ["Bake sale", "Opened in Calendar"],
+        ["Midterm review", "Unfinished draft"],
+        ["Untitled draft", "Unfinished draft"],
+      ]
+    );
+  });
+
+  test("a saved event opens Save history filtered to it, and a draft reopens in the card", () => {
+    assert.equal(commands[0].path, "src/workspace/workspace.html?q=Club%20fair#receipts");
+    assert.equal(commands[2].path, "src/import/import.html?draft=d%201");
+    for (const command of commands) {
+      const file = command.path.replace(/[#?].*$/, "");
+      assert.ok(fs.existsSync(path.join(ROOT, file)), file);
+    }
+  });
+
+  test("events match by name, month, or place", () => {
+    const first = (query) => matchCommands(query, commands)[0]?.label;
+    assert.equal(first("club"), "Club fair");
+    assert.equal(first("november"), "Club fair");
+    assert.equal(first("dec"), "Midterm review");
+    assert.equal(first("plaza"), "Club fair");
+  });
+
+  test("bad or missing storage gives no results instead of throwing", () => {
+    assert.deepEqual(eventCommands(undefined), []);
+    assert.deepEqual(eventCommands({ receipts: [{ events: [{ title: "  " }] }] }), []);
   });
 });
 
