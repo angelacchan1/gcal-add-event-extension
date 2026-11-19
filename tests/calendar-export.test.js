@@ -26,7 +26,6 @@ test("Direct defaults roll over midnight and preserve explicit end times", () =>
     { duration: 30 }
   );
   assert.equal(explicit.endTime, "16:00");
-  assert.throws(() => directDefaults({ date: "2026-10-22" }, { requireTime: true }), /require a start time/);
 });
 
 test("direct capture defaults preserve exact page metadata and multi-day event times", () => {

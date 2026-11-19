@@ -43,9 +43,7 @@
   const names = { image: "Image import", highlight: "Highlighted text", click: "Screenshot capture" };
   const isDirect = () => mode !== "image" && direct.checked;
   const lastStep = () => (isDirect() ? 2 : 3);
-  const reduced = () =>
-    matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    document.documentElement.classList.contains("motion-reduced");
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   function pause(freezeAnimations = true) {
     clearInterval(timer);
     timer = null;
@@ -234,7 +232,6 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
   });
-  document.addEventListener("motionpreference", () => pause());
   matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => pause());
   direct.addEventListener("change", () => {
     step = 0;

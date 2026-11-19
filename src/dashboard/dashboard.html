@@ -47,7 +47,6 @@
         <p id="gate-error" class="form-error" role="alert" hidden></p>
         <button id="gate-submit" class="button primary block" type="submit">Unlock</button>
         <button id="forgot-button" class="link-button" type="button" hidden>Forgot the passcode?</button>
-        <p class="fine-print">Only admins need this. People using the extension never sign in.</p>
       </form>
     </main>
 
@@ -222,7 +221,8 @@
           <p id="overview-headline" class="analytics-headline overview-headline" aria-live="polite"></p>
           <div class="admin-metrics" aria-label="Event metrics">
             <div class="metric">
-              <p class="kpi-label">Events added</p>
+              <p class="kpi-label">Events sent</p>
+              <p class="muted small">Opened in Calendar or saved directly; opening does not confirm saving.</p>
               <p class="stat-value numeric" id="total-number" aria-live="polite">0</p>
               <p class="stat-foot" id="total-foot"></p>
             </div>
@@ -232,7 +232,7 @@
           <div class="admin-analysis">
             <section class="admin-trend" aria-labelledby="overview-trend-title">
               <div class="card-head">
-                <h3 id="overview-trend-title" class="subsection-title">Events added per day</h3>
+                <h3 id="overview-trend-title" class="subsection-title">Events sent per day</h3>
                 <p class="muted small" id="trend-caption"></p>
               </div>
               <div id="trend-chart" class="chart"></div>
@@ -270,7 +270,8 @@
               <p class="label-pill"><span class="pulse" aria-hidden="true"></span>Users · live</p>
               <h2 class="panel-title section-title">Who's <span class="gradient-text">using</span> it.</h2>
               <p class="muted">
-                Counted anonymously by the usage server. Active means the extension was used that day.
+                Counts reporting browser installations, not unique people. Reporting can be disabled. Active means the
+                extension was used that UTC day.
               </p>
             </div>
             <button id="users-refresh" class="button secondary small" type="button" hidden>Refresh</button>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Saved work & privacy · GCal Add Event</title>
+    <title>Drafts &amp; History · GCal Add Event</title>
     <link rel="icon" type="image/svg+xml" href="../../icons/logo.svg?v=3" />
     <link rel="icon" href="../../icons/icon-32.png?v=3" />
     <script src="../lib/settings.js"></script>
@@ -27,17 +27,16 @@
       <header class="hero">
         <p class="kicker page-kicker">On this device</p>
         <h1 class="page-title">
-          Saved work
-          <span class="accent">&amp; privacy.</span>
+          Drafts
+          <span class="accent">&amp; History.</span>
         </h1>
         <p class="lead page-lead">
           Drafts you haven't finished, what you've saved, and what this extension keeps on your computer.
         </p>
         <div class="hero-actions"><a class="button primary" href="../import/import.html">Add event</a></div>
       </header>
-      <nav class="section-nav glass-tabs" aria-label="Saved work sections">
-        <a href="#drafts">Drafts</a><a href="#batches">Batches</a><a href="#receipts">Save history</a
-        ><a href="#privacy">Privacy &amp; data</a>
+      <nav class="section-nav glass-tabs" aria-label="Drafts &amp; History sections">
+        <a href="#drafts">Drafts</a><a href="#batches">Batches</a><a href="#receipts">Save History</a>
       </nav>
       <p id="status" class="notice-line" role="status" aria-live="polite">Loading saved work…</p>
       <p id="error" class="notice-line error" role="alert" hidden></p>
@@ -61,77 +60,6 @@
           tab is not proof of saving.
         </p>
         <div id="receipt-list" class="card"></div>
-      </section>
-      <section id="privacy" class="group" aria-labelledby="privacy-title">
-        <h2 id="privacy-title" class="section-title">Privacy &amp; data</h2>
-        <div class="card">
-          <div class="row">
-            <div class="row-main">
-              <strong id="analytics-label">Anonymous usage analytics</strong>
-              <p id="analytics-hint" class="muted">
-                Feature counts, version, device type, and a random install ID. Server activity is kept for 90 days.
-              </p>
-            </div>
-            <label class="switch"
-              ><input
-                id="analytics"
-                type="checkbox"
-                role="switch"
-                aria-labelledby="analytics-label"
-                aria-describedby="analytics-hint" /><span></span
-            ></label>
-          </div>
-          <div class="row">
-            <div class="row-main">
-              <strong id="drafts-label">Recover unfinished drafts</strong>
-              <p id="drafts-hint" class="muted">
-                Titles, dates, and notes are kept in this Chrome profile for up to 7 days.
-              </p>
-            </div>
-            <label class="switch"
-              ><input
-                id="draft-saving"
-                type="checkbox"
-                role="switch"
-                aria-labelledby="drafts-label"
-                aria-describedby="drafts-hint" /><span></span
-            ></label>
-          </div>
-          <div class="row">
-            <div class="row-main">
-              <strong>Google Calendar access</strong>
-              <p class="muted">Disconnect one-click saving here, or revoke the extension's access at Google.</p>
-            </div>
-            <div class="row-actions">
-              <button id="disconnect" class="button ghost" type="button">Disconnect Calendar</button
-              ><a class="button ghost" href="https://myaccount.google.com/connections" target="_blank" rel="noopener"
-                >Revoke at Google</a
-              >
-            </div>
-          </div>
-        </div>
-        <p class="group-note danger-note">
-          Save journals and receipts stay on this computer for recovery and Undo even when draft recovery is off.
-        </p>
-        <div class="card">
-          <details class="row-stack delete-local">
-            <summary>Delete local data</summary>
-            <p class="muted">
-              This removes local drafts, receipts, batch recovery, analytics history, learned categories, and templates.
-              It doesn't delete Google Calendar events or signed-in dashboard data.
-            </p>
-            <label class="consent"
-              ><input id="delete-consent" type="checkbox" /> I understand local recovery and Undo will no longer be
-              available.</label
-            >
-            <div><button id="delete-local" class="button danger" type="button" disabled>Delete local data</button></div>
-          </details>
-        </div>
-        <p class="links-line">
-          <a class="text-link" href="../personal/personal.html#planner">Signed-in dashboard data</a
-          ><a class="text-link" href="../../site/privacy.html">Privacy policy</a
-          ><a class="text-link" href="../settings/settings.html">Calendar &amp; date preferences</a>
-        </p>
       </section>
       <dialog id="editor" class="sheet" aria-labelledby="edit-heading">
         <form id="edit-form" novalidate>

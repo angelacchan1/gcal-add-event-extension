@@ -85,8 +85,11 @@
       warn("startTime", "No start time, so it will be added as an all-day event.");
       allDay = true;
     } else if (date && !allDay && !endTime) {
-      warn("endTime", "No end time, so it will be 1 hour long.");
-      ({ date: endDate, time: endTime } = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES));
+      if (event?.aiExtracted) warn("endTime", "No end time was provided. Choose an end time before saving.");
+      else {
+        warn("endTime", "No end time, so it will be 1 hour long.");
+        ({ date: endDate, time: endTime } = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES));
+      }
     }
     if (allDay) {
       startTime = "";
@@ -94,7 +97,9 @@
     }
 
     if (date) {
-      const endsBeforeStart = allDay ? endDate < date : `${endDate}T${endTime}` <= `${date}T${startTime}`;
+      const endsBeforeStart = allDay
+        ? endDate < date
+        : Boolean(endTime) && `${endDate}T${endTime}` <= `${date}T${startTime}`;
       if (endsBeforeStart) {
         if (allDay) {
           warn("endDate", "The end date is before the start, so it will be a one-day event.");
@@ -165,7 +170,10 @@
    * @returns {EventDraft}
    */
   function prepareEvent(event) {
-    return review(event).event;
+    const ready = review(event).event;
+    if (event?.aiExtracted && !ready.allDay && !ready.endTime)
+      throw new Error("No end time was provided. Choose an end time before saving.");
+    return ready;
   }
 
   /**
@@ -235,13 +243,38 @@
     return typeof event?.title === "string" && Boolean(event.title.trim()) && isRealDate(event.date);
   }
 
+  /** Missing extracted end times use an explicit product default, never a claimed source fact. */
+  function withDefaultEnd(event) {
+    if (
+      !event.aiExtracted ||
+      event.allDay ||
+      !isRealDate(event.date) ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(event.startTime || "") ||
+      event.endTime
+    )
+      return event;
+    const end = dateParser.shiftDateTime(event.date, event.startTime, 60);
+    return {
+      ...event,
+      endDate: end.date,
+      endTime: end.time,
+      durationAssumed: true,
+      checks: [
+        ...(event.checks || []),
+        {
+          field: "endTime",
+          message: "End time not provided. Using a one-hour default; change it if needed.",
+        },
+      ],
+    };
+  }
+
   function directDefaults(event, raw = {}) {
-    const duration = [15, 30, 60, 90, 120].includes(raw.duration) ? raw.duration : 60;
-    const result = { ...event };
-    if (!result.startTime && raw.requireTime === true)
-      throw new Error("Your preferences require a start time. Capture a time, or change it in Preferences on Home.");
+    const duration = [15, 30, 45, 60, 90, 120].includes(raw.duration) ? raw.duration : 60;
+    const result = { ...withDefaultEnd(event) };
     if (
       result.startTime &&
+      !result.endTime &&
       !result.aiExtracted &&
       !result.fromPage &&
       !dateParser.findTimeRange(result.details || "").end &&
@@ -262,6 +295,7 @@
     isCalendarUrl,
     canOpenDirectly,
     directDefaults,
+    withDefaultEnd,
     CALENDAR_BASE_URL,
   };
 

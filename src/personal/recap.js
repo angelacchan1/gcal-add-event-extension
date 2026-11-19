@@ -14,9 +14,7 @@
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
   const tooltip = charts.createTooltip($("tooltip"));
-  const reducedMotion = () =>
-    matchMedia("(prefers-reduced-motion: reduce)").matches ||
-    document.documentElement.classList.contains("motion-reduced");
+  const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const COUNT_UP_MS = 900;
   const IMAGE_WIDTH = 1080;
   const IMAGE_HEIGHT = 1350;

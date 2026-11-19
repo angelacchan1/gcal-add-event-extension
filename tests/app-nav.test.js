@@ -34,7 +34,7 @@ describe("app navigation", () => {
     assert.ok(!PAGES.some((page) => page.id === "home" || page.label === "Home"), "Home isn't repeated as a link");
     assert.deepEqual(
       PAGES.map((page) => page.label),
-      ["Add event", "My dashboard", "Saved work", "Settings", "Support", "Admin"]
+      ["Add event", "My dashboard", "Drafts & History", "Settings", "Support"]
     );
     for (const page of PAGES) {
       const file = page.href.replace(/^\//, "").replace(/#.*$/, "");
@@ -42,7 +42,7 @@ describe("app navigation", () => {
     }
     assert.deepEqual(
       PAGES.filter((page) => page.adminOnly).map((page) => page.id),
-      ["admin"]
+      []
     );
   });
 
@@ -93,7 +93,7 @@ describe("search (⌘K)", () => {
   test("finds things by name or by the words people use", () => {
     const first = (query) => matchCommands(query, COMMANDS)[0]?.label;
     assert.equal(first("settings"), "Settings");
-    assert.equal(first("drafts"), "Unfinished drafts");
+    assert.equal(first("drafts"), "Drafts & History");
     assert.equal(first("ics"), "Import an .ics file");
     assert.equal(first("photo"), "Add an event from an image");
     assert.equal(first("dark"), "Settings", "keywords count too");

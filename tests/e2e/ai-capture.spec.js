@@ -58,35 +58,27 @@ test("simultaneous identical extractions share one model request", async ({ page
   });
   expect(calls).toBe(1);
 });
-test("a failed Gemini capture is read on this computer instead, and the card says so", async ({ page }) => {
+test("a failed Gemini capture returns an error instead of local guesses", async ({ page }) => {
   await setup(page, true);
-  await expect.poll(() => page.evaluate(() => Array.isArray(window.__captureOutcome))).toBe(true);
-  const outcome = await page.evaluate(() => window.__captureOutcome);
-  expect(outcome.some((event) => event.aiExtracted)).toBe(false);
-  expect(outcome[0].checks.map((check) => check.message)).toContain(
-    "Gemini wasn't available, so this was read on this computer. Check the details."
-  );
+  await expect.poll(() => page.evaluate(() => window.__captureOutcome)).toBe("Gemini unavailable");
 });
 
-test("without AI access, captures are read on this computer and nothing is sent", async ({ page }) => {
+test("a denied Gemini request cannot fall back to the local reader", async ({ page }) => {
   await page.goto("/src/import/import.html#text");
   const result = await page.evaluate(async () => {
-    window.__aiAvailable = false;
-    const sent = [];
-    const original = window.chrome.runtime.sendMessage;
-    window.chrome.runtime.sendMessage = async (message) => {
-      sent.push(message.type);
-      return original(message);
-    };
-    const events = await window.SnapCal.calendarActions.parseText("Team meeting April 22, 2027 at 2 PM");
-    return { sent, events };
+    const send = window.chrome.runtime.sendMessage;
+    window.chrome.runtime.sendMessage = (message) =>
+      message.type === "AI_EXTRACT"
+        ? Promise.resolve({ ok: false, error: "Sign in for Gemini preview access." })
+        : send(message);
+    try {
+      await window.SnapCal.calendarActions.parseText("Meeting April 22 2027 at 2pm");
+      return "unexpected success";
+    } catch (error) {
+      return error.message;
+    }
   });
-  expect(result.sent).not.toContain("AI_EXTRACT");
-  expect(result.events[0].title).toMatch(/Team meeting/);
-  expect(result.events[0].endTime).toBe("15:00");
-  expect(result.events[0].checks.map((check) => check.message)).toEqual([
-    "No end time was given, so it's set to 1 hour.",
-  ]);
+  expect(result).toContain("Sign in");
 });
 
 test("Gemini loading stays visible during scrolling and disappears after failure", async ({ page }) => {
@@ -101,13 +93,13 @@ test("Gemini loading stays visible during scrolling and disappears after failure
     window.SnapCal.calendarActions.parseText("Another event awaiting extraction").catch(() => {});
   });
   await expect(page.locator("#gcal-ai-loading")).toBeAttached();
-  await expect(page.getByRole("status").filter({ hasText: "Extracting details with Gemini" })).toBeVisible();
-  const status = page.getByRole("status").filter({ hasText: "Extracting details with Gemini" });
+  await expect(page.getByRole("status").filter({ hasText: "Extracting details" })).toBeVisible();
+  const status = page.getByRole("status").filter({ hasText: "Extracting details" });
   const box = await status.boundingBox();
   expect(box.height).toBeGreaterThanOrEqual(80);
   expect(box.width).toBeGreaterThan(300);
   await page.evaluate(() => window.scrollTo(0, 1000));
-  await expect(page.getByRole("status").filter({ hasText: "Extracting details with Gemini" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Extracting details" })).toBeVisible();
   await page.evaluate(() => window.__finishExtraction({ ok: false, error: "Unavailable" }));
   await expect(page.locator("#gcal-ai-loading")).toHaveCount(0);
 });
@@ -116,7 +108,7 @@ test("webpage capture uses the prominent progress panel", async ({ page }, testI
   await page.goto("/src/import/import.html");
   await page.addScriptTag({ url: "/src/content/progress.js" });
   await page.evaluate(() =>
-    window.SnapCal.progress.showProgress("Extracting details with Gemini…", { loading: true, prominent: true })
+    window.SnapCal.progress.showProgress("Extracting details…", { loading: true, prominent: true })
   );
   const panel = page.locator("#snapcal-progress .pill");
   await expect(panel).toBeVisible();

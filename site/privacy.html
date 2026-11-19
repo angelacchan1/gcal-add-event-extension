@@ -29,19 +29,21 @@
 
     <main class="wrap doc" id="main">
       <h1>Privacy<span class="period">.</span></h1>
-      <p class="updated">Last updated October 20, 2026 · applies to version 0.10</p>
+      <p class="updated">Last updated November 19, 2026 · applies to version 0.10</p>
 
       <div class="summary">
         <p><strong>The short version.</strong></p>
         <p>
-          Capturing an event does not require an account: images and PDFs are read on your computer, and the event is
-          read there too. Dashboards require Google sign-in. If your Google account has AI preview access, starting a
-          capture or extraction sends its captured text through our server to Google Gemini; original images and files
-          are not uploaded. While signed in, event dates, categories, and capture methods are stored on the dashboard
-          server under your Google account ID (custom category names stay on your computer). If you turn on one-click
-          add, the extension talks to Google Calendar directly, from your browser. The separate anonymous usage count
-          can be turned off. Parsed drafts, save receipts and batch recovery now stay locally in this Chrome profile for
-          recovery; they can be deleted in Saved work & privacy. Images are not stored in recovery.
+          For Google accounts with AI preview access, selected text, cropped screenshots, images and PDFs are sent
+          through our server to Google Gemini for extraction. Everyone else's captures are read on this computer, by the
+          built-in reader and an on-device AI; nothing you capture is sent anywhere for that. After you install or
+          update the extension, the on-device AI downloads its model files (2.3 GB) once from Hugging Face by itself, on
+          computers that can run it; you can turn it off in Settings. While signed in, event dates, categories, and
+          capture methods are stored on the dashboard server under your Google account ID (custom category names stay on
+          your computer). If you turn on one-click add, the extension talks to Google Calendar directly, from your
+          browser. The separate anonymous usage count can be turned off. Parsed drafts, save receipts and batch recovery
+          now stay locally in this Chrome profile for recovery; they can be deleted in Settings → Privacy & Data. Images
+          are not stored in recovery.
         </p>
       </div>
 
@@ -51,15 +53,15 @@
         an import, or choosing Generate proposal, sends the captured or entered text, the selected task, today’s date,
         your time zone, numeric-date preference, and default event duration through our server to Google Gemini. There
         is no separate approval dialog. This may include event titles, locations, and any personal information present
-        in the text. Remove details you do not want to share before submitting. Without sign-in or preview access, or
-        when Gemini is unavailable, nothing is sent: the event is read on your computer.
+        in the text. Remove details you do not want to share before submitting. Without sign-in or preview access,
+        captures are read on this computer instead (see <a href="#on-device">On-device reading</a>). For preview
+        accounts, if Gemini fails, retry or clarify the source; no local reader substitutes a result.
       </p>
       <p>
-        PDF and image reading still happens on your computer; only the extracted text is sent when you start extraction.
-        Your Calendar access token, live Calendar contents, original files, and images are not sent to the AI provider.
-        AI proposes event details. By default, you review before adding. If you previously enabled automatic capture
-        saving, that preference still applies when you start extraction. Calendar-file imports keep their existing
-        review flow.
+        Selected images and PDFs are sent to Gemini as source media. Text sources are sent as text. Your Calendar access
+        token and live Calendar contents are not sent to the AI provider. AI proposes event details. By default, you
+        review before adding. If you previously enabled automatic capture saving, that preference still applies when you
+        start extraction. Calendar-file imports keep their existing review flow.
       </p>
       <p>
         We do not save AI prompts or proposals in our database. We keep your account ID, UTC date, and request count for
@@ -67,6 +69,25 @@
         disabled; Google’s processing and service data policies still apply. See
         <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Gemini API terms</a>. Drafts you
         open for review follow the existing local draft-recovery settings.
+      </p>
+      <h2 id="on-device">On-device reading</h2>
+      <p>
+        Without Gemini, the extension reads captures on this computer. Images are read with the bundled OCR engine, then
+        the text goes to the built-in reader. Neither sends anything anywhere.
+      </p>
+      <p>
+        The on-device AI is on by default. An AI model runs on this computer's graphics chip and reads each capture, and
+        the built-in reader checks its dates and times. After you install or update the extension, and when Chrome
+        starts if a download hasn't finished, the extension downloads the model files once, by itself: 2.3 GB for
+        Standard, or 6.9 GB if you choose Maximum accuracy. It doesn't when this computer can't run the model (no
+        WebGPU, or less than 8 GB of memory), and it waits while Chrome's data saver is on or the disk is nearly full.
+        The files come from
+        <a href="https://huggingface.co/mlc-ai" target="_blank" rel="noopener">Hugging Face</a>, a model-hosting
+        service. Like any download, Hugging Face receives your IP address and which files were requested, under its own
+        <a href="https://huggingface.co/privacy" target="_blank" rel="noopener">privacy policy</a>; it never receives
+        what you capture. The files stay in this Chrome profile until you remove them. To stop it, choose Off in
+        Settings → Reading events (which also stops a download in progress), then Remove downloads. The code that runs
+        the models is part of the extension; none is downloaded.
       </p>
       <h2>What happens when you add an event</h2>
       <p>
@@ -156,14 +177,8 @@
         </li>
       </ul>
       <p>
-        Text inside pictures is read with an OCR engine (Tesseract), and PDFs with PDF.js; both are built into the
-        extension and run on your computer. Pictures and PDFs are never uploaded and never saved.
-      </p>
-      <p>
-        Optional Spanish, French and German OCR data downloads from Tesseract's official GitHub repository only when
-        requested. The provider sees a model download request, not your image or text. Model files are integrity checked
-        and stored in this device's caches until removed in Settings. The engine's executable code is bundled. Models
-        are available under <a href="https://github.com/tesseract-ocr/tessdata_fast/blob/4.1.0/LICENSE">Apache-2.0</a>.
+        For AI preview accounts, Gemini reads selected images and PDFs directly; otherwise images are read on this
+        computer with OCR. Calendar files (.ics) are parsed locally to preserve their exact structured data.
       </p>
 
       <h2>What it stores, in your browser only</h2>
@@ -182,7 +197,7 @@
             </td>
             <td>
               Local recovery for up to 7 days, removed on next extension use after expiry. No screenshots or access
-              tokens are included. Disable draft recovery or delete local data in Saved work & privacy.
+              tokens are included. Disable draft recovery or delete local data in Settings → Privacy & Data.
             </td>
           </tr>
           <tr>
@@ -327,8 +342,9 @@
       <ul>
         <li>No tracking, ads, or selling data.</li>
         <li>
-          For AI preview accounts, Gemini reads events when you start a capture; only the captured text is sent, and
-          images are not uploaded. Otherwise events are read on your computer.
+          For AI preview accounts, Gemini reads the selected text, image crop or PDF when you start extraction. Files
+          and images are transmitted to Gemini; extraction does not fall back to a local reader. Other accounts'
+          captures never leave the computer.
         </li>
         <li>
           No access to your Google Calendar unless you connect it. Connected access is used only for chosen events,
@@ -351,7 +367,10 @@
         <li><code>scripting</code>: show the selection tool and event card on that page.</li>
         <li><code>contextMenus</code>: add the right-click menu items.</li>
         <li><code>storage</code>: keep the small amount of data listed above.</li>
-        <li><code>offscreen</code>: run the OCR engine in a hidden extension page.</li>
+        <li>
+          <code>offscreen</code>: run the OCR engine and the on-device AI, and download the AI's model files, in a
+          hidden extension page.
+        </li>
         <li>
           Optional raw GitHub host access: requested only to download selected OCR language data. Removing a pack clears
           both model caches; no remote executable code is loaded.
@@ -378,7 +397,7 @@
         </li>
         <li>Removing the extension from Chrome deletes everything it stored.</li>
         <li>
-          Saved work & privacy brings together local data deletion, draft-recovery and analytics controls, Calendar
+          Settings → Privacy & Data brings together local data deletion, draft-recovery and analytics controls, Calendar
           disconnection and links to account-data deletion. Local deletion does not remove Google events or signed-in
           dashboard metadata.
         </li>

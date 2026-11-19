@@ -24,8 +24,8 @@
   });
   const FUNNEL_LABELS = Object.freeze({
     installed: "Installed",
-    tried: "Tried a capture",
-    added: "Added an event",
+    tried: "Used the extension",
+    added: "Opened or saved an event",
     returned: "Came back another day",
     oneClick: "Used one-click add",
   });
@@ -138,13 +138,13 @@
         id: "mau",
         label: "Monthly active users",
         value: String(stats?.active30 ?? 0),
-        foot: "different people, last 30 days",
+        foot: "reporting installations, last 30 days",
       },
       {
         id: "stickiness",
         label: "Stickiness",
         value: percent(stats?.stickiness),
-        foot: "DAU ÷ MAU: monthly users on a typical day",
+        foot: "30-day average DAU ÷ MAU",
       },
       {
         id: "retention",

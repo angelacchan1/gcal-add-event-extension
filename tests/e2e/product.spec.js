@@ -115,6 +115,10 @@ test.describe("7. Planner, activity and record details", () => {
     await expect(page.locator("#week-grid")).toBeHidden();
     await page.getByRole("button", { name: "Calendar", exact: true }).click();
     await expect(page.locator("#week-grid")).toBeVisible();
+    await page.locator("#week-grid .day.today").click();
+    expect(await page.locator("#week-grid .day.today .day-date").evaluate((node) => getComputedStyle(node).color)).toBe(
+      "rgb(255, 255, 255)"
+    );
     await clickTab(page, "activity");
     await page.locator(".history-row .peek-button").first().click();
     await expect(page.locator(".record-peek")).toBeVisible();
@@ -148,19 +152,15 @@ test.describe("8. Account isolation and saved-view races", () => {
   });
 });
 test.describe("9. Text import, templates and calendar export", () => {
-  test("no-event warning clears after correction and returns when the correction is removed", async ({ page }) => {
+  test("unclear text asks for clarification without opening a locally guessed event", async ({ page }) => {
     await page.goto("/src/import/import.html#text");
     await page.locator("#text-input").fill("Hello the grass is green");
-    await page.getByRole("button", { name: "Find the event", exact: true }).click();
-    const panel = page.locator("#snapcal-event-panel");
-    const warning = panel.getByRole("alert").filter({ hasText: "No event found" });
-    await expect(warning).toBeVisible();
-    await panel.getByLabel("Title", { exact: true }).fill("Team meeting");
-    await panel.getByLabel("Start date", { exact: true }).fill("2027-04-22");
-    await expect(warning).toBeHidden();
-    await panel.getByLabel("Title", { exact: true }).fill("Hello the grass is green");
-    await panel.getByLabel("Start date", { exact: true }).fill("");
-    await expect(warning).toBeVisible();
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
+    await expect(page.locator("#input-error")).toContainText("More details needed");
+    await expect(page.locator("#snapcal-event-panel")).toHaveCount(0);
+    await page.locator("#text-input").fill("Team meeting April 22 2027 2pm to 3pm");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
+    await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Team meeting");
   });
   test("template persists and the real card exports ICS", async ({ page }) => {
     await page.goto("/src/import/import.html");
@@ -171,7 +171,7 @@ test.describe("9. Text import, templates and calendar export", () => {
     await page.locator("#text-input").fill("Team review\nOctober 22, 2026 at 2pm to 3pm\nLocation: Studio 4");
     await page.locator("#save-template").click();
     await expect(page.locator("#template-status")).toContainText("Template saved");
-    await page.getByRole("button", { name: "Find the event" }).click();
+    await page.getByRole("button", { name: "Extract details" }).click();
     await page.getByText("More actions", { exact: true }).click();
     await expect(page.getByRole("button", { name: "Export .ics" })).toBeVisible();
     const downloaded = page.waitForEvent("download");
@@ -183,6 +183,7 @@ test.describe("9. Text import, templates and calendar export", () => {
 test.describe("10. Opt-in wrong-read reporting", () => {
   test("no report can open without correction and explicit consent", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await page.getByText("Report a wrong read", { exact: true }).click();
     const button = page.getByRole("button", { name: "Open GitHub report" });
     await expect(button).toBeDisabled();
@@ -207,6 +208,7 @@ test.describe("10. Opt-in wrong-read reporting", () => {
 
   test("Ctrl/Cmd+Enter while writing a report never adds the event", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await page.getByText("Report a wrong read", { exact: true }).click();
     const correction = page.getByLabel("What should the event say?", { exact: true });
     await correction.fill("The title should be Team review");
@@ -239,6 +241,13 @@ test.describe("11. Welcome and practice onboarding", () => {
     await noOverflow(page);
     await page.screenshot({ path: testInfo.outputPath("welcome.png"), fullPage: true });
     await page.getByRole("link", { name: "Try a practice event" }).click();
+    await expect(page.getByLabel("Event details", { exact: true })).toHaveValue(/Practice event/);
+    expect(await page.evaluate(() => window.__mock.messages.some((message) => message.type === "AI_EXTRACT"))).toBe(
+      false
+    );
+    await expect(page.locator("#snapcal-event-panel")).toHaveCount(0);
+    await expect(page.locator("#gcal-ai-loading, #snapcal-progress")).toHaveCount(0);
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     expect(
       await page.evaluate(() =>

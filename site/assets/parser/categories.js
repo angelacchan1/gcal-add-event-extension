@@ -13,7 +13,6 @@
    */
   const CATEGORIES = Object.freeze([
     { id: "fitness", label: "Fitness" },
-    { id: "before-lunch", label: "Before lunch" },
     { id: "academic", label: "Academic" },
     { id: "social", label: "Social" },
     { id: "work", label: "Work" },
@@ -21,7 +20,6 @@
   ]);
 
   const DEFAULT_CATEGORY_ID = "other";
-  const LUNCH_TIME = "12:00";
 
   // Checked in order; the first category with a matching keyword wins.
   const KEYWORD_RULES = [
@@ -68,13 +66,13 @@
   }
 
   /**
-   * Guesses a category from the event's words, then its time of day.
+   * Guesses a category from the event's words.
    * The user can always change it in the card; this only sets the default.
    *
    * @param {{ title?: string, details?: string, startTime?: string, allDay?: boolean }} draft
    * @returns {string} category id
    */
-  function suggestCategory({ title = "", details = "", startTime = "", allDay = false }) {
+  function suggestCategory({ title = "", details = "" }) {
     // The title is the strongest signal, so it's checked on its own first; accents are ignored ("résumé").
     for (const text of [title, `${title}\n${details}`]) {
       const plain = String(text)
@@ -83,7 +81,6 @@
       const keywordMatch = KEYWORD_RULES.find((rule) => rule.pattern.test(plain));
       if (keywordMatch) return keywordMatch.id;
     }
-    if (!allDay && startTime && startTime < LUNCH_TIME) return "before-lunch";
     return DEFAULT_CATEGORY_ID;
   }
 

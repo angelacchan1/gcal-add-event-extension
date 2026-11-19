@@ -65,10 +65,10 @@
   /**
    * Captures the selected region of the page.
    * @param {Box} box
-   * @param {{ includeOcr?: boolean }} [options]
-   * @returns {Promise<{ preview: string, ocr: string }>} PNG data URLs
+   * @param {{ includeOcr?: boolean, forGemini?: boolean }} [options]
+   * @returns {Promise<{ preview: string, ocr: string, image: string }>} PNG data URLs
    */
-  async function captureRegion(box, { includeOcr = true } = {}) {
+  async function captureRegion(box, { includeOcr = true, forGemini = false } = {}) {
     await nextPaint();
     const response = await chrome.runtime.sendMessage({ type: "CAPTURE_VISIBLE_TAB" });
     if (!response?.ok) throw new Error(response?.error ?? "Screenshot failed.");
@@ -82,6 +82,7 @@
     );
     return {
       preview: drawCrop(image, source, Math.min(1, PREVIEW_MAX_WIDTH_PX / source.width)),
+      image: forGemini ? drawCrop(image, source, Math.min(1, 2400 / source.width)) : "",
       ocr: includeOcr ? drawCrop(image, source, ocrScale) : "",
     };
   }

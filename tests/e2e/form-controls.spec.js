@@ -48,7 +48,10 @@ for (const [name, url] of [
       await page.evaluate(() => (location.hash = "activity"));
       await expect(page.locator("#activity-view")).toBeVisible();
     }
-    if (name === "event review") await expect(page.locator("#snapcal-event-panel")).toBeVisible();
+    if (name === "event review") {
+      await page.getByRole("button", { name: "Extract details", exact: true }).click();
+      await expect(page.locator("#snapcal-event-panel")).toBeVisible();
+    }
     const selects = page.locator("select:visible");
     expect(await selects.count()).toBeGreaterThan(0);
     for (const select of await selects.all()) {

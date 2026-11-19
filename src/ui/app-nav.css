@@ -480,7 +480,7 @@ html.page-enter body > :not(.app-nav, .skip-link, script, dialog, template) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-reduced) {
+  html {
     scroll-behavior: smooth;
   }
 }
@@ -493,11 +493,6 @@ html.page-enter body > :not(.app-nav, .skip-link, script, dialog, template) {
   html.page-enter body > * {
     animation: none;
   }
-}
-html.motion-reduced::view-transition-old(root),
-html.motion-reduced::view-transition-new(root),
-html.motion-reduced.page-enter body > * {
-  animation: none;
 }
 
 /* Things that stick to the top now stick under the global bar, and jumps to a section stop below it. */
@@ -790,13 +785,6 @@ html.has-app-nav {
     transform: none;
   }
 }
-.motion-reduced :is(dialog, .popover-panel, #app-account-menu, .sliding-tab-indicator, .button, .action) {
-  transition: none;
-  animation: none;
-}
-.motion-reduced :is(.button, .action):active {
-  transform: none;
-}
 @media (forced-colors: active) {
   .sliding-tab-indicator {
     background: transparent;
@@ -805,10 +793,6 @@ html.has-app-nav {
   }
 }
 
-.motion-reduced dialog::backdrop {
-  transition: none;
-  animation: none;
-}
 :is(.popover-panel, #app-account-menu)[hidden] {
   pointer-events: none;
 }
@@ -1010,13 +994,6 @@ html.has-app-nav {
     animation: none;
   }
 }
-.motion-reduced details::details-content,
-.motion-reduced .app-nav {
-  transition: none;
-}
-.motion-reduced .field-updated {
-  animation: none;
-}
 @media (forced-colors: active) {
   #week-grid [data-drop-target],
   .saved-event-tile:focus-within {
@@ -1038,9 +1015,6 @@ html.has-app-nav {
   .dashboard-loading {
     transition: none;
   }
-}
-.motion-reduced .dashboard-loading {
-  transition: none;
 }
 
 .account-login-dialog {

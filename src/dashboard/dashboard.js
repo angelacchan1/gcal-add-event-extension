@@ -61,7 +61,7 @@
   // While the Users tab is open, its numbers refresh on their own.
   const LIVE_REFRESH_MS = 30_000;
   const SPARK_WEEKS = 8;
-  const VERSION_COLORS = ["#4285f4", "#34a853", "#fbbc04", "#ea4335", "#a142f4", "#24c1e0", "#f538a0", "#5f6368"];
+  const VERSION_COLORS = ["#4285f4", "#ea4335", "#fbbc04", "#34a853", "#8ab4f8", "#f28b82", "#fdd663", "#81c995"];
   const FAILED_ATTEMPT_DELAY_MS = 600;
   const COUNT_UP_MS = 700;
   const TOAST_MS = 5500;
@@ -69,9 +69,11 @@
 
   // Colors follow the fixed category palette order, so the split reads the same as other charts.
   const INPUT_TYPE_COLORS = {
-    text: "var(--cat-before-lunch)",
+    text: "#ea4335",
     screenshot: "var(--cat-fitness)",
     image: "var(--cat-academic)",
+    syllabus: "var(--cat-social)",
+    "calendar-file": "#8ab4f8",
   };
 
   const state = {
@@ -508,13 +510,16 @@
     const { thisWeek, lastWeek } = weekSummary;
     const change = lastWeek === 0 ? null : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
     countUp($("total-number"), "total", rangeSummary.total);
-    $("total-foot").textContent = `Selected ${state.range}-day period`;
+    $("total-foot").textContent =
+      `Selected ${state.range}-day period${state.records.some((record) => record.sample) ? " · Includes sample data" : ""}`;
     const top = rangeSummary.topCategory;
     $("overview-headline").textContent =
       rangeSummary.total === 0
         ? `No events in the last ${state.range} days yet.`
         : `${plural(rangeSummary.total, "event")} in the last ${state.range} days${top ? `, mostly ${top.label}` : ""}.` +
-          (change === null ? "" : ` This week is ${change >= 0 ? "up" : "down"} ${Math.abs(change)}% from last week.`);
+          (change === null
+            ? ""
+            : ` The last 7 days are ${change >= 0 ? "up" : "down"} ${Math.abs(change)}% from the previous 7 days.`);
 
     /** A stat card; `series` (oldest first) draws a small trend line under it. */
     const metric = (label, value, foot, tab, series = null, color = "#4285f4") => {
@@ -534,10 +539,10 @@
     // Six numbers in all (with "Events added"), so the main trend reads in about five seconds.
     const weekFoot =
       change === null
-        ? `${lastWeek} last week · trend of ${SPARK_WEEKS} weeks`
-        : `${change > 0 ? "+" : ""}${change}% vs last week (${lastWeek})`;
+        ? `${lastWeek} in previous 7 days · trend of ${SPARK_WEEKS} weeks`
+        : `${change > 0 ? "+" : ""}${change}% vs previous 7 days (${lastWeek})`;
     $("kpis").replaceChildren(
-      metric("This week", thisWeek, weekFoot, "activity", trends.weekly),
+      metric("Last 7 days", thisWeek, weekFoot, "activity", trends.weekly),
       metric(
         "Daily average",
         (rangeSummary.total / state.range).toFixed(1),
@@ -848,7 +853,10 @@
 
     const now = new Date();
     const rangeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (state.range - 1));
-    const inRange = state.records.filter((record) => parseLocalDay(record.addedOn) >= rangeStart);
+    const todayKey = isoDayOf(now);
+    const inRange = state.records.filter(
+      (record) => parseLocalDay(record.addedOn) >= rangeStart && record.addedOn <= todayKey
+    );
     const matchesCategory = (record) => state.category === "all" || record.category === state.category;
 
     const filtered = inRange.filter(matchesCategory);

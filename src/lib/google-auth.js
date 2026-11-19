@@ -6,7 +6,10 @@
   let logoutRevision = 0;
   let signingIn = null;
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "session" && changes[SESSION_KEY] && !changes[SESSION_KEY].newValue) logoutRevision++;
+    if (area === "session" && changes[SESSION_KEY]) {
+      extractionCache.clear();
+      if (!changes[SESSION_KEY].newValue) logoutRevision++;
+    }
   });
   function server() {
     const url = new URL(global.SnapCal.authConfig.SERVER);
@@ -34,9 +37,13 @@
       headers: { ...init.headers, Authorization: `Bearer ${token}` },
       credentials: "omit",
       cache: "no-store",
-      signal: init.signal ?? AbortSignal.timeout(path === "/v1/ai/plan" ? 30000 : 15000),
+      signal: init.signal ?? AbortSignal.timeout(path === "/v1/ai/plan" ? 135000 : 15000),
     }).catch((error) => {
       report(0);
+      if (path === "/v1/ai/plan" && error?.name === "TimeoutError")
+        throw new Error(
+          "Extraction timed out. Your source is still here. Retry or select the event heading and its date range."
+        );
       throw error;
     });
     if (!response.ok) {
@@ -49,10 +56,17 @@
         if (!["web", "app"].includes(owner.authMethod)) await chrome.identity.removeCachedAuthToken({ token });
       }
       if (path === "/v1/ai/plan" && response.status === 404)
-        throw new Error("AI assistance isn’t available yet. Local import still works.");
+        throw new Error("AI assistance isn’t available yet. Calendar-file (.ics) import is still available.");
       throw new Error(body.error ?? `The server answered ${response.status}.`);
     }
-    return response.status === 204 ? null : response.json();
+    if (response.status === 204) return null;
+    try {
+      return await response.json();
+    } catch (error) {
+      if (path === "/v1/ai/plan" && error?.name === "TimeoutError")
+        throw new Error("Extraction timed out before the response finished. Your source is still here; retry.");
+      throw error;
+    }
   }
   /**
    * Chrome's sign-in errors in words a person can act on. Other Chromium browsers (Edge, Brave, Opera) don't have
@@ -62,9 +76,9 @@
   function signInProblem(error) {
     const message = String(/** @type {any} */ (error)?.message ?? "");
     if (/not supported|unsupported|not available/i.test(message))
-      return "Google sign-in needs Google Chrome. In this browser, adding events still works; the dashboards don't.";
+      return "Google sign-in needs Google Chrome. Calendar-file (.ics) import remains available in this browser.";
     if (/browser sign-?in|turned off|signin is disabled/i.test(message))
-      return "Turn on Chrome sign-in (Chrome Settings → You and Google) to sign in. Adding events works without it.";
+      return "Turn on Chrome sign-in (Chrome Settings → You and Google) to sign in. Calendar-file (.ics) import works without sign-in.";
     if (/did not approve|cancel|closed/i.test(message)) return "Google sign-in was cancelled.";
     if (/bad client|invalid.client|oauth2.*client|invalid.*redirect|redirect_uri_mismatch/i.test(message))
       return "Google sign-in setup needs attention: the OAuth client must match this extension’s ID. See SETUP.md, step 2.";
@@ -239,6 +253,7 @@
   }
   async function signOut() {
     logoutRevision++;
+    extractionCache.clear();
     const current = await session();
     await chrome.storage.local.remove(REMEMBER_KEY);
     await chrome.storage.session.remove(SESSION_KEY);
@@ -248,10 +263,156 @@
     if (current?.token && !["web", "app"].includes(current.authMethod))
       await chrome.identity.removeCachedAuthToken({ token: current.token });
   }
+  // Memory only: never persist source text or AI results on disk.
+  const extractionCache = new Map();
+  function extractionSections(source) {
+    // Collapse only consecutive identical lines. Global deduplication can erase
+    // a second event's title, date, or shared venue.
+    const lines = source.replace(/\r\n?/g, "\n").split("\n");
+    const cleaned = [];
+    for (const line of lines) {
+      if (line.trim() && cleaned.length && line.trim() === cleaned.at(-1).trim()) continue;
+      cleaned.push(line);
+    }
+    const text = cleaned.join("\n").trim();
+    if (text.length <= 30000) return [text];
+    const sections = [];
+    let start = 0;
+    while (start < text.length) {
+      let end = Math.min(start + 30000, text.length);
+      if (end < text.length) {
+        // Prefer a paragraph boundary; retain overlap to carry nearby headings.
+        const paragraph = text.lastIndexOf("\n\n", end);
+        const line = text.lastIndexOf("\n", end);
+        const boundary = paragraph > start + 27000 ? paragraph : line;
+        if (boundary > start + 27000) end = boundary;
+      }
+      sections.push(text.slice(start, end));
+      if (end === text.length) break;
+      start = Math.max(start + 1, end - 1500);
+    }
+    return sections;
+  }
+  async function extractionRequest(current, init) {
+    const { onProgress, ...requestInit } = init;
+    const body = JSON.parse(String(init.body));
+    if (body.mode !== "extract") return request("/v1/ai/plan", current.token, requestInit);
+    if (typeof body.text !== "string" || body.text.length > 100000)
+      throw new Error("Use at most 100,000 text characters.");
+    const revision = logoutRevision;
+    const checkOwner = async () => {
+      requestInit.signal?.throwIfAborted();
+      const owner = await session();
+      if (revision !== logoutRevision || owner?.token !== current.token || owner?.user.id !== current.user.id)
+        throw new Error("Your account changed during extraction. Try again.");
+    };
+    await checkOwner();
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(JSON.stringify([current.user.id, current.token, body]))
+    );
+    const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    await checkOwner();
+    for (const [entry, cached] of extractionCache) if (cached.until < Date.now()) extractionCache.delete(entry);
+    const cached = extractionCache.get(key);
+    if (cached) {
+      await checkOwner();
+      const result = JSON.parse(cached.json);
+      onProgress?.({ completed: 1, total: 1, events: result.events, cached: true });
+      return result;
+    }
+    const sections = body.media ? [body.text] : extractionSections(body.text);
+    const plans = new Array(sections.length);
+    const abort = new AbortController();
+    const signal = requestInit.signal ? AbortSignal.any([requestInit.signal, abort.signal]) : abort.signal;
+    let next = 0,
+      completed = 0;
+    const merge = () => {
+      const events = new Map();
+      const questions = new Set();
+      for (const plan of plans.filter(Boolean)) {
+        for (const question of plan.questions) questions.add(question);
+        for (const event of plan.events) {
+          // Include all fields: differing facts must remain visible for review.
+          const identity = JSON.stringify([
+            event.title,
+            event.date,
+            event.startTime,
+            event.endTime,
+            event.endDate,
+            event.allDay,
+            event.location,
+            event.timeZone,
+          ]);
+          const previous = events.get(identity);
+          if (!previous) events.set(identity, { ...event });
+          else if (event.details && !(previous.details || "").includes(event.details)) {
+            previous.details = event.details.includes(previous.details || "")
+              ? event.details
+              : `${previous.details}\n\n${event.details}`;
+          }
+        }
+      }
+      return {
+        summary: "Review the extracted event details before saving.",
+        questions: [...questions],
+        events: [...events.values()],
+      };
+    };
+    onProgress?.({ completed: 0, total: sections.length, events: [] });
+    const run = async () => {
+      while (next < sections.length) {
+        const index = next++;
+        await checkOwner();
+        const plan = await request("/v1/ai/plan", current.token, {
+          ...requestInit,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(135000)]),
+          body: JSON.stringify({ ...body, text: sections[index] }),
+        });
+        await checkOwner();
+        if (!plan || !Array.isArray(plan.events))
+          throw new Error(
+            "The server did not return an event list. Reload the extension and retry; if this continues, check that it uses the current backend."
+          );
+        if (plan.events.length > 150)
+          throw new Error("This source contains more than 150 events. Split it into smaller event groups.");
+        // Older response formats can omit empty question metadata. Preserve
+        // every returned event while rejecting malformed, non-array metadata.
+        if (plan.questions === undefined) plan.questions = [];
+        if (!Array.isArray(plan.questions))
+          throw new Error("The server returned invalid clarification details. Your source is still here; retry.");
+        signal.throwIfAborted();
+        plans[index] = plan;
+        completed++;
+        const partial = merge();
+        onProgress?.({ completed, total: sections.length, events: partial.events });
+      }
+    };
+    try {
+      // Four sections cover 100k characters, using at most two requests at once.
+      await Promise.all(Array.from({ length: Math.min(2, sections.length) }, run));
+    } catch (error) {
+      abort.abort();
+      throw error;
+    }
+    const merged = merge();
+    const result = sections.length === 1 ? { ...plans[0], events: merged.events } : merged;
+    if (result.events.length > 150)
+      throw new Error(
+        "This source contains more than 150 events. Split it into smaller event groups to review every event."
+      );
+    await checkOwner();
+    if (!result.questions.length && result.events.length) {
+      if (extractionCache.size >= 3) extractionCache.delete(extractionCache.keys().next().value);
+      extractionCache.set(key, { until: Date.now() + 120000, json: JSON.stringify(result) });
+    }
+    return result;
+  }
   async function api(path, init = {}) {
     const current = await activeSession();
     if (!current?.token) throw new Error("Sign in with Google.");
-    const result = await request(path, current.token, init);
+    const result =
+      path === "/v1/ai/plan" ? await extractionRequest(current, init) : await request(path, current.token, init);
     if (path === "/v1/me/events" && (init.method === "POST" || init.method === "DELETE")) {
       await chrome.storage.local.set({
         [EVENTS_UPDATED_KEY]: { accountId: current.user.id, revision: crypto.randomUUID() },

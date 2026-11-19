@@ -10,12 +10,12 @@
   --muted: light-dark(#606978, #a8afbb);
   --violet: light-dark(#1a73e8, #8ab4f8);
   --violet-text: light-dark(#1967d2, #aecbfa);
-  --violet-soft: light-dark(#e8efff, #243354);
-  --pink: light-dark(#d32f69, #ff8eb1);
-  --sky: light-dark(#1967d2, #69d3f3);
-  --emerald: light-dark(#188038, #69deb3);
-  --amber: light-dark(#b06000, #efc75e);
-  --series: light-dark(#1a73e8, #8ab4f8);
+  --violet-soft: light-dark(#e8f0fe, #243354);
+  --pink: light-dark(#ea4335, #f28b82);
+  --sky: light-dark(#1967d2, #8ab4f8);
+  --emerald: light-dark(#34a853, #81c995);
+  --amber: light-dark(#b06000, #fdd663);
+  --series: light-dark(#4285f4, #4285f4);
   --primary-gradient: #1a73e8;
   --heading: var(--font), system-ui, sans-serif;
   --body: var(--font), system-ui, sans-serif;

@@ -34,8 +34,8 @@
         <p class="kicker page-kicker">Add event</p>
         <h1 class="page-title">Keep up with<br /><span class="accent">what’s coming up.</span></h1>
         <p class="lead page-lead">
-          A flyer or screenshot, an email, or a whole syllabus. Images and PDFs are read on this computer; the files are
-          never uploaded.
+          A flyer or screenshot, an email, or a whole syllabus. Extract the event details, check them, and add them to
+          your calendar.
         </p>
       </header>
 
@@ -69,7 +69,7 @@
               <span class="muted">or press <kbd id="paste-key">⌘V</kbd> to paste, or <u>choose a file</u></span>
             </label>
             <figure id="preview" class="preview" hidden>
-              <img id="preview-image" alt="The image being read" />
+              <img id="preview-image" alt="Image selected for event extraction" />
               <figcaption id="preview-status" class="status" role="status"></figcaption>
             </figure>
             <details id="image-tools" hidden>
@@ -93,7 +93,7 @@
                 ><label>Left<input id="crop-left" type="number" min="0" max="45" value="0" /></label>
               </fieldset>
             </details>
-            <button id="read-prepared" type="button" class="button primary" hidden>Read image</button>
+            <button id="read-prepared" type="button" class="button primary" hidden>Extract details</button>
           </div>
 
           <div id="text-pane" role="tabpanel" aria-labelledby="tab-text" hidden>
@@ -120,7 +120,7 @@
                 rows="9"
                 placeholder="Paste an email, a message, or event details, e.g.&#10;&#10;Fall Mixer&#10;Fri, Oct 16 · 7-9pm&#10;Willard Straight Hall"
               ></textarea>
-              <button class="button primary" type="submit">Find the event</button>
+              <button class="button primary" type="submit">Extract details</button>
             </form>
           </div>
 
@@ -147,7 +147,7 @@
                 <path d="M14 3v5h5M9 13h6M9 17h4" />
               </svg>
               <strong>Drop a syllabus</strong>
-              <span class="muted">A PDF or a screenshot, read on this computer. Or <u>choose a file</u>.</span>
+              <span class="muted">Extract event details from a PDF or screenshot. Or <u>choose a file</u>.</span>
             </label>
             <form id="syllabus-text-form" class="text-form" novalidate>
               <label for="syllabus-text">Or paste the schedule</label>
@@ -156,7 +156,7 @@
                 rows="7"
                 placeholder="Week 5 | Oct 14 | Midterm 1, 7:30pm&#10;HW 3 due Oct 20 11:59pm&#10;Fall break Oct 10-13 (no class)"
               ></textarea>
-              <button class="button primary" type="submit">Find every date</button>
+              <button class="button primary" type="submit">Extract details</button>
             </form>
             <p id="syllabus-status" class="status" role="status"></p>
           </div>
@@ -164,7 +164,7 @@
           <div id="ai-pane" role="tabpanel" aria-labelledby="tab-ai" hidden></div>
 
           <p id="input-error" class="message error" role="alert" hidden></p>
-          <button id="retry-image" class="button ghost" type="button" hidden>Retry image reading</button>
+          <button id="retry-image" class="button ghost" type="button" hidden>Retry extraction</button>
         </section>
 
         <section class="result-panel" aria-label="Event">
@@ -180,32 +180,43 @@
               /></label>
             </header>
             <div id="kind-filter" class="kind-filter" role="group" aria-label="Show"></div>
-            <details>
-              <summary>Class schedules & holiday exclusions</summary>
-              <label
-                >Time zone for all selected events<select
-                  id="syllabus-zone"
-                  aria-label="Syllabus time zone"
-                ></select></label
-              ><label
-                >Exclude dates (YYYY-MM-DD, separated by commas)<textarea
-                  id="holiday-dates"
-                  rows="2"
-                  placeholder="2026-11-26, 2026-11-27"
-                ></textarea></label
-              ><button id="exclude-holidays" class="button ghost" type="button">Apply exclusions</button>
-              <p id="holiday-status" role="status"></p>
-              <label
-                >Repeating class schedule<textarea
-                  id="class-schedule"
-                  rows="3"
-                  placeholder="CS 2110 Lecture&#10;Every Tuesday and Thursday 2pm to 3pm starting October 22, 2026 until December 10, 2026"
-                ></textarea></label
-              ><button id="review-class" class="button ghost" type="button">Review repeating class</button>
-              <p class="muted">
-                Review the repeating days, time zone and term dates before saving. Holiday dates above become excluded
-                occurrences.
-              </p>
+            <details class="schedule-options">
+              <summary>Class schedules &amp; holiday exclusions</summary>
+              <div class="schedule-options-body">
+                <div class="schedule-option-group">
+                  <label for="syllabus-zone">Time zone</label>
+                  <p id="syllabus-zone-help" class="muted">Applies to all selected events.</p>
+                  <select
+                    id="syllabus-zone"
+                    aria-label="Syllabus time zone"
+                    aria-describedby="syllabus-zone-help"
+                  ></select>
+                </div>
+                <div class="schedule-option-group">
+                  <label for="holiday-dates">Exclude dates</label>
+                  <p id="holiday-dates-help" class="muted">Enter dates as YYYY-MM-DD, separated by commas.</p>
+                  <textarea
+                    id="holiday-dates"
+                    rows="2"
+                    placeholder="2026-11-26, 2026-11-27"
+                    aria-describedby="holiday-dates-help"
+                  ></textarea>
+                  <button id="exclude-holidays" class="button ghost" type="button">Apply exclusions</button>
+                  <p id="holiday-status" role="status"></p>
+                </div>
+                <div class="schedule-option-group">
+                  <label for="class-schedule">Repeating class schedule</label>
+                  <p id="class-schedule-help" class="muted">Include the class name, weekdays, times and term dates.</p>
+                  <textarea
+                    id="class-schedule"
+                    rows="4"
+                    placeholder="CS 2110 Lecture&#10;Every Tuesday and Thursday, 2pm to 3pm&#10;October 22, 2026 to December 10, 2026"
+                    aria-describedby="class-schedule-help"
+                  ></textarea>
+                  <button id="review-class" class="button ghost" type="button">Review repeating class</button>
+                  <p class="muted">Review the schedule before saving. Excluded dates above are skipped.</p>
+                </div>
+              </div>
             </details>
             <ol id="timeline" class="timeline"></ol>
             <footer class="review-foot">
@@ -264,6 +275,8 @@
     <script src="../../vendor/calendar/ical.js"></script>
     <script src="../lib/calendar-export.js"></script>
     <script src="../lib/calendar-import.js"></script>
+    <script src="../lib/local-ai-models.js"></script>
+    <script src="../lib/reader-vote.js"></script>
     <script src="../lib/calendar-actions.js"></script>
     <script src="../lib/event-summary.js"></script>
     <script src="../lib/image-input.js"></script>

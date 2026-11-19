@@ -12,14 +12,7 @@
   const state = { profile: personal.sanitize(null), records: [], offset: 0, day: null, category: "all", range: 30 };
   let activeView = "overview";
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const motionOff = () => reducedMotion.matches || document.documentElement.classList.contains("motion-reduced");
-  document.addEventListener("motionpreference", () => {
-    if (motionOff()) {
-      stopPlayback();
-      document.getAnimations().forEach((animation) => animation.cancel());
-      /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
-    }
-  });
+  const motionOff = () => reducedMotion.matches;
   /** A section coming into view as you scroll: a gentle fade and rise (the same easing as page changes). */
   function enter(node, delay = 0) {
     if (!node || motionOff()) return;
@@ -463,7 +456,10 @@
     const real = state.records.filter((r) => !r.sample);
     const chosen = real.filter((r) => state.category === "all" || r.category === state.category);
     const summary = analytics.summarize(real, { now, days: 30 });
-    setGreeting(state.profile.name ? `${state.profile.name}'s week,` : "Your week,", "in focus.");
+    setGreeting(
+      state.profile.name ? `${state.profile.name},` : "Here’s what’s",
+      state.profile.name ? "here’s what’s ahead." : "ahead."
+    );
     $("week-count").textContent = String(summary.thisWeek);
     $("week-change").textContent = `${summary.lastWeek} sent last week`;
     $("upcoming-count").textContent = String(analytics.upcoming(real, { now, days: 7 }).length);
@@ -531,7 +527,7 @@
             "aria-controls": "agenda",
             "aria-pressed": String(state.day === day),
           },
-          // The button's name is its own text, with the month and "today" added for screen readers only
+          // The button's name is its own text, with the month added for screen readers only
           // (so it always contains what's on screen, which voice control relies on).
           [
             el("span", { className: "day-label" }, [
@@ -543,7 +539,7 @@
             el("span", { className: "day-date" }, [String(parse(day).getDate())]),
             el("span", { className: "visually-hidden" }, [", "]),
             el("span", { className: "day-count" }, [`${count} ${count === 1 ? "event" : "events"}`]),
-            today === day && el("span", { className: "visually-hidden" }, [", today"]),
+            today === day && el("span", { className: "day-today" }, ["Today"]),
             el("span", { className: "day-preview", "aria-hidden": "true" }, [
               count
                 ? [
@@ -929,10 +925,9 @@
       $("connect-account").disabled = false;
     }
   }
-  // The top bar's account menu (the same on every page) also offers Home's own Preferences and Personalize.
+  // The top bar's account menu (the same on every page) also offers Home's own Personalize.
   globalThis.SnapCal.appNav?.registerAccountItems(() => [
     { label: "Personalize dashboard", run: () => $("profile-button").click() },
-    { label: "Preferences", run: () => $("preferences-item").click() },
   ]);
   $("sign-in").addEventListener("click", () => signIn());
   $("sign-up").addEventListener("click", () => signIn(true));

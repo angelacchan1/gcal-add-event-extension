@@ -90,20 +90,18 @@
 
   /** Category colors: a validated, color-blind-safe palette in a fixed order. */
   const CATEGORY_LIGHT = Object.freeze({
-    fitness: "#2a78d6",
-    "before-lunch": "#eb6834",
-    academic: "#1baf7a",
-    social: "#eda100",
-    work: "#e87ba4",
-    other: "#94a3b8",
+    fitness: "#4285f4",
+    academic: "#34a853",
+    social: "#fbbc04",
+    work: "#185abc",
+    other: "#5f6368",
   });
   const CATEGORY_DARK = Object.freeze({
-    fitness: "#3987e5",
-    "before-lunch": "#d95926",
-    academic: "#199e70",
-    social: "#c98500",
-    work: "#d55181",
-    other: "#64748b",
+    fitness: "#4285f4",
+    academic: "#34a853",
+    social: "#fbbc04",
+    work: "#8ab4f8",
+    other: "#9aa0a6",
   });
 
   /**

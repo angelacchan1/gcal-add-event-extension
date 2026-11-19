@@ -8,7 +8,7 @@ Beta website: https://gcal-add-event-site.gcal-add-event-extension.workers.dev/
 
 The missing `ai_daily_usage` table was created using D1's query API. Its bulk-import endpoint returned an authentication error; it was not treated as a successful migration. Existing account tables were confirmed present. No production data was exported or deleted as part of these checks.
 
-An unused credential-named Worker secret entry was removed. The correctly named OAuth secret was preserved; replacing that exposed credential in Google Cloud remains an owner action. Gemini is configured, and the owner confirmed a live extraction with `gemini-3.6-flash`. New captures use Gemini automatically; its existing preview allowlist and quotas remain unchanged.
+An unused credential-named Worker secret entry was removed. The correctly named OAuth secret was preserved; replacing that exposed credential in Google Cloud remains an owner action. Gemini is now configured to use `gemini-3.5-flash-lite` through generateContent after the owner verified a minimal HTTP 200 response with the GCAL key. Full extraction on this configuration still needs live confirmation. New captures use Gemini automatically; its existing preview allowlist and quotas remain unchanged.
 
 Store copy and screenshots are prepared in [STORE_LISTING.md](STORE_LISTING.md). Nothing has been submitted to the Chrome Web Store.
 

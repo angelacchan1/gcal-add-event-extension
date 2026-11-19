@@ -82,7 +82,7 @@ describe("alerts", () => {
       list.map((alert) => alert.level),
       ["good", "info", "info"]
     );
-    assert.match(list[1].text, /Biggest drop-off: 70% don't reach “Tried a capture”/);
+    assert.match(list[1].text, /Biggest drop-off: 70% don't reach “Used the extension”/);
     assert.match(list[2].text, /Nobody used Share/);
   });
 
@@ -138,8 +138,8 @@ describe("numbers for the screen", () => {
       insights.funnelSteps(stats()).map((step) => [step.label, step.share, step.drop]),
       [
         ["Installed", 100, null],
-        ["Tried a capture", 83, 17],
-        ["Added an event", 67, 20],
+        ["Used the extension", 83, 17],
+        ["Opened or saved an event", 67, 20],
         ["Came back another day", 42, 38],
         ["Used one-click add", 17, 60],
       ]

@@ -114,12 +114,6 @@
     transition: none;
   }
 }
-.motion-reduced #ai-corner-panel {
-  animation: none;
-}
-.motion-reduced .ai-corner-launcher {
-  transition: none;
-}
 @media (forced-colors: active) {
   .ai-corner-launcher,
   #ai-corner-panel {

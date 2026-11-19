@@ -5,10 +5,15 @@
     <title>GCal Add Event OCR</title>
   </head>
   <body>
-    <!-- Hidden page that reads text in screenshots. Chrome's background worker can't run it itself. -->
+    <!-- Hidden page that reads text in screenshots, and runs the on-device AI when it's turned on.
+         Chrome's background worker can't run either itself. -->
     <script src="../../vendor/tesseract/tesseract.min.js"></script>
     <script src="../lib/ocr-languages.js"></script>
     <script src="../lib/ocr-headline.js"></script>
     <script src="ocr.js"></script>
+    <script src="../lib/local-ai-models.js"></script>
+    <script src="../lib/local-ai-prompt.js"></script>
+    <script src="../lib/local-ai-answer.js"></script>
+    <script src="local-ai.js"></script>
   </body>
 </html>

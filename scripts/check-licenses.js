@@ -19,6 +19,9 @@ for (const file of [
   "vendor/tesseract/licenses/tesseract.js-LICENSE.md",
   "vendor/tesseract/licenses/tesseract.js-core-LICENSE",
   "vendor/qr/LICENSE",
+  // On-device AI: WebLLM, and where the compiled model code comes from (scripts/vendor-webllm.js).
+  "vendor/webllm/LICENSE",
+  "vendor/webllm/NOTICE.txt",
   // The two bundled fonts: Plus Jakarta Sans (all text) and Geist Mono (small labels), in the extension and the site.
   "vendor/fonts/OFL-Plus-Jakarta-Sans.txt",
   "vendor/fonts/OFL-Geist.txt",

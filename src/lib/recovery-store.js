@@ -26,6 +26,8 @@
         event[key] = raw[key].slice(0, key === "details" ? 8000 : key === "url" ? 2000 : 500);
     }
     event.allDay = raw.allDay === true;
+    if (typeof raw.openedCalendarUrl === "string" && raw.openedCalendarUrl.length <= 50000)
+      event.openedCalendarUrl = raw.openedCalendarUrl;
     if (raw.aiExtracted === true) event.aiExtracted = true;
     event.repeat = raw.repeat && typeof raw.repeat === "object" ? JSON.parse(JSON.stringify(raw.repeat)) : null;
     if (Array.isArray(raw.recurrenceRules))
@@ -57,7 +59,7 @@
         };
         const result = await update(state);
         if (new TextEncoder().encode(JSON.stringify(state)).byteLength > 4000000)
-          throw new Error("Local recovery storage is full. Delete old drafts or batches in Saved work.");
+          throw new Error("Local recovery storage is full. Delete old drafts or batches in Drafts & History.");
         await storage.set({ [KEY]: state });
         return result;
       });
@@ -84,7 +86,7 @@
             const disposable = kept.findIndex((j) => ["saved", "failed"].includes(j.state));
             if (disposable === -1)
               throw new Error(
-                "Five unfinished batches are stored. Resume or discard one in Saved work before saving another."
+                "Five unfinished batches are stored. Resume or discard one in Drafts & History before saving another."
               );
             kept.splice(disposable, 1);
           }

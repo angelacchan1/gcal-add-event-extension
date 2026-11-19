@@ -8,7 +8,7 @@
  */
 
 /** How an event was captured. */
-type InputType = "text" | "screenshot" | "image";
+type InputType = "text" | "screenshot" | "image" | "syllabus" | "calendar-file";
 
 /** A repeating schedule, in the shape Google Calendar's RRULE needs. */
 interface RepeatRule {

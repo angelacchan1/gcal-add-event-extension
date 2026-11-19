@@ -269,9 +269,6 @@
     transition: none;
   }
 }
-.motion-reduced .ai-tasks button {
-  transition: none;
-}
 @media (forced-colors: active) {
   .ai-mark,
   .ai-draft-badge,

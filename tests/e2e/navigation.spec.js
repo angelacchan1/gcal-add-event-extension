@@ -27,9 +27,9 @@ test.describe("16. Search in the top bar", () => {
     }
     await page.getByRole("button", { name: "Search your events and pages" }).click();
     await page.keyboard.type("drafts");
-    await expect(page.getByRole("option").first()).toContainText("Unfinished drafts");
+    await expect(page.getByRole("option").first()).toContainText("Drafts & History");
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/workspace\.html#drafts$/);
+    await expect(page).toHaveURL(/workspace\.html$/);
   });
 
   test("the home page adds its own sections", async ({ page }) => {
@@ -81,7 +81,7 @@ test.describe("17. The account, in the same place on every page", () => {
     await page.locator("#app-account-button").click();
     const menu = page.locator("#app-account-menu");
     await expect(menu).toContainText("tester@example.com");
-    for (const name of ["My dashboard", "Saved work & privacy", "Settings", "Admin dashboard"]) {
+    for (const name of ["My dashboard", "Drafts & History", "Settings", "Admin dashboard"]) {
       await expect(menu.getByRole("link", { name })).toBeVisible();
     }
     await menu.getByRole("button", { name: "Sign out" }).click();
@@ -94,7 +94,7 @@ test.describe("18. Add event, decluttered", () => {
     await page.goto("/src/import/import.html#ics");
     await expect(page.locator("#tab-ics")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#ics-pane")).toBeVisible();
-    await expect(page.locator(".input-panel").getByRole("link", { name: "Saved work & privacy" })).toHaveCount(0);
+    await expect(page.locator(".input-panel").getByRole("link", { name: "Drafts & History" })).toHaveCount(0);
     await page.locator("#tab-text").click();
     await expect(page.locator("#event-template")).toBeHidden();
     await page.getByText("Templates", { exact: true }).click();
@@ -104,6 +104,7 @@ test.describe("18. Add event, decluttered", () => {
 
   test("the card says what Add does in one line by the button, not above the title", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     const note = page.locator("#snapcal-event-panel footer .destination");
     await expect(note).toContainText("Check Calendar’s profile icon");
     await expect(page.locator("#snapcal-event-panel form > .destination")).toHaveCount(0);
@@ -122,7 +123,7 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     await expect(page.locator("#draft-list .empty")).toContainText("No unfinished drafts.");
     await expect(page.locator("#draft-list").getByRole("link", { name: "Try a practice event" })).toBeVisible();
     await expect(page.locator("#receipt-list").getByRole("link", { name: "Add event", exact: true })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Saved work sections" })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Drafts & History sections" })).toBeVisible();
     await noOverflow(page);
   });
 
@@ -214,6 +215,7 @@ test.describe("21. Add event: one result at a time, and a card that fits", () =>
     if (testInfo.project.name === "mobile") await expect(page.locator(".result-panel")).toBeHidden();
     else await expect(page.locator("#placeholder")).toBeVisible();
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await expect(page.locator("#placeholder")).toBeHidden();
     const panel = await page
       .locator(".result-panel")
@@ -227,18 +229,19 @@ test.describe("21. Add event: one result at a time, and a card that fits", () =>
     page,
   }) => {
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
     await page.locator("#tab-syllabus").click();
     await page.locator("#syllabus-text").fill("Midterm Oct 14 7:30pm\nFinal exam Dec 12 9am");
-    await page.getByRole("button", { name: "Find every date" }).click();
+    await page.getByRole("button", { name: "Extract details" }).click();
     await expect(page.locator("#syllabus-review")).toBeVisible();
     await expect(page.locator("#placeholder")).toBeHidden();
     // Without one-click add, the .ics file is the main button.
-    await expect(page.locator("#syllabus-ics")).toHaveClass(/primary/);
+    await expect(page.locator("#syllabus-tabs")).toHaveClass(/primary/);
 
     await page.locator("#tab-text").click();
     await page.locator("#text-input").fill("Fall Mixer\nFri, Oct 16 · 7-9pm");
-    await page.getByRole("button", { name: "Find the event" }).click();
+    await page.getByRole("button", { name: "Extract details" }).click();
     await expect(page.locator("#snapcal-event-panel").getByLabel("Title", { exact: true })).toHaveValue("Fall Mixer");
     await expect(page.locator("#syllabus-review")).toBeHidden();
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -309,7 +312,7 @@ test.describe("22. Refresh, and Settings that respond", () => {
     const rows = page.locator(".card > .row:visible, #language-packs > .row, #reminder-rows > .row");
     await expect(rows.first()).toBeVisible();
     for (const row of await rows.all()) await expect(row.locator("> .row-icon")).toHaveCount(1);
-    await expect(page.locator('main input[type="checkbox"]:not([role="switch"])')).toHaveCount(0);
+    await expect(page.locator('main input[type="checkbox"]:not([role="switch"]):not(#delete-consent)')).toHaveCount(0);
     const link = page.getByRole("switch", { name: "Check Google Calendar for duplicates" });
     await expect(link).not.toBeChecked();
     await page.getByText("When Calendar is connected, the card warns", { exact: false }).click();
@@ -344,16 +347,16 @@ test.describe("22. Refresh, and Settings that respond", () => {
 
   test("a problem shows under its own section, not at the top of the page", async ({ page }) => {
     await page.goto("/src/settings/settings.html");
-    await page.locator("#ocr-language").selectOption("spa");
-    await expect(page.locator("#language-status")).toHaveText("Download this language pack below before selecting it.");
-    await expect(page.locator("#ocr-language")).toHaveValue("eng");
+    await expect(
+      page.getByText("Gemini reads captures, images, and PDFs for accounts", { exact: false })
+    ).toBeVisible();
     await expect(page.locator("#adding-message")).toBeHidden();
     // "Other" starts with no reminders of its own; a sixth is one too many.
     for (const minutes of ["At start", "10 min", "30 min", "1 hr", "2 hr", "1 day"])
       await page.getByRole("button", { name: new RegExp(`^${minutes}, Other`) }).click();
     await expect(page.locator("#reminders-message")).toHaveText("Google Calendar allows up to 5 reminders.");
     await expect(page.locator("#adding-message")).toBeHidden();
-    await page.getByRole("link", { name: /Open Saved work & privacy/ }).click();
+    await page.getByRole("link", { name: /Open Drafts & History/ }).click();
     await expect(page).toHaveURL(/workspace\.html$/);
   });
 });
@@ -419,11 +422,13 @@ test.describe("23. One bar, the same on every page", () => {
     await noOverflow(page);
   });
 
-  test("Home's account menu has its own Preferences and Personalize, and signs out", async ({ page }) => {
+  test("Home's account menu has its own Personalize, and signs out", async ({ page }) => {
     await page.goto("/src/personal/personal.html#planner");
     await signIn(page);
+    await expect(page.locator(".product-footer")).not.toContainText(/Setup checklist|Preferences/);
     await page.locator("#app-account-button").click();
     const menu = page.locator("#app-account-menu");
+    await expect(menu.getByRole("button", { name: "Preferences" })).toHaveCount(0);
     await menu.getByRole("button", { name: "Personalize dashboard" }).click();
     await expect(page.locator("#profile-dialog")).toBeVisible();
     await page.locator("#profile-cancel").click();
@@ -495,9 +500,12 @@ test.describe("25. One type system", () => {
       );
     }
     for (const key of ["title", "kicker", "lead", "section"]) {
-      const seen = new Set(styles.map((style) => style[key]).filter(Boolean));
+      // Welcome intentionally uses a smaller heading so first-install setup stays in view.
+      const comparable = key === "title" ? styles.slice(0, -1) : styles;
+      const seen = new Set(comparable.map((style) => style[key]).filter(Boolean));
       expect(seen.size, `${key}: ${[...seen].join(" | ")}`).toBe(1);
     }
+    expect(styles.at(-1).title).toMatch(/ (36|64)px 800 /);
     for (const style of styles) expect(style.families).toMatch(/^GCal Add Event (Mono,GCal Add Event )?Sans$/);
   });
 });
@@ -537,7 +545,7 @@ test.describe("26. One setting for what happens after a capture", () => {
       window.__mock.connected = true;
     });
     await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
-    await page.getByRole("button", { name: "Find the event" }).click();
+    await page.getByRole("button", { name: "Extract details" }).click();
     await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Edit in Google Calendar", exact: true }).click();
     await expect(page.locator("#done-title")).toHaveText("Opened in Google Calendar");
@@ -548,6 +556,7 @@ test.describe("26. One setting for what happens after a capture", () => {
 
   test("without a connection, the card has no Open instead (Add already opens Calendar)", async ({ page }) => {
     await page.goto("/src/import/import.html?practice=1");
+    await page.getByRole("button", { name: "Extract details", exact: true }).click();
     await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
     await page.getByText("More actions", { exact: true }).click();
     await expect(page.getByRole("button", { name: "Open in Google Calendar instead" })).toBeHidden();

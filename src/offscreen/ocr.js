@@ -55,7 +55,8 @@
     workerPromise = null;
     const worker = await pending?.catch(() => null);
     await worker?.terminate();
-    chrome.runtime.sendMessage({ type: "OCR_IDLE" }).catch(() => {});
+    // The page closes once the on-device AI is idle too (src/offscreen/local-ai.js).
+    if (!SnapCal.localAi?.active()) chrome.runtime.sendMessage({ type: "OFFSCREEN_IDLE" }).catch(() => {});
   }
 
   /**
@@ -94,7 +95,15 @@
     }
   }
 
+  SnapCal.ocrActive = () => Boolean(workerPromise) || activeJobs > 0;
+
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.target === "offscreen" && message.type === "OCR_RELEASE") {
+      // A language was removed in Settings: the next read starts a fresh engine.
+      clearTimeout(idleTimer);
+      shutDown().then(() => sendResponse({ ok: true }));
+      return true;
+    }
     if (message?.target !== "offscreen" || message.type !== "OCR_RECOGNIZE") return false;
 
     clearTimeout(idleTimer);

@@ -54,6 +54,7 @@ function fixture(fetch) {
     const context = {
       URL,
       AbortSignal,
+      AbortController,
       crypto,
       fetch: async (url, init) => {
         if (url.endsWith("/v1/auth/config")) return Response.json({ clientId: "web.apps.googleusercontent.com" });
@@ -360,4 +361,217 @@ test("sign-out while remembered login is being stored cannot restore credentials
   await assert.rejects(auth.signIn({ remember: true }), /cancelled by sign-out/);
   assert.equal(await auth.session(), null);
   assert.equal(f.local[auth.REMEMBER_KEY], undefined);
+});
+
+const extractionInput = (text) => ({ mode: "extract", text, today: "2027-04-01", timeZone: "UTC", consent: true });
+const draft = (title = "Concert") => ({
+  title,
+  date: "2027-04-22",
+  startTime: "14:00",
+  endTime: "15:00",
+  allDay: false,
+});
+test("long extraction preserves all text, bounds concurrency, merges overlap and reports progress", async () => {
+  const source = Array.from({ length: 1000 }, (_, i) => `Event heading ${i}\nDetails ${i}: ${"x".repeat(65)}\n\n`).join(
+    ""
+  );
+  const chunks = [],
+    progress = [];
+  let active = 0,
+    peak = 0;
+  const f = fixture(async (_url, init) => {
+    chunks.push(JSON.parse(init.body).text);
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setImmediate(resolve));
+    active--;
+    return Response.json({ summary: "Extracted", questions: [], events: [draft()] });
+  });
+  const result = await f.client().api("/v1/ai/plan", {
+    method: "POST",
+    body: JSON.stringify(extractionInput(source)),
+    onProgress: (value) => progress.push(value),
+  });
+  assert.equal(peak, 2);
+  assert.ok(chunks.length > 1 && chunks.length <= 4);
+  assert.ok(chunks.every((chunk) => chunk.length <= 30000));
+  let reconstructed = chunks[0];
+  for (const chunk of chunks.slice(1)) {
+    assert.equal(reconstructed.slice(-1500), chunk.slice(0, 1500));
+    reconstructed += chunk.slice(1500);
+  }
+  assert.equal(reconstructed, source.trim());
+  assert.equal(result.events.length, 1);
+  assert.equal(progress.at(-1).completed, chunks.length);
+  assert.ok(progress.some((value) => value.completed === 1 && value.events.length));
+});
+test("extraction cache is memory-only, returns copies and respects preferences and accounts", async () => {
+  let calls = 0;
+  const f = fixture(async () => {
+    calls++;
+    return Response.json({ summary: "Extracted", questions: [], events: [draft()] });
+  });
+  const client = f.client();
+  const init = { method: "POST", body: JSON.stringify(extractionInput("Concert\nConcert\nApril 22, 2027")) };
+  const first = await client.api("/v1/ai/plan", init);
+  first.events[0].title = "Edited";
+  const cached = await client.api("/v1/ai/plan", init);
+  assert.equal(cached.events[0].title, "Concert");
+  assert.equal(calls, 1);
+  await client.api("/v1/ai/plan", {
+    ...init,
+    body: JSON.stringify({ ...JSON.parse(init.body), timeZone: "America/New_York" }),
+  });
+  assert.equal(calls, 2);
+  f.data[KEY] = { token: "token-b", user: { ...user, id: "account-b" }, authMethod: "app" };
+  await client.api("/v1/ai/plan", init);
+  assert.equal(calls, 3);
+  assert.deepEqual(Object.keys(f.local), []);
+});
+test("cleanup removes adjacent repeated lines while retaining repeated event headings elsewhere", async () => {
+  let sent;
+  const f = fixture(async (_, init) => {
+    sent = JSON.parse(init.body).text;
+    return Response.json({ summary: "", questions: [], events: [draft()] });
+  });
+  await f.client().api("/v1/ai/plan", {
+    method: "POST",
+    body: JSON.stringify(extractionInput("Concert\nConcert\nApril 22\n\nConcert\nApril 23")),
+  });
+  assert.equal(sent, "Concert\nApril 22\n\nConcert\nApril 23");
+});
+test("a failed section never returns or caches a partial proposal", async () => {
+  let calls = 0;
+  const f = fixture(async () => {
+    calls++;
+    return Response.json({ error: "Provider unavailable" }, { status: 503 });
+  });
+  const client = f.client();
+  const init = { method: "POST", body: JSON.stringify(extractionInput("x".repeat(65000))) };
+  await assert.rejects(client.api("/v1/ai/plan", init), /Provider unavailable/);
+  const prior = calls;
+  await assert.rejects(client.api("/v1/ai/plan", init), /Provider unavailable/);
+  assert.ok(calls > prior);
+});
+
+test("oversized extraction is rejected before splitting or contacting the provider", async () => {
+  let calls = 0;
+  const client = fixture(async () => {
+    calls++;
+    return Response.json({});
+  }).client();
+  await assert.rejects(
+    client.api("/v1/ai/plan", {
+      method: "POST",
+      body: JSON.stringify(extractionInput("x".repeat(100001))),
+    }),
+    /100,000/
+  );
+  assert.equal(calls, 0);
+});
+test("account switches reject in-flight extraction results", async () => {
+  const started = deferred(),
+    finish = deferred();
+  const f = fixture(async () => {
+    started.resolve();
+    await finish.promise;
+    return Response.json({ summary: "", questions: [], events: [draft()] });
+  });
+  const pending = f.client().api("/v1/ai/plan", { method: "POST", body: JSON.stringify(extractionInput("Concert")) });
+  await started.promise;
+  f.data[KEY] = { token: "other", user: { ...user, id: "other" } };
+  finish.resolve();
+  await assert.rejects(pending, /account changed/);
+});
+test("overlapping sections retain distinct notes for the same event", async () => {
+  let calls = 0;
+  const client = fixture(async () =>
+    Response.json({
+      summary: "",
+      questions: [],
+      events: [{ ...draft(), details: `Useful fact ${++calls}` }],
+    })
+  ).client();
+  const result = await client.api("/v1/ai/plan", {
+    method: "POST",
+    body: JSON.stringify(extractionInput("x".repeat(50000))),
+  });
+  assert.equal(result.events.length, 1);
+  assert.match(result.events[0].details, /Useful fact 1/);
+  assert.match(result.events[0].details, /Useful fact 2/);
+});
+
+test("unchanged selected media reuses extraction without retaining media in storage", async () => {
+  let calls = 0;
+  const f = fixture(async () => {
+    calls++;
+    return Response.json({ summary: "", questions: [], events: [draft()] });
+  });
+  const client = f.client();
+  const body = { ...extractionInput(""), media: { mimeType: "image/png", data: "aGVsbG8=" } };
+  for (let i = 0; i < 2; i++) await client.api("/v1/ai/plan", { method: "POST", body: JSON.stringify(body) });
+  assert.equal(calls, 1);
+  assert.deepEqual(Object.keys(f.local), []);
+});
+
+test("client extraction timeouts preserve a readable recovery message", async () => {
+  const client = fixture(async () => {
+    throw new DOMException("signal timed out", "TimeoutError");
+  }).client();
+  await assert.rejects(
+    client.api("/v1/ai/plan", {
+      method: "POST",
+      body: JSON.stringify(extractionInput("Conference date and details")),
+    }),
+    (error) => /Your source is still here/.test(error.message) && !/signal timed out/.test(error.message)
+  );
+});
+
+test("client normalizes a timeout after response headers arrive", async () => {
+  const client = fixture(
+    async () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.error(new DOMException("signal timed out", "TimeoutError"));
+          },
+        })
+      )
+  ).client();
+  await assert.rejects(
+    client.api("/v1/ai/plan", {
+      method: "POST",
+      body: JSON.stringify(extractionInput("Conference date and details")),
+    }),
+    /Extraction timed out before the response finished/
+  );
+});
+
+test("semester extraction retains all 150 events including responses without question metadata", async () => {
+  for (const questions of [[], undefined]) {
+    const events = Array.from({ length: 150 }, (_, i) => draft(`Class ${i + 1}`));
+    const f = fixture(async () => Response.json({ summary: "Extracted", events, ...(questions ? { questions } : {}) }));
+    const result = await f.client().api("/v1/ai/plan", {
+      method: "POST",
+      body: JSON.stringify(extractionInput("Semester syllabus")),
+    });
+    assert.equal(result.events.length, 150);
+    assert.equal(result.questions.length, 0);
+  }
+});
+
+test("extraction distinguishes missing events, invalid questions and overflow without silent truncation", async () => {
+  for (const [payload, message] of [
+    [{ questions: [] }, /did not return an event list/],
+    [{ events: [], questions: "private" }, /invalid clarification/],
+    [{ events: Array.from({ length: 151 }, () => draft()), questions: [] }, /more than 150/],
+  ]) {
+    const f = fixture(async () => Response.json(payload));
+    await assert.rejects(
+      f.client().api("/v1/ai/plan", {
+        method: "POST",
+        body: JSON.stringify(extractionInput("Semester syllabus")),
+      }),
+      message
+    );
+  }
 });

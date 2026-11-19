@@ -1,6 +1,6 @@
 /**
  * Learns categories from the user's corrections. When someone changes the
- * suggested category (say "Coffee chat" from Before lunch to Social), the
+ * suggested category (say "Coffee chat" from Other to Social), the
  * title's words are remembered with the category they picked, and later
  * events with those words get that category first.
  *

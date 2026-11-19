@@ -188,11 +188,11 @@ test("Calendar account routing overrides stale accounts without losing event det
   assert.throws(() => withAccount("https://example.com/", "chosen@example.com"));
 });
 
-test("a timed AI event without an end time gets 1 hour in Calendar, with a warning", () => {
+test("a timed AI event requires an explicit end time before building a Calendar destination", () => {
   const draft = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "", aiExtracted: true };
-  assert.equal(prepareEvent(draft).endTime, "20:45");
-  assert.match(checkEvent(draft).find((warning) => warning.field === "endTime").message, /1 hour/);
-  assert.equal(new URL(buildCalendarUrl(draft, "UTC")).searchParams.get("dates"), "20270402T194500/20270402T204500");
+  assert.throws(() => prepareEvent(draft), /Choose an end time/);
+  assert.match(checkEvent(draft).find((warning) => warning.field === "endTime").message, /No end time was provided/);
+  assert.throws(() => buildCalendarUrl(draft, "UTC"), /Choose an end time/);
   assert.equal(prepareEvent({ ...draft, endTime: "21:15" }).endTime, "21:15");
 });
 
@@ -200,5 +200,34 @@ test("direct capture preferences do not replace Gemini's explicit end time", () 
   const { directDefaults } = require("../src/lib/calendar-url.js");
   const event = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "22:00", aiExtracted: true };
   assert.equal(directDefaults(event, { duration: 60 }).endTime, "22:00");
-  assert.equal(directDefaults({ ...event, endTime: "" }, { duration: 60 }).endTime, "");
+  assert.equal(directDefaults({ ...event, endTime: "" }, { duration: 60 }).endTime, "20:45");
+});
+
+test("direct actions preserve an existing local or manually edited end time", () => {
+  const { directDefaults } = require("../src/lib/calendar-url.js");
+  const event = {
+    title: "Review",
+    date: "2027-04-02",
+    startTime: "14:00",
+    endTime: "16:15",
+    endDate: "2027-04-02",
+    details: "Review notes",
+  };
+  assert.equal(directDefaults(event, { duration: 30 }).endTime, "16:15");
+  assert.equal(directDefaults({ ...event, endTime: "" }, { duration: 45 }).endTime, "14:45");
+});
+
+test("a missing extracted end uses a labeled hour across midnight and leaves explicit ranges intact", () => {
+  const { withDefaultEnd } = require("../src/lib/calendar-url.js");
+  const result = withDefaultEnd({
+    title: "Late meeting",
+    date: "2026-12-31",
+    startTime: "23:30",
+    endTime: "",
+    aiExtracted: true,
+  });
+  assert.equal(result.endDate, "2027-01-01");
+  assert.equal(result.endTime, "00:30");
+  assert.match(result.checks[0].message, /one-hour default/);
+  assert.equal(withDefaultEnd({ ...result, endTime: "01:45" }).endTime, "01:45");
 });

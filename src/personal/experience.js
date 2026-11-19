@@ -63,18 +63,6 @@
     }
   });
 
-  const motion = el("input", { type: "checkbox", id: "reduce-motion" });
-  const preference = el("label", { className: "motion-preference" }, [motion, "Reduce motion"]);
-  const applyMotion = (enabled) => {
-    motion.checked = enabled;
-    document.documentElement.classList.toggle("motion-reduced", enabled);
-    document.dispatchEvent(new CustomEvent("motionpreference", { detail: enabled }));
-  };
-  chrome.storage.local
-    .get("productReducedMotion")
-    .then((stored) => applyMotion(stored.productReducedMotion === true))
-    .catch(() => {});
-
   document.querySelector(".capture-showcase").id = "product-capture";
   document.querySelector(".account-overview").id = "product-account";
   const sectionNav = el("nav", { className: "story-nav", "aria-label": "Product sections" });
@@ -89,11 +77,7 @@
       target.setAttribute("tabindex", "-1");
       target.focus({ preventScroll: true });
       target.scrollIntoView({
-        behavior:
-          document.documentElement.classList.contains("motion-reduced") ||
-          matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
         block: "start",
       });
     });
@@ -202,154 +186,10 @@
   document.querySelector(".preview-actions").after(collection);
   storyLinks.forEach(({ id }) => sectionObserver.observe(document.getElementById(id)));
 
-  const setup = /** @type {HTMLDialogElement} */ (
-    el("dialog", { className: "setup-dialog", "aria-labelledby": "setup-title" })
-  );
-  const progress = el("progress", { max: 3, value: 0, "aria-label": "Setup checklist completion" });
-  const progressLabel = el("p", { className: "muted small", role: "status" }, ["0 of 3 completed"]);
-  const checks = [];
-  const setupStatus = el("p", { className: "muted", role: "status" });
-  let setupSave = Promise.resolve();
-  let setupChanged = false;
-  function updateSetupProgress() {
-    const completed = checks.filter((control) => control.checked).length;
-    progress.value = completed;
-    progressLabel.textContent = completed === 3 ? "Setup complete" : `${completed} of 3 completed`;
-  }
-  async function saveSetupProgress() {
-    setupChanged = true;
-    updateSetupProgress();
-    try {
-      const values = checks.map((control) => control.checked);
-      setupSave = setupSave.catch(() => {}).then(() => chrome.storage.local.set({ productSetupChecks: values }));
-      await setupSave;
-      setupStatus.textContent = "Progress saved on this device.";
-    } catch {
-      setupStatus.textContent = "Couldn't save progress. Try again.";
-    }
-  }
-  setup.append(
-    el("h2", { id: "setup-title", className: "section-title" }, ["Getting started"]),
-    progress,
-    progressLabel
-  );
-  [
-    "Pin GCal Add Event in Chrome's Extensions menu",
-    "Try capturing text or an image",
-    "Review the draft before saving to Google Calendar",
-  ].forEach((label, index) => {
-    const check = el("input", { type: "checkbox", id: `setup-check-${index}` });
-    checks.push(check);
-    setup.append(
-      el("label", { className: "setup-step", htmlFor: `setup-check-${index}` }, [check, el("span", {}, [label])])
-    );
-    check.addEventListener("change", saveSetupProgress);
-  });
-  chrome.storage.local
-    .get("productSetupChecks")
-    .then((stored) => {
-      if (setupChanged || !Array.isArray(stored.productSetupChecks)) return;
-      checks.forEach((control, index) => {
-        control.checked = stored.productSetupChecks[index] === true;
-      });
-      updateSetupProgress();
-    })
-    .catch(() => {
-      setupStatus.textContent = "Couldn't load saved progress.";
-    });
-  const resetSetup = el("button", { type: "button", className: "button ghost" }, ["Reset checklist"]);
-  resetSetup.addEventListener("click", () => {
-    checks.forEach((control) => {
-      control.checked = false;
-    });
-    saveSetupProgress();
-  });
-  setup.append(setupStatus);
-  const setupClose = el("button", { type: "button", className: "button ghost" }, ["Close"]);
-  setupClose.addEventListener("click", () => setup.close());
-  setup.append(
-    el("div", { className: "history-controls" }, [
-      el("a", { href: "../import/import.html", className: "button primary" }, ["Try a capture"]),
-      setupClose,
-      resetSetup,
-    ])
-  );
-  document.body.append(setup);
-  const setupButton = el("button", { type: "button", className: "product-link setup-link" }, ["Setup checklist"]);
-  setupButton.addEventListener("click", () => setup.showModal());
-  document.querySelectorAll(".footer-group")[1].append(setupButton);
-  const directDialog = /** @type {HTMLDialogElement} */ (
-    el("dialog", { className: "setup-dialog", "aria-labelledby": "direct-title" })
-  );
-  const duration = el(
-    "select",
-    { id: "direct-duration", "aria-label": "Default event duration" },
-    [15, 30, 60, 90, 120].map((minutes) => el("option", { value: String(minutes) }, [`${minutes} minutes`]))
-  );
-  const requireTime = el("input", { type: "checkbox" });
-  const directStatus = el("p", { role: "status", className: "muted" });
-  const directSave = el("button", { type: "button", className: "button primary" }, ["Save preferences"]);
-  const directCancel = el("button", { type: "button", className: "button ghost" }, ["Close"]);
-  directDialog.append(
-    el("h2", { id: "direct-title" }, ["Preferences"]),
-    preference,
-    el("label", { htmlFor: "direct-duration" }, ["Duration when no end time is found"]),
-    duration,
-    el("label", { className: "setup-step" }, [requireTime, "Require a start time instead of defaulting to all-day"]),
-    directStatus,
-    el("div", { className: "history-controls" }, [directSave, directCancel])
-  );
-  document.body.append(directDialog);
-  const profileButton = document.getElementById("profile-button");
-  profileButton.textContent = "Personalize dashboard";
-  profileButton.addEventListener("click", () => directDialog.close());
-  directDialog.append(profileButton);
-  const directButton = el("button", { type: "button", className: "product-link setup-link" }, ["Preferences"]);
-  document.querySelectorAll(".footer-group")[1].append(directButton);
-  // The account panel's "Preferences" opens the same dialog (which also holds "Personalize dashboard").
-  document.getElementById("preferences-item")?.addEventListener("click", () => directButton.click());
-  directButton.addEventListener("click", async () => {
-    directDialog.showModal();
-    directStatus.textContent = "Loading preferences...";
-    directSave.disabled = duration.disabled = requireTime.disabled = motion.disabled = true;
-    try {
-      const stored = /** @type {any} */ ((await chrome.storage.local.get("directPreferences")).directPreferences ?? {});
-      duration.value = String([15, 30, 60, 90, 120].includes(stored.duration) ? stored.duration : 60);
-      requireTime.checked = stored.requireTime === true;
-      motion.checked = document.documentElement.classList.contains("motion-reduced");
-      directStatus.textContent = "";
-    } catch {
-      directStatus.textContent = "Couldn't load preferences. Close and reopen to retry.";
-      return;
-    } finally {
-      duration.disabled = requireTime.disabled = motion.disabled = false;
-    }
-    directSave.disabled = false;
-  });
-  directCancel.addEventListener("click", () => directDialog.close());
-  directSave.addEventListener("click", async () => {
-    directSave.disabled = duration.disabled = requireTime.disabled = motion.disabled = true;
-    directSave.textContent = "Saving...";
-    directStatus.textContent = "";
-    try {
-      await chrome.storage.local.set({
-        directPreferences: { duration: Number(duration.value), requireTime: requireTime.checked },
-        productReducedMotion: motion.checked,
-      });
-      applyMotion(motion.checked);
-      directStatus.textContent = "Preferences saved.";
-    } catch {
-      directStatus.textContent = "Couldn't save preferences. Try again.";
-    } finally {
-      directSave.disabled = duration.disabled = requireTime.disabled = motion.disabled = false;
-      directSave.textContent = "Save preferences";
-    }
-  });
-
   const scene = /** @type {HTMLElement} */ (document.querySelector(".product-scene"));
   const pointer = matchMedia("(hover: hover) and (pointer: fine)");
   const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const motionAllowed = () => !systemMotion.matches && !document.documentElement.classList.contains("motion-reduced");
+  const motionAllowed = () => !systemMotion.matches;
   let tiltFrame = 0;
   let tiltX = 0;
   let tiltY = 0;
@@ -370,7 +210,6 @@
     });
   });
   scene.addEventListener("pointerleave", resetTilt);
-  document.addEventListener("motionpreference", resetTilt);
   systemMotion.addEventListener("change", resetTilt);
   pointer.addEventListener("change", resetTilt);
   document.addEventListener("visibilitychange", resetTilt);

@@ -1,6 +1,6 @@
 /**
  * The extension's global navigation: one slim bar at the top of every extension page. The logo (Home)
- * is at the far left; the places (Add event, My dashboard, Saved work, Settings, Support, and Admin for
+ * is at the far left; the places (Add event, My dashboard, Drafts & History, Settings, Support, and Admin for
  * admins), search, and the account are together at the right. On narrow screens the places fold into a
  * menu. The current page is marked.
  *
@@ -31,10 +31,9 @@
   const PAGES = Object.freeze([
     { id: "add", label: "Add event", href: url("src/import/import.html") },
     { id: "dashboard", label: "My dashboard", href: url("src/personal/personal.html#planner") },
-    { id: "saved", label: "Saved work", href: url("src/workspace/workspace.html") },
+    { id: "saved", label: "Drafts & History", href: url("src/workspace/workspace.html") },
     { id: "settings", label: "Settings", href: url("src/settings/settings.html") },
     { id: "support", label: "Support", href: url("src/personal/personal.html#support") },
-    { id: "admin", label: "Admin", href: url("src/dashboard/dashboard.html"), adminOnly: true },
   ]);
   // Views of the home page that belong to "My dashboard" rather than "Home".
   const DASHBOARD_VIEWS = ["planner", "activity"];
@@ -56,7 +55,12 @@
     { label: "My activity", path: "src/personal/personal.html#activity", keywords: "history added" },
     { label: "Unfinished drafts", path: "src/workspace/workspace.html#drafts", keywords: "recover resume saved work" },
     { label: "Save history", path: "src/workspace/workspace.html#receipts", keywords: "undo receipts saved work" },
-    { label: "Saved work & privacy", path: "src/workspace/workspace.html", keywords: "data delete local privacy" },
+    { label: "Drafts & History", path: "src/workspace/workspace.html", keywords: "drafts batches receipts" },
+    {
+      label: "Privacy & Data",
+      path: "src/settings/settings.html#privacy",
+      keywords: "data delete local privacy analytics",
+    },
     { label: "Settings", path: "src/settings/settings.html", keywords: "preferences reminders theme color dark" },
     { label: "Connect Google Calendar", path: "src/settings/settings.html", keywords: "one-click save account" },
     { label: "Welcome and getting started", path: "src/welcome/welcome.html", keywords: "help shortcut pin" },
@@ -296,15 +300,6 @@
     }
   }
   let isAdmin = false;
-
-  /**
-   * Shows "Admin" to a signed-in admin (the server still checks; this only declutters the bar for others).
-   * @param {HTMLElement} nav
-   */
-  function showAdminLink(nav) {
-    const admin = /** @type {HTMLElement} */ (nav.querySelector('[data-nav="admin"]'));
-    admin.hidden = !(isAdmin || currentPage(location.pathname, location.hash) === "admin");
-  }
 
   // ---------- Search (⌘K) ----------
 
@@ -633,7 +628,7 @@
               return [];
             }
           }),
-          item("Saved work & privacy", "src/workspace/workspace.html"),
+          item("Drafts & History", "src/workspace/workspace.html"),
           item("Settings", "src/settings/settings.html"),
           current.role === "admin" ? item("Admin dashboard", "src/dashboard/dashboard.html") : null,
           action("Sign out", signOut, "app-nav-menu-item danger"),
@@ -671,7 +666,6 @@
     if (revision !== accountSyncRevision) return;
     rememberAccount(user);
     isAdmin = user?.role === "admin";
-    showAdminLink(nav);
     renderAccount(nav, user);
     highlight(nav);
   }
@@ -723,7 +717,6 @@
     // Complete in the first frame: the account (as last seen) and the Admin link are drawn now, not later.
     const remembered = cachedAccount();
     isAdmin = remembered?.role === "admin";
-    showAdminLink(nav);
     renderAccount(nav, remembered);
     document.body.prepend(nav);
     document.documentElement.classList.add("has-app-nav");

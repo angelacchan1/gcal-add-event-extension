@@ -61,6 +61,12 @@ describe("createRecord", () => {
     assert.equal(created.inputType, "text");
     assert.equal(created.eventDate, "2026-10-04");
   });
+
+  test("preserves calendar-file attribution through storage validation", () => {
+    const created = createRecord({ date: "2026-10-05" }, { inputType: "calendar-file" }, NOW);
+    assert.equal(created.inputType, "calendar-file");
+    assert.equal(sanitizeRecord(created).inputType, "calendar-file");
+  });
 });
 
 describe("sanitizeRecord", () => {
@@ -116,7 +122,6 @@ describe("summarize", () => {
       summary.byCategory.map((category) => [category.id, category.count]),
       [
         ["fitness", 2],
-        ["before-lunch", 0],
         ["academic", 0],
         ["social", 1],
         ["work", 1],
@@ -151,6 +156,8 @@ describe("summarize", () => {
         ["text", 1],
         ["screenshot", 2],
         ["image", 1],
+        ["syllabus", 0],
+        ["calendar-file", 0],
       ]
     );
   });
@@ -276,7 +283,7 @@ describe("buildSampleRecords", () => {
     assert.ok(samples.every((sample) => sample.sample === true && !("title" in sample)));
     assert.equal(summarize(samples, { now: NOW, days: 14 }).total, 10);
     assert.ok(samples.some((sample) => sample.category === "fitness"));
-    assert.ok(samples.some((sample) => sample.category === "before-lunch"));
+    assert.ok(samples.every((sample) => sample.category !== "before-lunch"));
     assert.ok(samples.every((sample) => sanitizeRecord(sample) !== null));
   });
 });
@@ -357,4 +364,47 @@ test("a custom category is kept here but counted as Other on the account server"
   assert.equal(record.category, "custom:Choir");
   assert.equal(analytics.accountRecord(record).category, "other");
   assert.equal(analytics.accountRecord({ ...record, category: "academic" }).category, "academic");
+});
+
+test("future-dated activity does not inflate the trailing seven-day count", () => {
+  const result = summarize(
+    [
+      { id: "now", addedOn: daysAgo(0), eventDate: daysAgo(0), category: "work", inputType: "text" },
+      { id: "future", addedOn: daysAgo(-1), eventDate: daysAgo(-1), category: "work", inputType: "text" },
+    ],
+    { now: NOW }
+  );
+  assert.equal(result.thisWeek, 1);
+});
+
+test("future-dated activity is not counted in the last seven days", () => {
+  const result = summarize(
+    [
+      record({ addedOn: daysAgo(0) }),
+      record({ addedOn: daysAgo(-1) }),
+      record({ addedOn: daysAgo(6) }),
+      record({ addedOn: daysAgo(7) }),
+    ],
+    { now: NOW }
+  );
+  assert.equal(result.thisWeek, 2);
+  assert.equal(result.lastWeek, 1);
+});
+
+test("syllabus uploads retain their capture method through storage, summaries and export", () => {
+  const created = createRecord({ date: "2026-10-20", category: "academic" }, { inputType: "syllabus" }, NOW);
+  assert.equal(sanitizeRecord(created).inputType, "syllabus");
+  const summary = summarize([created], { now: NOW });
+  const method = summary.byInputType.find((entry) => entry.inputType === "syllabus");
+  assert.equal(method.count, 1);
+  assert.equal(method.label, "Syllabus upload");
+  assert.match(toCsv([created]), /syllabus/);
+});
+
+test("retired Before lunch records remain counted under Other", () => {
+  const restored = sanitizeRecord(record({ category: "before-lunch" }));
+  assert.equal(restored.category, "other");
+  const result = summarize([restored], { now: NOW });
+  assert.equal(result.total, 1);
+  assert.equal(result.byCategory.find((entry) => entry.id === "other").count, 1);
 });

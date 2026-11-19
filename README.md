@@ -1,7 +1,8 @@
 # GCal Add Event Extension
 
 A Chrome extension that turns any event you see into a Google Calendar event: on a web page, in a flyer, in a
-screenshot from another app, or in a whole course syllabus. Capturing events is free and does not require login.
+screenshot from another app, or in a whole course syllabus. Gemini extraction requires Google sign-in and AI preview access;
+without it, captures are read on the device, by an on-device AI that downloads itself after install.
 Personal and admin dashboards require Google sign-in; admin access is authorized by the server. No Calendar API key
 is needed; connecting Google Calendar for **one-click add** is optional.
 
@@ -17,8 +18,7 @@ is needed; connecting Google Calendar for **one-click add** is optional.
 - **A whole syllabus:** drop the PDF or a screenshot on the **Syllabus** tab (or paste the schedule). Every exam,
   quiz, deadline, and day off appears on a timeline to pick from, then save the selected events to a connected Calendar (or download one `.ics` file).
 
-Text inside pictures is read with built-in **OCR** that runs on your computer. Event pages that publish their exact
-details (Eventbrite, Meetup, ticket sites, many university calendars) are used for exact times and places.
+For AI preview accounts, Gemini reads selected image crops, text and PDFs directly through the authenticated backend, and its failures stay explicit. Everyone else's captures are read on the device: images with OCR, then the on-device AI checked by the built-in reader when it's turned on in **Settings → Reading events**, or else the built-in reader alone. Calendar-file (.ics) imports remain local and structured.
 
 Then check the card (title, start/end, time zone, repeat, location, **category**) → **Open in Calendar** → Google
 Calendar opens pre-filled → **Save**. The card:
@@ -56,23 +56,49 @@ One setting, **Settings → After a capture**, decides what happens when you cap
 
 Each right-click item also has a **straight to Google Calendar** version (for example **Add a screenshot straight to
 Google Calendar**) that always skips the card: it saves straight away with Undo when Google Calendar is connected, and
-otherwise opens a filled-in Calendar tab. A timed event without an end time gets the default duration (1 hour unless
-changed), and the card says so.
+otherwise opens a filled-in Calendar tab. For extracted timed events, a missing end time uses a clearly marked one-hour default. You can change it on the review card before saving.
 
 The card's **Add** opens a filled-in Calendar tab, or, with Google Calendar connected, saves straight to your calendar
 (**Edit in Google Calendar** still opens a tab). Without an event name and a valid date, the
-two card-skipping choices show a short note instead. In **Preferences** on Home, choose the default duration and
-whether a start time is required when the card is skipped. The Add event page always shows the card.
+two card-skipping choices show a short note instead. The Add event page always shows the card.
 
-The image/text import page includes local saved templates and **Export .ics**. Setup checklist progress and
-reduced-motion preferences stay on the device. **Watch demo** shows simulated user actions, with or without the card;
+The image/text import page includes local saved templates and **Export .ics**. Animations follow the computer's
+Reduce motion setting. **Watch demo** shows simulated user actions, with or without the card;
 its final link opens the real Google Calendar site with a sample event. The demo does not capture a screenshot or save an event.
 
 ### Optional AI assistant
 
-The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and locally extracted text from PDFs/images, which **Generate proposal** sends through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Local import remains available without AI.
+The **bottom-right AI assistant** on extension pages can extract event drafts, propose study sessions, or ask for missing details. It supports pasted text and direct image/PDF attachments, which **Generate proposal** sends through the authenticated worker to Gemini. Proposals open the existing editable review cards; AI cannot access Calendar or save events itself. Calendar-file import remains available without AI.
 
-For accounts with AI preview access, Gemini also reads captures and imports; for everyone else, and whenever Gemini is unavailable, the built-in reader reads them on the device, so capturing never needs an account. The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [step 7 of the owner setup](SETUP.md#7-turn-on-the-ai-assistant) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
+For accounts with AI preview access, Gemini also reads captures and imports; for everyone else, captures are read on the device (see On-device AI below), so capturing never needs an account. The owner-only preview needs a server-side Gemini key and the AI quota-table migration before deployment. See [step 7 of the owner setup](SETUP.md#7-turn-on-the-ai-assistant) for activation, limits, privacy, and live verification. Never put a provider key in the extension.
+
+### On-device AI
+
+**Settings → Reading events → On-device AI** runs an open model in Chrome on the computer's graphics chip (WebGPU),
+with [WebLLM](https://github.com/mlc-ai/web-llm). It gets the same instructions and answer format as Gemini
+(`src/lib/local-ai-prompt.js`, generated from the server by `npm run local-ai:prompt`). The built-in reader reads
+every capture too, and `src/lib/reader-vote.js` combines them: the AI decides which events there are and their names
+and places; each date and time goes to the value most readers agree on, a tie goes to the built-in reader, and any
+disagreement is flagged on the card.
+
+| Mode               | Models              | Download | Memory while reading | Hard-sample accuracy |
+| ------------------ | ------------------- | -------- | -------------------- | -------------------- |
+| Off                | Built-in reader     | none     | none                 | 70%                  |
+| Standard (default) | Qwen3 4B            | 2.3 GB   | about 5 GB           | 91%                  |
+| Maximum accuracy   | Qwen3 4B + Qwen3 8B | 6.9 GB   | about 12 GB          | 98%                  |
+
+Accuracy is on 14 hard samples (event pages, a syllabus, slang, a scanned flyer, a German date); it's a direction,
+not a guarantee, and Gemini wasn't measured on them. Reading takes about a minute per event on an M2 with 16 GB, longer
+for long pages, and the first capture after five idle minutes reloads the model. Text over 12,000 characters is read
+by the built-in reader alone. The model files download from Hugging Face at pinned revisions and stay in the Chrome
+profile until removed in Settings; the compiled model code and WebLLM are bundled (`vendor/webllm/`, `npm run vendor`),
+since Chrome extensions can't load code from the internet.
+
+Standard downloads by itself after install and each update, and when Chrome starts if a download didn't finish
+(`autoDownload` in `src/lib/local-ai-models.js` decides). It never does on a computer without WebGPU or with less than
+8 GB of memory, or after the model ran out of graphics memory once (its files are then deleted); it waits while
+Chrome's data saver is on or the disk is nearly full. Captures use the built-in reader alone until it's ready, and
+never wait for a download. Choosing Off in Settings stops a download, and Remove downloads frees the space.
 
 ### Recovery and import tools
 
@@ -576,7 +602,11 @@ src/lib/                        Shared logic (all pure logic is unit tested)
   font-files.js                 Gets the bundled fonts onto web pages (no network)
   event-history.js              "Already added" check (fingerprints)
   calendar-url.js               Checks the event and builds the Calendar link
-  calendar-actions.js           Steps every capture shares (categories, duplicates, adding to Calendar, Undo, OCR)
+  calendar-actions.js           Steps every capture shares (choosing the reader, categories, duplicates, adding, Undo)
+  reader-vote.js                Combines the on-device AI's and the built-in reader's events, flagging disagreements
+  local-ai-models.js            The on-device models, pinned (files, hashes, sizes) and the Off/Standard/Maximum modes
+  local-ai-prompt.js            Gemini's instructions for the on-device AI (generated: npm run local-ai:prompt)
+  local-ai-answer.js            Reads and checks an on-device model's answer
   calendar-preferences.js       Settings for adding: tab or one-click, calendar, color, reminders, travel time
   google-calendar.js            One-click add: the Calendar API (events, calendars, conflicts), plain-English errors
   calendar-auth.js              Chrome's Google token for Calendar (separate from dashboard sign-in), one retry
@@ -611,7 +641,7 @@ src/content/                    Runs inside the web page
 src/popup/                      Toolbar menu: capture tiles, Recent, Home and Dashboard
 src/settings/                   Settings: one-click add, calendar, color, conflicts, reminders, travel time, theme
 src/import/                     "Image, text, or syllabus" page (syllabus-mode.js: the timeline review)
-src/offscreen/                  Hidden page that runs OCR
+src/offscreen/                  Hidden page that runs OCR and the on-device AI (local-ai.js)
 src/personal/                   Public product page, personal dashboard, and simulated feature walkthroughs (options page)
 src/dashboard/                  Admin analytics page (verified admin access)
 src/ui/theme.js                 Colors (light and dark), fonts, corners, and shadows, shared by every surface
@@ -628,6 +658,7 @@ site/                           Homepage (index.html, home.css, home.js), privac
                                 extension's bar when opened from the extension), screenshots,
                                 assets/parser/ (a copy of the parser for the playground: npm run site:parser)
 vendor/tesseract/               Bundled OCR engine + English model (copied by `npm run vendor`)
+vendor/webllm/                  WebLLM and the on-device models' compiled code (weights download when turned on)
 vendor/pdf/, vendor/qr/         PDF.js (Apache-2.0) and qrcode-generator (MIT), copied by `npm run vendor`
 vendor/fonts/                   Plus Jakarta Sans (all text) and Geist Mono (small labels), the only fonts (also in site/assets/fonts)
 scripts/                        vendor-ocr.js and vendor-fonts.js (copy the OCR engine and fonts),
@@ -639,8 +670,9 @@ tests/                          Unit tests, accuracy test sets (tests/fixtures/)
 ### Design decisions
 
 - **AI is optional.** Gemini reads captures only for AI preview accounts. Everyone else, and every capture Gemini can't
-  read, uses the built-in reader on the device, so capture works without sign-in.
-- **Scoped permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR), and `identity`
+  read, uses the built-in reader on the device (checked against the optional on-device AI), so capture works without
+  sign-in.
+- **Scoped permissions:** `activeTab`, `scripting`, `contextMenus`, `storage`, `offscreen` (for OCR and the on-device AI), and `identity`
   (for Google login). A host permission allows requests to the configured dashboard server.
 - **No Calendar API credentials.** Calendar events use Google's public create-event link. Dashboard authentication
   uses a configured OAuth client and temporary Google tokens.
@@ -676,7 +708,8 @@ npm run typecheck    # TypeScript check of all the JavaScript
 npm run lint         # ESLint
 npm run format       # Prettier
 npm run check        # lint + format check + typecheck + tests + bundled licenses (run before committing; CI runs this too)
-npm run vendor       # copy the OCR engine, fonts, PDF.js, and the QR encoder into vendor/ (after updating them)
+npm run vendor       # copy the OCR engine, fonts, PDF.js, the QR encoder, and WebLLM into vendor/ (after updating them)
+npm run local-ai:prompt  # copy Gemini's instructions to the on-device AI (after changing them; a test checks it)
 npm run site:parser  # copy the parser into site/assets/parser/ for the homepage playground (a test checks it)
 npm run package      # zip the extension into site/downloads/
 npm run usage-server -- <address|off>   # point the usage count at your server, or turn it off

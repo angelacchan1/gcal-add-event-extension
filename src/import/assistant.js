@@ -13,7 +13,7 @@
   const input = el("textarea", {
     id: "ai-source",
     rows: document.documentElement.classList.contains("assistant-embedded") ? 4 : 8,
-    maxLength: 20000,
+    maxLength: 100000,
     placeholder: "Paste event details or describe your plan…",
   });
   // The source stays in device session storage and is consumed once. No model call
@@ -29,15 +29,18 @@
       .get(key)
       .then(async (stored) => {
         await chrome.storage.session.remove(key);
-        const source = /** @type {{ text?: string, at?: number }} */ (stored[key]);
+        const source = /** @type {{ text?: string, at?: number, media?: { mimeType: string, data: string } }} */ (
+          stored[key]
+        );
         if (source && Date.now() - source.at < 10 * 60 * 1000 && typeof source.text === "string") {
-          input.value = source.text.slice(0, 20000);
+          input.value = source.text.slice(0, 100000);
+          attachmentMedia = source.media || null;
           input.dispatchEvent(new Event("input"));
         }
       })
       .catch(() => {});
   }
-  const count = el("span", { className: "ai-count" }, ["0 / 20,000"]);
+  const count = el("span", { className: "ai-count" }, ["0 / 100,000"]);
   const generate = el("button", { type: "submit", className: "button primary ai-generate" }, ["Generate proposal"]);
   const cancel = el("button", { type: "button", className: "button ghost", hidden: true }, ["Cancel"]);
   const login = el("button", { type: "button", className: "button ghost ai-login" }, ["Sign in for AI"]);
@@ -48,13 +51,13 @@
   const review = el("button", { type: "button", className: "button primary", disabled: true }, [
     "Review selected events",
   ]);
-  const local = el("button", { type: "button", className: "button ghost ai-local" }, ["Use local import instead"]);
   let mode = "extract",
     revision = 0,
     controller = null,
     events = [],
     accountId = null,
     reviewing = false,
+    attachmentMedia = null,
     available = true;
   const selected = new Set();
   const workspace = document.querySelector(".workspace");
@@ -82,12 +85,13 @@
     status.textContent = "";
     if (clear) {
       input.value = "";
-      count.textContent = "0 / 20,000";
+      attachmentMedia = null;
+      count.textContent = "0 / 100,000";
     }
   }
   const optionsSummary = el("summary", {}, ["More options"]);
   for (const [value, label] of [
-    ["extract", "Find events"],
+    ["extract", "Extract events"],
     ["study", "Plan study time"],
     ["clarify", "Check details"],
   ]) {
@@ -102,7 +106,7 @@
   }
   composer.append(
     el("p", { className: "ai-privacy" }, [
-      "Limited AI preview. Access depends on your account. Adding events works for everyone without AI.",
+      "Gemini extraction requires Google sign-in and preview access. Calendar-file import remains available without AI.",
     ]),
     el("div", { className: "ai-source-label" }, [
       el("label", { htmlFor: input.id }, ["What would you like to plan?"]),
@@ -114,13 +118,12 @@
       modes,
       el("details", { className: "ai-attachment" }, [
         el("summary", {}, ["Attach a PDF, image, or text file"]),
-        el("label", { htmlFor: attachment.id }, ["Read a file on this device first"]),
+        el("label", { htmlFor: attachment.id }, ["Attach a source for Gemini"]),
         attachment,
         el("p", { className: "muted" }, [
-          "Review the extracted text above before sending it to AI. Files are not uploaded.",
+          "The selected image or PDF is sent through our server to Gemini when you generate a proposal.",
         ]),
       ]),
-      local,
     ]),
     el("p", { className: "muted" }, ["Uses Google Gemini."]),
     el("div", { className: "ai-actions" }, [generate, cancel, login]),
@@ -158,10 +161,12 @@
         available = state.available === true;
         if (!available) {
           generate.disabled = true;
-          status.textContent = state.message || "AI is not available for this account. Local import still works.";
+          status.textContent =
+            state.message || "AI is not available for this account. Calendar-file (.ics) import is still available.";
         }
       } catch {
-        if (accountId === next) status.textContent = "AI availability could not be checked. Local import is available.";
+        if (accountId === next)
+          status.textContent = "AI availability could not be checked. Calendar-file (.ics) import is available.";
       }
     }
   }
@@ -186,16 +191,11 @@
   });
   input.addEventListener("input", () => {
     invalidate();
-    count.textContent = `${input.value.length.toLocaleString()} / 20,000`;
+    count.textContent = `${input.value.length.toLocaleString()} / 100,000`;
   });
   cancel.addEventListener("click", () => {
     invalidate();
     status.textContent = "Cancelled. Your text is still here.";
-  });
-  local.addEventListener("click", () => {
-    invalidate();
-    /** @type {HTMLTextAreaElement} */ (document.getElementById("text-input")).value = input.value;
-    document.getElementById("tab-text").click();
   });
   attachment.addEventListener("change", async () => {
     const file = /** @type {HTMLInputElement} */ (attachment).files?.[0];
@@ -208,28 +208,25 @@
     status.textContent = "Reading the file on your device…";
     try {
       if (file.size > 25 * 1024 * 1024) throw new Error("Choose a file smaller than 25 MB.");
-      let text;
-      if (file.type === "application/pdf" || /\.pdf$/i.test(file.name))
-        text = (
-          await globalThis.SnapCal.pdfText.readPdf(file, {
-            onScannedPage: async (data) => globalThis.SnapCal.calendarActions.readTextInImage(data, 20),
-          })
-        ).text;
-      else if (globalThis.SnapCal.imageInput.isImageFile(file))
-        text = await globalThis.SnapCal.calendarActions.readTextInImage(
-          await globalThis.SnapCal.imageInput.toDataUrl(file),
-          20
-        );
-      else if (file.type.startsWith("text/") || /\.txt$/i.test(file.name)) text = await file.text();
-      else throw new Error("Choose a PDF, image, or .txt file.");
+      attachmentMedia = null;
+      let nextMedia = null;
+      let text = input.value;
+      if (file.type.startsWith("text/") || /\.txt$/i.test(file.name)) text = await file.text();
+      else {
+        const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+        nextMedia = isPdf
+          ? await globalThis.SnapCal.calendarActions.mediaFromFile(file)
+          : globalThis.SnapCal.calendarActions.mediaFromDataUrl(await globalThis.SnapCal.imageInput.toDataUrl(file));
+        if (!text.trim()) text = "Extract the event details from the attached source.";
+      }
       if (current !== revision) return;
-      if (text.length > 20000)
-        throw new Error("This file contains more than 20,000 characters. Paste the relevant section instead.");
+      if (text.length > 100000) throw new Error("Use at most 100,000 characters of instructions.");
+      attachmentMedia = nextMedia;
       input.value = text;
-      count.textContent = `${text.length.toLocaleString()} / 20,000`;
-      status.textContent = text.trim()
-        ? "Text extracted locally. Check it, then choose whether to send it to AI."
-        : "No readable text found. Try another file or paste the details.";
+      count.textContent = `${text.length.toLocaleString()} / 100,000`;
+      status.textContent = attachmentMedia
+        ? "Source attached. Generate proposal sends it to Gemini."
+        : "Text loaded. Generate proposal sends it to Gemini.";
     } catch (failure) {
       if (current === revision) {
         error.hidden = false;
@@ -255,13 +252,17 @@
     if (plan.questions.length)
       results.append(
         el("div", { className: "ai-questions" }, [
-          el("strong", {}, ["A little more detail would help"]),
+          el("strong", {}, [events.length ? "Other activities need details" : "A little more detail would help"]),
           el(
             "ul",
             {},
             plan.questions.map((question) => el("li", {}, [question]))
           ),
-          el("p", {}, ["Add your answers above, agree to send the revised text, then generate again."]),
+          el("p", {}, [
+            events.length
+              ? "Confirmed events are ready to review. Add the missing details above to extract the remaining activities."
+              : "Add your answers above, then generate again.",
+          ]),
         ])
       );
     const list = el("div", { className: "ai-event-list" });
@@ -280,7 +281,7 @@
           el("div", {}, [
             el("strong", {}, [event.title]),
             el("p", {}, [
-              `${event.date} · ${event.allDay ? "All day" : `${event.startTime}–${event.endTime}`} · ${event.location || "No location"}`,
+              `${event.date} · ${event.allDay ? "All day" : `${event.startTime}${event.endTime ? `–${event.endTime}` : " · End time not provided"}`} · ${event.location || "No location"}`,
             ]),
           ]),
           el("span", { className: "ai-draft-badge" }, ["Draft"]),
@@ -308,7 +309,7 @@
     if (!session) {
       generate.disabled = !available;
       error.hidden = false;
-      error.textContent = "Sign in with Google to use AI. Local import works without sign-in.";
+      error.textContent = "Sign in with Google to use AI. Calendar-file (.ics) import works without sign-in.";
       login.focus();
       return;
     }
@@ -337,12 +338,29 @@
       }).formatToParts(new Date());
       const datePart = (type) => parts.find((part) => part.type === type).value;
       const plan = await auth.api("/v1/ai/plan", {
+        onProgress: (progress) => {
+          if (current !== revision || pane.hidden) return;
+          status.textContent =
+            progress.total > 1
+              ? `Extracting details… ${progress.completed} of ${progress.total} sections`
+              : "Extracting details…";
+          if (progress.total <= 1 || !progress.events.length) return;
+          results.hidden = false;
+          results.replaceChildren(
+            el("h3", { className: "subsection-title" }, ["Events found so far"]),
+            el("p", {}, ["Extraction is still running. Review becomes available when all sections finish."]),
+            ...progress.events.map((item) =>
+              el("div", { className: "ai-event" }, [el("strong", {}, [item.title]), el("p", {}, [item.date])])
+            )
+          );
+        },
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300000)]),
         body: JSON.stringify({
           mode,
           text: input.value,
+          ...(attachmentMedia ? { media: attachmentMedia } : {}),
           today: `${datePart("year")}-${datePart("month")}-${datePart("day")}`,
           timeZone,
           dateOrder: prefs.dateOrder,
@@ -357,7 +375,7 @@
         !Array.isArray(plan.questions) ||
         plan.questions.some((q) => typeof q !== "string") ||
         !Array.isArray(plan.events) ||
-        plan.events.length > 20
+        plan.events.length > 150
       )
         throw new Error("AI returned an incomplete proposal. Try again.");
       // A proposal keeps every event with a title and a real date. Anything else that isn't right (a date that
@@ -376,17 +394,24 @@
           details: String(draft.details || "").slice(0, 3000),
           timeZone: draft.timeZone || timeZones.browserTimeZone(),
         }))
+        .map(calendarUrl.withDefaultEnd)
         .filter((draft) => calendarUrl.canOpenDirectly(draft));
       if (plan.events.length && !usable.length)
         throw new Error("AI returned event details that need clarification. Refine your request and try again.");
       events = usable.map((draft) => {
-        const prepared = calendarUrl.prepareEvent(draft);
+        const prepared =
+          !draft.allDay && draft.startTime && !draft.endTime
+            ? { ...draft, endDate: draft.endDate || draft.date, endTime: "" }
+            : calendarUrl.prepareEvent(draft);
         // The card checks the event as it stands; these say what was filled in for it (such as a 1-hour end).
         const still = new Set(calendarUrl.checkEvent(prepared).map((warning) => warning.message));
         return {
           ...prepared,
           timeZone: prepared.timeZone || timeZones.browserTimeZone(),
-          checks: [...calendarUrl.checkEvent(draft).filter((warning) => !still.has(warning.message))],
+          checks: [
+            ...(draft.checks || []),
+            ...calendarUrl.checkEvent(draft).filter((warning) => !still.has(warning.message)),
+          ],
         };
       });
       render(plan);

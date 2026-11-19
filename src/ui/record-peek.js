@@ -48,10 +48,7 @@
           ])
         );
         dialog.showModal();
-        if (
-          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-          !document.documentElement.classList.contains("motion-reduced")
-        ) {
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
           const target = dialog.getBoundingClientRect();
           const dx = Math.max(
             -80,

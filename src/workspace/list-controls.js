@@ -36,7 +36,7 @@
       {
         className: "list-layout-options segmented glass-tabs compact",
         role: "group",
-        "aria-label": "Saved work layout",
+        "aria-label": "Drafts & History layout",
       },
       [listView, cardsView]
     ),

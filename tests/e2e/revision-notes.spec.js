@@ -44,11 +44,11 @@ test("the top-bar search label is never cut off", async ({ page }, info) => {
 
 test("Saved work's section switcher moves within the page and marks where you are", async ({ page }) => {
   await page.goto("/src/workspace/workspace.html");
-  await page.locator(".section-nav").getByRole("link", { name: "Privacy & data" }).click();
-  await expect(page).toHaveURL(/workspace\.html#privacy$/);
-  await expect(page.locator(".section-nav a[aria-current='true']")).toHaveText("Privacy & data");
-  await expect(page.locator("#privacy .section-title")).toBeFocused();
-  await expect(page.locator("#privacy .section-title")).toBeInViewport();
+  await page.locator(".section-nav").getByRole("link", { name: "Save History" }).click();
+  await expect(page).toHaveURL(/workspace\.html#receipts$/);
+  await expect(page.locator(".section-nav a[aria-current='true']")).toHaveText("Save History");
+  await expect(page.locator("#receipts .section-title")).toBeFocused();
+  await expect(page.locator("#receipts .section-title")).toBeInViewport();
   await noOverflow(page);
 });
 

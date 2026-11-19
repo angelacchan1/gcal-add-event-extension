@@ -16,11 +16,13 @@
   const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
   /** How an event was captured. */
-  const INPUT_TYPES = Object.freeze(["text", "screenshot", "image"]);
+  const INPUT_TYPES = Object.freeze(["text", "screenshot", "image", "syllabus", "calendar-file"]);
   const INPUT_TYPE_LABELS = Object.freeze({
     text: "Highlighted text",
     screenshot: "Screenshot",
     image: "Pasted image",
+    syllabus: "Syllabus upload",
+    "calendar-file": "Calendar file",
   });
   // Records saved before version 0.5 used `source` with these values.
   const LEGACY_SOURCES = Object.freeze({ highlight: "text", screenshot: "screenshot" });
@@ -145,7 +147,7 @@
     const perDay = countBy(records, (record) => record.addedOn);
     const weekAgo = daysBefore(6);
     const twoWeeksAgo = daysBefore(13);
-    const thisWeek = records.filter((record) => record.addedOn >= weekAgo).length;
+    const thisWeek = records.filter((record) => record.addedOn >= weekAgo && record.addedOn <= isoDay(now)).length;
     const lastWeek = records.filter((record) => record.addedOn >= twoWeeksAgo && record.addedOn < weekAgo).length;
 
     const perCategory = countBy(records, (record) => record.category);
@@ -291,12 +293,12 @@
    */
   const SAMPLE_EVENTS = Object.freeze([
     { title: "Morning yoga", category: "fitness", inputType: "screenshot", daysAgo: 0 },
-    { title: "Coffee chat with advisor", category: "before-lunch", inputType: "text", daysAgo: 1 },
+    { title: "Coffee chat with advisor", category: "social", inputType: "text", daysAgo: 1 },
     { title: "CS 4780 lecture", category: "academic", inputType: "screenshot", daysAgo: 1 },
     { title: "Spin class", category: "fitness", inputType: "screenshot", daysAgo: 2 },
     { title: "Club fall mixer", category: "social", inputType: "text", daysAgo: 3 },
     { title: "Team standup", category: "work", inputType: "text", daysAgo: 4 },
-    { title: "Brunch with roommates", category: "before-lunch", inputType: "screenshot", daysAgo: 6 },
+    { title: "Brunch with roommates", category: "social", inputType: "screenshot", daysAgo: 6 },
     { title: "Midterm review session", category: "academic", inputType: "text", daysAgo: 8 },
     { title: "5K fun run", category: "fitness", inputType: "screenshot", daysAgo: 10 },
     { title: "Career fair", category: "other", inputType: "image", daysAgo: 12 },

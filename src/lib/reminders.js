@@ -21,7 +21,6 @@
    */
   const DEFAULTS = Object.freeze({
     fitness: [30],
-    "before-lunch": [15],
     academic: [1440, 60],
     social: [60],
     work: [10],

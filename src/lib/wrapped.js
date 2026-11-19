@@ -84,7 +84,7 @@
     );
     const method = topOf(
       inTerm.map((record) => record.inputType),
-      ["text", "screenshot", "image"]
+      ["text", "screenshot", "image", "syllabus", "calendar-file"]
     );
     const weekdayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
     const weekday = topOf(

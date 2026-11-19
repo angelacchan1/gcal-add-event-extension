@@ -167,3 +167,41 @@
     transition: none;
   }
 }
+
+#privacy {
+  scroll-margin-top: 100px;
+}
+#privacy .danger-note {
+  margin-top: 16px;
+}
+#privacy .delete-local summary {
+  color: var(--error-text);
+  cursor: pointer;
+}
+#privacy .delete-local .consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+#privacy .delete-local input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--brand);
+}
+
+/* On-device AI: download progress under the status. */
+#local-ai-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 10px;
+  accent-color: var(--primary);
+}
+#local-ai-progress[hidden] {
+  display: none;
+}

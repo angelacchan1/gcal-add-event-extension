@@ -14,13 +14,17 @@ async function captureFlyer(page, ocr, url = "/tests/e2e/pages/social-post.html"
     const box = { left: 20, top: 20, right: 420, bottom: 520 };
     const coverage = SnapCal.textExtractor.pictureCoverage(box);
     SnapCal.selectionOverlay.selectRegion = async () => box;
-    SnapCal.screenshot.captureRegion = async () => ({ preview: "data:,", ocr: "data:," });
-    SnapCal.calendarActions.readImage = async () => ocr;
+    SnapCal.screenshot.captureRegion = async () => ({ preview: "data:,", image: "data:image/png;base64,aGVsbG8=" });
+    SnapCal.calendarActions.readImage = async () => {
+      throw new Error("OCR must not run");
+    };
     const opened = new Promise((resolve) => {
       let capturedText = "";
       // Model output is deterministic here; these tests exercise selection boundaries, not AI accuracy.
-      SnapCal.calendarActions.parseText = async (text) => {
-        capturedText = text;
+      SnapCal.calendarActions.parseText = async (_text, { media }) => {
+        if (media.mimeType !== "image/png") throw new Error("Missing cropped image");
+        const text = ocr.text;
+        capturedText = _text;
         if (text.includes("OCT 2, 2026"))
           return [
             { title: "Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00", endTime: "", aiExtracted: true },
@@ -60,14 +64,14 @@ test("a flyer under a see-through layer is read as a picture, and its caption ad
   const result = await captureFlyer(page, { text: FLYER, headline: "MID-AUTUMN FESTIVAL" });
   expect(result.coverage).toBe(1);
   expect(result.events).toEqual([{ title: "Mid-Autumn Festival", date: "2026-10-02", startTime: "20:00" }]);
-  expect(result.text).not.toContain("Join CSA");
+  expect(result.text).toBe("");
 });
 
 test("an undated flyer asks for its date without borrowing the hidden caption", async ({ page }) => {
   const result = await captureFlyer(page, { text: "MID- AUTUMN FESTIVAL", headline: "" });
   expect(result.events).toEqual([]);
   expect(result.error).toContain("provide the event date");
-  expect(result.text).not.toContain("Join CSA");
+  expect(result.text).toBe("");
 });
 
 test("a post opened over a profile reads only the post, not the captions of the pictures under it", async ({

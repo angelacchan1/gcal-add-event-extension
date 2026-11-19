@@ -256,7 +256,7 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
       addedOn: "2026-10-05",
       eventDate: "2026-10-12",
       category: "work",
-      inputType: "text",
+      inputType: "syllabus",
       account_id: "200",
       title: "Never store this",
     };
@@ -278,6 +278,7 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
       );
     const adminRecords = await (await read(TOKEN)).json();
     assert.equal(adminRecords.length, 1);
+    assert.equal(adminRecords[0].inputType, "syllabus");
     assert.equal(adminRecords[0].title, undefined);
     assert.equal(adminRecords[0].account_id, undefined);
     assert.deepEqual(await (await read("user-token")).json(), []);
@@ -487,14 +488,32 @@ describe("usage server", { skip: !sqlite && "node:sqlite isn't available" }, () 
       assert.equal(stats.activeRange, 2);
       assert.equal(stats.byDay.length, 30);
       assert.equal(stats.dauAverage, 0.2); // 5 active user-days / 30 days, rounded
-      assert.equal(stats.stickiness, 10);
+      assert.equal(stats.stickiness, 8); // (5 user-days / 30) / 2 MAU, rounded only at the end
       assert.equal(stats.activePrevious, 1, "D was active 31–60 days ago");
+    });
+
+    test("stickiness uses unrounded 30-day activity for every selected range", async () => {
+      seed();
+      for (const days of [7, 30, 90]) {
+        const stats = await worker.readStats(env.DB, NOW, { days });
+        assert.equal(stats.active30, 2);
+        assert.equal(stats.stickiness, 8);
+      }
     });
 
     test("churn: active 31–60 days ago but not in the last 30", async () => {
       seed();
       const stats = await worker.readStats(env.DB, NOW, { days: 30 });
       assert.deepEqual(stats.churn, { base: 1, churned: 1, rate: 100 });
+    });
+
+    test("stickiness uses the same unrounded 30-day window for every range", async () => {
+      seed();
+      for (const days of [7, 30, 90]) {
+        const stats = await worker.readStats(env.DB, NOW, { days });
+        assert.equal(stats.stickiness, 8);
+        assert.ok(stats.stickiness >= 0 && stats.stickiness <= 100);
+      }
     });
 
     test("weekly retention cohorts", async () => {

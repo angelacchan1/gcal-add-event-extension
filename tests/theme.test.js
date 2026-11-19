@@ -49,7 +49,8 @@ describe("cssVariables", () => {
     const css = cssVariables(".card");
     assert.ok(css.includes(`--surface-muted: light-dark(${LIGHT.surfaceMuted}, ${DARK.surfaceMuted});`));
     assert.ok(css.includes(`--primary: light-dark(${LIGHT.primary}, ${DARK.primary});`));
-    assert.match(css, /--cat-before-lunch: light-dark\(/);
+    assert.doesNotMatch(css, /--cat-before-lunch:/);
+    assert.match(css, /--cat-social: light-dark\(/);
     assert.match(css, /\.card\[data-theme="dark"\] \{ color-scheme: dark; \}/);
   });
 

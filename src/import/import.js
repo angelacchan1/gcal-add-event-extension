@@ -1,7 +1,7 @@
 /**
  * "Add from an image or text" page: for events that aren't on a web page,
  * like a photo of a flyer, a screenshot from another app, or an email.
- * Images are read with the bundled OCR engine on this computer; the event
+ * Images are read directly by Gemini through the authenticated backend; the event
  * card is the same one shown on web pages.
  */
 (function () {
@@ -187,24 +187,15 @@
   /**
    * Shows the event card for the text that was read.
    * @param {string} text
-   * @param {{ source: "image"|"text", readFromImage?: boolean }} options
+   * @param {{ source: "image"|"text", readFromImage?: boolean, localOnly?: boolean, media?: { mimeType: string, data: string } }} options
    */
-  async function showCard(text, { source, readFromImage = false }, revision = ++reviewRevision) {
+  async function showCard(text, { source, readFromImage = false, media }, revision = ++reviewRevision) {
     const [found, theme, calendar] = await Promise.all([
-      calendarActions.parseText(text),
+      calendarActions.parseText(text, { media }),
       calendarActions.loadTheme(),
       calendarActions.calendarStatus(),
     ]);
-    // Several events read on this computer can also be added as one (Gemini's reading is kept as it is).
-    const [drafts, combined] = await Promise.all([
-      calendarActions.withCategories(found),
-      found.length > 1 && !found.some((draft) => draft.aiExtracted)
-        ? calendarActions
-            .parseText(text, { single: true })
-            .then(calendarActions.withCategories)
-            .then(([draft]) => draft)
-        : null,
-    ]);
+    const drafts = await calendarActions.withCategories(found);
 
     if (revision !== reviewRevision) return;
     // A card for a new event replaces an open syllabus list for now (the list is kept as a draft); cancelling
@@ -218,9 +209,9 @@
     await eventPanel.openEventPanel(drafts, {
       source,
       foundText: text.length > 0,
-      capturedText: text,
+      capturedText: media ? "" : text,
+      capturedMedia: media,
       readFromImage,
-      combinedDraft: combined,
       theme,
       container: $("card-slot"),
       findEarlierCopy: calendarActions.findEarlierCopy,
@@ -260,19 +251,20 @@
     $("preview").hidden = false;
     $("preview-image").src = dataUrl;
     $("drop-zone").classList.add("compact");
-    setStatus("Reading the text in the image…", { busy: true });
+    setStatus("Extracting details…", { busy: true });
     try {
-      const text = await calendarActions.readTextInImage(dataUrl);
-      if (revision !== reviewRevision) return;
-      setStatus(
-        text ? "Done. Check the event on the right." : "No readable text found. Fill in the details on the right."
+      await showCard(
+        "Extract the event details from this image.",
+        { source: "image", readFromImage: true, media: calendarActions.mediaFromDataUrl(dataUrl) },
+        revision
       );
-      await showCard(text, { source: "image", readFromImage: Boolean(text) }, revision);
+      if (revision !== reviewRevision) return;
+      setStatus("Details extracted. Review before adding.");
     } catch (error) {
       if (revision !== reviewRevision) return;
       setStatus("");
       $("retry-image").hidden = false;
-      showError(`Couldn't read the image: ${error.message}`);
+      showError(`Couldn't extract details: ${error.message}`);
     }
   }
 
@@ -286,7 +278,7 @@
       $("image-tools").hidden = false;
       $("read-prepared").hidden = false;
       await updatePreparation();
-      setStatus("Image ready. Adjust it if needed, then read the image.");
+      setStatus("Image ready. Adjust it if needed, then select Extract details.");
     } catch (error) {
       showError(error.message);
     }
@@ -350,7 +342,7 @@
       if (file.size > 2000000) throw new Error("Choose an .ics file smaller than 2 MB.");
       const imported = globalThis.SnapCal.calendarImport.parse(await file.text());
       showError(imported.warnings.join(" "));
-      await showRecovered(imported.events, null);
+      await showRecovered(imported.events, null, null, "calendar-file");
     } catch (failure) {
       showError(failure.message);
     }
@@ -361,7 +353,8 @@
     event.target.value = "";
     if (file) importIcs(file);
   });
-  async function showRecovered(events, recoveryId, expectedOwner = null) {
+  async function showRecovered(events, recoveryId, expectedOwner = null, source = "text") {
+    if (!["text", "highlight", "image", "screenshot", "syllabus", "calendar-file"].includes(source)) source = "text";
     const revision = ++reviewRevision;
     const [calendar, drafts, theme] = await Promise.all([
       calendarActions.calendarStatus(),
@@ -376,7 +369,7 @@
     $("done").hidden = true;
     let added = false;
     await eventPanel.openEventPanel(drafts, {
-      source: "text",
+      source,
       foundText: true,
       container: $("card-slot"),
       calendar,
@@ -385,7 +378,7 @@
       findEarlierCopy: calendarActions.findEarlierCopy,
       findConflicts: calendarActions.findConflicts,
       onSubmit: async (drafts, options) => {
-        showDone(await calendarActions.sendToCalendar(drafts, "text", options));
+        showDone(await calendarActions.sendToCalendar(drafts, source, options));
         added = true;
       },
     });
@@ -401,7 +394,7 @@
     if (
       !Array.isArray(drafts) ||
       !drafts.length ||
-      drafts.length > 20 ||
+      drafts.length > 150 ||
       drafts.some((draft) => !calendarActions || !globalThis.SnapCal.calendarUrl.canOpenDirectly(draft))
     )
       return;
@@ -593,14 +586,14 @@
       .then((state) => {
         const draft = state.drafts?.find((entry) => entry.id === recoveredId);
         if (!draft) throw new Error("This draft was deleted or expired.");
-        return showRecovered(draft.events, draft.id);
+        return showRecovered(draft.events, draft.id, null, draft.source);
       })
       .catch((error) => showError(error.message));
   } else if (new URLSearchParams(location.search).get("practice") === "1") {
     const text = globalThis.SnapCal.practiceEvent.practiceText();
     selectTab("text");
     $("text-input").value = text;
-    readText(text);
+    $("text-input").focus();
   } else {
     takePendingImport();
   }

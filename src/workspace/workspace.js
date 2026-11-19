@@ -1,10 +1,13 @@
 (function () {
   "use strict";
+  if (location.hash === "#privacy") {
+    location.replace("../settings/settings.html#privacy");
+    return;
+  }
   const SnapCal = globalThis.SnapCal;
   const { el } = SnapCal.dom;
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
-  const preferences = SnapCal.localePreferences;
   let editing = null;
   async function ask(message) {
     const response = await chrome.runtime.sendMessage(message);
@@ -222,7 +225,7 @@
             ),
           ])
     );
-    $("status").textContent = "Saved work is up to date.";
+    $("status").textContent = "Drafts & History is up to date.";
   }
 
   // The section you're looking at is marked in the switcher.
@@ -240,14 +243,14 @@
       (records) => {
         for (const record of records) seen.set(record.target.id, record.isIntersecting);
         if (picked) return markSection(picked);
-        const first = ["drafts", "batches", "receipts", "privacy"].find((id) => seen.get(id));
+        const first = ["drafts", "batches", "receipts"].find((id) => seen.get(id));
         if (first) markSection(first);
       },
       { rootMargin: "-140px 0px -45% 0px" }
     );
-    for (const id of ["drafts", "batches", "receipts", "privacy"]) watcher.observe($(id));
+    for (const id of ["drafts", "batches", "receipts"]) watcher.observe($(id));
   }
-  picked = ["drafts", "batches", "receipts", "privacy"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "";
+  picked = ["drafts", "batches", "receipts"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "";
   markSection(picked || "drafts");
 
   // Glide to a section instead of jumping, so it's clear you stayed on the same page.
@@ -329,52 +332,5 @@
       $("edit-save").disabled = false;
     }
   });
-  const store = SnapCal.settings.createSettingsStore(chrome.storage.local);
-  $("analytics").addEventListener("change", () =>
-    store.update({ shareUsage: $("analytics").checked }).catch((e) => error(e.message))
-  );
-  $("draft-saving").addEventListener("change", async () => {
-    try {
-      const value = preferences.sanitize((await chrome.storage.local.get(preferences.KEY))[preferences.KEY]);
-      await chrome.storage.local.set({ [preferences.KEY]: { ...value, saveDrafts: $("draft-saving").checked } });
-    } catch (e) {
-      error(e.message);
-    }
-  });
-  $("disconnect").addEventListener("click", async () => {
-    try {
-      await ask({ type: "CALENDAR_DISCONNECT" });
-      $("status").textContent = "Calendar disconnected. Google events are unchanged.";
-    } catch (e) {
-      error(e.message);
-    }
-  });
-  $("delete-consent").addEventListener("change", () => {
-    $("delete-local").disabled = !$("delete-consent").checked;
-  });
-  $("delete-local").addEventListener("click", async () => {
-    try {
-      await ask({ type: "RECOVERY_CLEAR" });
-      await chrome.storage.local.remove([
-        "analyticsRecords",
-        "categoryMemory",
-        "addedEventFingerprints",
-        "localEventTemplates",
-        "undoableEvents",
-        "serviceHealth",
-      ]);
-      await chrome.storage.session.remove("recentCaptures");
-      await render();
-      $("status").textContent = "Local data deleted. Calendar events are unchanged.";
-    } catch (e) {
-      error(e.message);
-    }
-  });
-  (async () => {
-    $("analytics").checked = (await store.get()).shareUsage;
-    $("draft-saving").checked = preferences.sanitize(
-      (await chrome.storage.local.get(preferences.KEY))[preferences.KEY]
-    ).saveDrafts;
-    await render();
-  })().catch((e) => error(e.message));
+  render().catch((e) => error(e.message));
 })();

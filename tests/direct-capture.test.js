@@ -42,7 +42,6 @@ async function capture(
     calendarActions: {
       parseText: async () => [draft],
       loadTheme: async () => "system",
-      loadDirectPreferences: async () => ({}),
       calendarStatus: async () => ({
         preferences: {
           addMode: connected ? "direct" : "tab",
@@ -201,4 +200,12 @@ test("straight to Google Calendar without a date says to use the card instead", 
   assert.equal(result.cards, 0);
   assert.equal(result.sent, 0);
   assert.match(result.messages[0], /without “straight”/);
+});
+
+test("straight-to-Calendar uses a labeled one-hour default for a missing extracted end", async () => {
+  const result = await capture({ ...meeting, aiExtracted: true, startTime: "12:00", endTime: "" }, { direct: true });
+  assert.equal(result.sent, 1);
+  assert.equal(result.cards, 0);
+  assert.equal(result.events[0].endTime, "13:00");
+  assert.match(result.events[0].checks[0].message, /one-hour default/);
 });

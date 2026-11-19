@@ -12,14 +12,14 @@ This is prepared submission copy, not a submitted or approved listing.
 
 Turn event information into editable Google Calendar drafts. Highlight text on a page, capture a flyer or screenshot, paste event details, or import a syllabus, PDF, or calendar file. Review dates, times and locations before saving.
 
-- Read images and PDFs on your device using bundled local processing.
+- Read selected images and PDFs directly with Gemini through the authenticated backend.
 - Edit extracted details and resolve warnings before creating events, or right-click "straight to Google Calendar" to skip the review.
 - Open a filled-in Google Calendar tab, or optionally connect Calendar for one-click saving, calendar selection, conflict/duplicate checks, and Undo where supported.
 - Recover unfinished local drafts and review saved-work receipts.
 - Sign in with Google for your personal dashboard. Optional Remember me keeps an app session on this device; signing out ends it.
 - Control local data and anonymous usage sharing in Settings and Saved work & privacy. Delete your dashboard account from Personalize.
 
-Core capture works without an account: events are read on your device. Optional Gemini reading is a limited preview for permitted Google accounts; for those accounts, the captured text is sent through our server to Google Gemini. It must not be advertised as generally available. Extracted details can require correction; always check the review card.
+Extraction requires Google sign-in and AI preview access. Selected text, cropped screenshots, images and PDFs are sent through our server to Gemini. There is no local OCR or automatic local-parser fallback. Calendar-file import remains structured and local. AI access must not be advertised as generally available. Extracted details can require correction; always check the review card.
 
 This is an independent extension and is not affiliated with Google.
 
@@ -44,19 +44,19 @@ This is an independent extension and is not affiliated with Google.
 - scripting: inject capture and editable event review UI into that selected tab.
 - contextMenus: offer capture from highlighted text, a screenshot or an image, reviewed first or sent straight to Google Calendar.
 - storage: preferences, local recovery/receipts and optional remembered app-session credentials.
-- offscreen: local OCR processing.
+- offscreen: run the bundled OCR engine and the on-device AI (WebLLM on WebGPU), and download the AI's model files, in a hidden extension page.
 - identity: Google account chooser and optional Google Calendar authorization.
 - Worker host access: protected account metadata, app sessions, service counters and Gemini requests for AI preview accounts.
-- Optional raw GitHub host access: download verified OCR language data only when the user requests it; no remote executable code.
+- Optional raw GitHub host access: retained legacy language-data permission; current Gemini extraction does not download OCR models.
 
 ## Reviewer instructions
 
 1. Install the ZIP in Chrome and open Add event. Local capture/import requires no login.
 2. Paste a clearly dated event, generate its draft, edit fields and open Google Calendar. Check dates before saving.
-3. Try Image and Syllabus with a non-private test file. OCR/PDF extraction runs locally.
+3. Try Image and Syllabus with a non-private test file. For AI preview accounts, selected image/PDF data is sent through the Worker to Gemini; for other accounts images are read on the device with the bundled OCR.
 4. For dashboard/Calendar testing, complete Google OAuth using an account permitted by the project's current publishing status. Do not include owner passwords or credentials in this repository. Production OAuth approval remains an owner action.
 5. Check Settings, Saved work & privacy, sign-out and typed account deletion using a disposable test account. Do not delete a real user's account as a review shortcut.
-6. AI is a limited preview. For other accounts, every capture is read on the device, with no AI request.
+6. Gemini is a limited preview. For other accounts, every capture is read on the device, with no AI request: by the built-in reader, checked against the on-device AI once its model has downloaded. After install the extension downloads the on-device model (2.3 GB, Qwen3 4B, Apache-2.0) once from huggingface.co by itself, on computers with WebGPU and at least 8 GB of memory; Settings → Reading events shows its progress, and Off stops it. Model weights are data; the code that runs them (WebLLM and the compiled model code in `vendor/webllm/`) is bundled, and no remote code is loaded.
 
 ## Owner-only submission steps
 

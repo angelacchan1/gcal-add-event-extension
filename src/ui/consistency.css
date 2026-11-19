@@ -147,20 +147,20 @@ body :is(.saved-work-tools, .activity-tools, .history-controls, .saved-view-cont
 }
 
 /* Keep fullscreen presentations and the command palette's specialized geometry. */
-dialog:is(.sheet, .dialog, .delete-dialog, .setup-dialog, .preview-dialog, #profile-dialog) {
+dialog:is(.sheet, .dialog, .delete-dialog, .preview-dialog, #profile-dialog) {
   border-radius: var(--ui-dialog-radius);
   border: 1px solid var(--hairline-strong);
   background: var(--surface);
   color: var(--text);
   box-shadow: 0 24px 64px #00000030;
 }
-dialog:is(.sheet, .delete-dialog, .setup-dialog, .preview-dialog, #profile-dialog) {
+dialog:is(.sheet, .delete-dialog, .preview-dialog, #profile-dialog) {
   padding: 24px;
 }
 .dialog .dialog-body {
   padding: 24px;
 }
-dialog:is(.sheet, .dialog, .delete-dialog, .setup-dialog, .preview-dialog, .record-peek, #profile-dialog) h2 {
+dialog:is(.sheet, .dialog, .delete-dialog, .preview-dialog, .record-peek, #profile-dialog) h2 {
   font: 750 22px/1.3 var(--font);
   letter-spacing: -0.01em;
 }

@@ -3,7 +3,8 @@
  *  - right-click menu, keyboard shortcut, and popup → start a snap
  *  - read highlighted text inside embedded frames
  *  - capture the visible tab for the screenshot preview
- *  - run OCR on screenshots and pasted images through an offscreen document
+ *  - run OCR on screenshots and pasted images through an offscreen document, which also runs the
+ *    on-device AI when it's turned on (Settings → On-device AI)
  *  - open Google Calendar links, or add events with one click through the Google Calendar API
  *    (when the user connected Calendar on the settings page), with Undo and a conflict check
  *  - log a privacy-safe analytics record, and keep the popup's Recent list (in memory only)
@@ -42,7 +43,8 @@ importScripts(
   "lib/usage-config.js",
   "lib/usage-reporter.js",
   "lib/auth-config.js",
-  "lib/google-auth.js"
+  "lib/google-auth.js",
+  "lib/local-ai-models.js"
 );
 
 const {
@@ -111,7 +113,8 @@ function reportUsage(used, features = []) {
 const INPUT_TYPE_BY_SOURCE = Object.freeze({
   highlight: "text",
   text: "text",
-  syllabus: "text",
+  syllabus: "syllabus",
+  "calendar-file": "calendar-file",
   screenshot: "screenshot",
   image: "image",
 });
@@ -150,6 +153,8 @@ const CONTENT_SCRIPTS = [
   "src/lib/calendar-export.js",
   "src/lib/settings.js",
   "src/lib/locale-preferences.js",
+  "src/lib/local-ai-models.js",
+  "src/lib/reader-vote.js",
   "src/lib/calendar-actions.js",
   "src/lib/structured-data.js",
   "src/lib/selection-geometry.js",
@@ -287,6 +292,10 @@ chrome.runtime.onInstalled.addListener((details) => {
   // categories; rewrite both to what this version keeps.
   store.removeOldFields().catch((error) => console.warn("Couldn't update stored analytics:", error));
   memoryStore.removeOldEntries().catch((error) => console.warn("Couldn't update learned categories:", error));
+  // Home's Setup checklist and Preferences are gone; forget what they saved.
+  chrome.storage.local.remove(["productSetupChecks", "productReducedMotion", "directPreferences"]).catch(() => {});
+  // The on-device AI downloads by itself after install and updates (Settings → Reading events).
+  autoDownloadLocalAi().catch((error) => console.warn("The on-device AI didn't download:", error.message));
 
   // One item per way of capturing, whose next step (the card, a Calendar tab, or saving straight away) is
   // Settings → After a capture; and the same again "straight to Google Calendar", which skips the card.
@@ -356,24 +365,35 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
   await startSnap(targetTab, { mode: MODE.AUTO });
 });
 
-// ---------- OCR (reading text in screenshots) ----------
+// Chrome starting: finish a download it closed in the middle of, or one that waited (data saver, disk space).
+chrome.runtime.onStartup.addListener(() => {
+  autoDownloadLocalAi().catch((error) => console.warn("The on-device AI didn't download:", error.message));
+});
+
+// ---------- OCR and the on-device AI (the hidden offscreen page) ----------
 
 let creatingOffscreenDocument = null;
 
-/** Opens the hidden OCR page unless it's already open. */
+const offscreenOpen = async () =>
+  (
+    await chrome.runtime.getContexts({
+      contextTypes: ["OFFSCREEN_DOCUMENT"],
+      documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],
+    })
+  ).length > 0;
+
+/** Opens the hidden page unless it's already open. */
 async function ensureOffscreenDocument() {
-  const existing = await chrome.runtime.getContexts({
-    contextTypes: ["OFFSCREEN_DOCUMENT"],
-    documentUrls: [chrome.runtime.getURL(OFFSCREEN_PATH)],
-  });
-  if (existing.length > 0) return;
+  // Another request is opening it: wait until it has loaded.
+  if (creatingOffscreenDocument) return creatingOffscreenDocument;
+  if (await offscreenOpen()) return;
 
   // Two snaps at once must not both try to create it.
   creatingOffscreenDocument ??= chrome.offscreen
     .createDocument({
       url: OFFSCREEN_PATH,
       reasons: ["WORKERS"],
-      justification: "Reads the text in screenshots of events (OCR) on this computer.",
+      justification: "Reads the text in screenshots of events (OCR), and runs the on-device AI, on this computer.",
     })
     .finally(() => {
       creatingOffscreenDocument = null;
@@ -403,6 +423,54 @@ async function closeOffscreenDocument() {
   } catch {
     // Already closed.
   }
+}
+
+/** Sends a message to the hidden page, opening it first; throws its error. */
+async function askOffscreen(message) {
+  await ensureOffscreenDocument();
+  const send = () => chrome.runtime.sendMessage({ ...message, target: "offscreen" }).catch(() => undefined);
+  // A page this worker didn't open itself (before Chrome restarted the worker) may still be starting.
+  const response = (await send()) ?? (await new Promise((resolve) => setTimeout(resolve, 500)).then(send));
+  if (!response?.ok) throw new Error(response?.error ?? "The on-device AI didn't respond.");
+  return response;
+}
+
+const localAiSettings = async () => {
+  const { localAiModels } = globalThis.SnapCal;
+  return localAiModels.sanitize((await chrome.storage.local.get(localAiModels.STORAGE_KEY))[localAiModels.STORAGE_KEY]);
+};
+
+// What this worker knows about the on-device AI without opening the hidden page: which models finished
+// downloading, and why this computer can't run them, if it can't (then they never download by themselves).
+const LOCAL_AI_STATE_KEY = "localAiState";
+async function localAiState() {
+  const raw = /** @type {any} */ ((await chrome.storage.local.get(LOCAL_AI_STATE_KEY))[LOCAL_AI_STATE_KEY]);
+  const known = Object.keys(globalThis.SnapCal.localAiModels.MODELS);
+  return {
+    downloaded: Array.isArray(raw?.downloaded) ? raw.downloaded.filter((id) => known.includes(id)) : [],
+    blocked: typeof raw?.blocked === "string" ? raw.blocked : "",
+  };
+}
+async function updateLocalAiState(changes) {
+  await chrome.storage.local.set({ [LOCAL_AI_STATE_KEY]: { ...(await localAiState()), ...changes } });
+}
+
+/**
+ * Downloads the on-device AI by itself (after install, an update, or Chrome starting) unless it's off, or
+ * this computer can't run it. The hidden page decides whether now suits (src/lib/local-ai-models.js).
+ */
+async function autoDownloadLocalAi() {
+  const [{ mode }, state] = await Promise.all([localAiSettings(), localAiState()]);
+  if (mode === "off" || state.blocked) return;
+  const result = await askOffscreen({ type: "LOCAL_AI_AUTO_DOWNLOAD", mode });
+  if (result.permanent) await updateLocalAiState({ blocked: result.reason });
+  else if (!result.started) await closeOffscreenWhenIdle();
+}
+
+/** Closes the hidden page when neither OCR nor the on-device AI is using it. */
+async function closeOffscreenWhenIdle() {
+  const status = await chrome.runtime.sendMessage({ target: "offscreen", type: "LOCAL_AI_STATUS" }).catch(() => null);
+  if (status?.ok && !status.download && !status.loaded?.length && !status.ocrBusy) await closeOffscreenDocument();
 }
 
 // ---------- Messages from the content script ----------
@@ -606,7 +674,7 @@ async function rememberUndoable(created, email) {
  */
 async function handleAddEvents(message) {
   const id = typeof message.jobId === "string" ? message.jobId : crypto.randomUUID();
-  if (runningJobs.has(id)) throw new Error("This batch is already saving. See Saved work for progress.");
+  if (runningJobs.has(id)) throw new Error("This batch is already saving. See Drafts & History for progress.");
   if (runningJobs.size >= 5) throw new Error("Five batches are already saving. Wait for one to finish.");
   runningJobs.add(id);
   try {
@@ -925,7 +993,7 @@ async function handleCheckDuplicate(message) {
 }
 
 async function recoveryMessage(message, sender) {
-  if (!isExtensionPage(sender)) throw new Error("Open Saved work in the extension to manage stored data.");
+  if (!isExtensionPage(sender)) throw new Error("Open Drafts & History in the extension to manage stored data.");
   if (message.type === "RECOVERY_LIST") {
     const state = await recovery.list();
     return { ...state, jobs: state.jobs.map((job) => ({ ...job, running: runningJobs.has(job.id) })) };
@@ -1051,6 +1119,26 @@ async function aiAvailable() {
   }
 }
 
+/** What Gemini and the on-device AI are told about a capture: today, the time zone, and the preferences. */
+async function extractionInput() {
+  const prefs = await localeSettings();
+  const timeZone = prefs.timeZone || timeZones.browserTimeZone();
+  const parts = new Intl.DateTimeFormat("en", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type) => parts.find((item) => item.type === type).value;
+  return {
+    mode: "extract",
+    today: `${part("year")}-${part("month")}-${part("day")}`,
+    timeZone,
+    dateOrder: prefs.dateOrder,
+    duration: prefs.duration,
+  };
+}
+
 /** @param {chrome.runtime.MessageSender} sender */
 async function handleCapture(sender) {
   return globalThis.SnapCal.captureSafety.capture(chrome.tabs, sender.tab);
@@ -1093,7 +1181,7 @@ const MESSAGE_HANDLERS = {
     const prefs = await localeSettings();
     if (prefs.ocrLanguage === message.language)
       await chrome.storage.local.set({ [LOCALE_KEY]: { ...prefs, ocrLanguage: "eng" } });
-    await closeOffscreenDocument();
+    if (await offscreenOpen()) await chrome.runtime.sendMessage({ target: "offscreen", type: "OCR_RELEASE" });
     return {};
   },
   RECOVERY_LIST: recoveryMessage,
@@ -1117,39 +1205,40 @@ const MESSAGE_HANDLERS = {
     await recovery.deleteDraft(message.id);
     return {};
   },
-  GET_DIRECT_PREFERENCES: async () => ({
-    preferences: (await chrome.storage.local.get("directPreferences")).directPreferences ?? {},
-  }),
   AI_AVAILABLE: async () => ({ available: await aiAvailable() }),
-  AI_EXTRACT: async (message) => {
+  AI_EXTRACT: async (message, sender) => {
     if (
       message.consent !== true ||
       typeof message.text !== "string" ||
-      !message.text.trim() ||
-      message.text.length > 20000
+      (!message.text.trim() && !message.media) ||
+      message.text.length > 100000
     )
-      throw new Error("Approve the selected text before sending it to Gemini. Maximum 20,000 characters.");
+      throw new Error("Approve the selected text before sending it to Gemini. Maximum 100,000 characters.");
     const auth = globalThis.SnapCal.googleAuth;
-    const [session, prefs] = await Promise.all([auth.session(), localeSettings()]);
+    const [session, input] = await Promise.all([auth.session(), extractionInput()]);
     if (!session) throw new Error("Sign in on the GCal dashboard to use Gemini, then capture the event again.");
-    const timeZone = prefs.timeZone || timeZones.browserTimeZone();
-    const parts = new Intl.DateTimeFormat("en", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).formatToParts(new Date());
-    const part = (type) => parts.find((item) => item.type === type).value;
     const plan = await auth.api("/v1/ai/plan", {
+      onProgress: (progress) => {
+        if (!sender?.tab?.id || !message.requestId) return;
+        chrome.tabs
+          .sendMessage(
+            sender.tab.id,
+            {
+              type: "AI_EXTRACTION_PROGRESS",
+              requestId: message.requestId,
+              completed: progress.completed,
+              total: progress.total,
+            },
+            { frameId: sender.frameId ?? 0 }
+          )
+          .catch(() => {});
+      },
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        mode: "extract",
+        ...input,
         text: message.text,
-        today: `${part("year")}-${part("month")}-${part("day")}`,
-        timeZone,
-        dateOrder: prefs.dateOrder,
-        duration: prefs.duration,
+        ...(message.media ? { media: message.media } : {}),
         consent: true,
       }),
     });
@@ -1158,10 +1247,12 @@ const MESSAGE_HANDLERS = {
     return { plan };
   },
   OPEN_AI_REVIEW: async (message) => {
-    if (typeof message.text !== "string" || !message.text.trim() || message.text.length > 20000)
-      throw new Error("Choose between 1 and 20,000 characters to review with AI.");
+    if (typeof message.text !== "string" || !message.text.trim() || message.text.length > 100000)
+      throw new Error("Choose between 1 and 100,000 characters to review with AI.");
     const id = crypto.randomUUID();
-    await chrome.storage.session.set({ [`aiReview:${id}`]: { text: message.text, at: Date.now() } });
+    await chrome.storage.session.set({
+      [`aiReview:${id}`]: { text: message.text, ...(message.media ? { media: message.media } : {}), at: Date.now() },
+    });
     await chrome.tabs.create({ url: chrome.runtime.getURL(`src/import/import.html?aiReview=${id}#ai`) });
     return {};
   },
@@ -1186,8 +1277,84 @@ const MESSAGE_HANDLERS = {
   CHECK_DUPLICATE: (message) => handleCheckDuplicate(message),
   START_SNAP: (message) => handleStartSnap(message),
   GET_FONTS: () => handleGetFonts(),
-  OCR_IDLE: async () => {
+  // The hidden page's OCR engine and on-device AI are both idle.
+  OFFSCREEN_IDLE: async () => {
     await closeOffscreenDocument();
+    return {};
+  },
+  LOCAL_AI_MODE: () => localAiSettings(),
+  // A capture about to read with the on-device AI: the mode, the details the AI is told, and where its
+  // progress goes. The capture then asks the hidden page itself, since reading can outlast this worker.
+  // Until a model has downloaded, captures read with the built-in reader alone ("off").
+  LOCAL_AI_PREPARE: async (_message, sender) => {
+    const [{ mode }, state] = await Promise.all([localAiSettings(), localAiState()]);
+    const { localAiModels } = globalThis.SnapCal;
+    const ready = localAiModels.modelsFor(mode).some((model) => state.downloaded.includes(model.id));
+    if (!ready) return { mode: "off" };
+    await ensureOffscreenDocument();
+    return {
+      mode,
+      input: await extractionInput(),
+      route: sender.tab?.id === undefined ? null : { tabId: sender.tab.id, frameId: sender.frameId ?? 0 },
+    };
+  },
+  // The hidden page's progress for a capture on a website, which only hears from tabs.sendMessage.
+  LOCAL_AI_PROGRESS: async (message, sender) => {
+    const route = message.route;
+    if (sender.url !== chrome.runtime.getURL(OFFSCREEN_PATH) || !Number.isInteger(route?.tabId)) return {};
+    chrome.tabs
+      .sendMessage(route.tabId, { ...message, route: undefined }, { frameId: route.frameId ?? 0 })
+      .catch(() => {});
+    return {};
+  },
+  LOCAL_AI_STATUS: async (_message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage the on-device AI in Settings.");
+    const status = await askOffscreen({ type: "LOCAL_AI_STATUS" });
+    // The hidden page checks the files themselves; remember what it found for captures.
+    await updateLocalAiState({ downloaded: status.downloaded });
+    return {
+      ...(await localAiSettings()),
+      blocked: (await localAiState()).blocked,
+      device: status.device,
+      downloaded: status.downloaded,
+      download: status.download,
+    };
+  },
+  // Choosing Standard or Maximum accuracy downloads what's missing straight away; Off stops a download.
+  LOCAL_AI_SET_MODE: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage the on-device AI in Settings.");
+    const { localAiModels } = globalThis.SnapCal;
+    const next = localAiModels.sanitize({ mode: message.mode });
+    await chrome.storage.local.set({ [localAiModels.STORAGE_KEY]: next });
+    if (next.mode === "off") {
+      if (await offscreenOpen()) await askOffscreen({ type: "LOCAL_AI_STOP" });
+      return next;
+    }
+    // The person chose it: try again even where an automatic download gave up.
+    await updateLocalAiState({ blocked: "" });
+    const status = await askOffscreen({ type: "LOCAL_AI_STATUS" });
+    if (localAiModels.downloadSize(next.mode, status.downloaded) && !status.download)
+      await askOffscreen({ type: "LOCAL_AI_DOWNLOAD", mode: next.mode });
+    return next;
+  },
+  // A download's progress, from the hidden page to Settings (which hears it too); this keeps the result.
+  LOCAL_AI_DOWNLOAD_PROGRESS: async (message, sender) => {
+    if (sender.url !== chrome.runtime.getURL(OFFSCREEN_PATH)) return {};
+    const state = await localAiState();
+    if (message.done && Array.isArray(message.ids))
+      await updateLocalAiState({ downloaded: [...new Set([...state.downloaded, ...message.ids])], blocked: "" });
+    else if (message.error && message.permanent) await updateLocalAiState({ blocked: message.error });
+    return {};
+  },
+  LOCAL_AI_DOWNLOAD: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage the on-device AI in Settings.");
+    return { download: (await askOffscreen({ type: "LOCAL_AI_DOWNLOAD", mode: message.mode })).download };
+  },
+  LOCAL_AI_REMOVE: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Manage the on-device AI in Settings.");
+    await askOffscreen({ type: "LOCAL_AI_REMOVE", ids: message.ids });
+    const removed = Array.isArray(message.ids) ? message.ids : [];
+    await updateLocalAiState({ downloaded: (await localAiState()).downloaded.filter((id) => !removed.includes(id)) });
     return {};
   },
   OPEN_DASHBOARD: async () => {

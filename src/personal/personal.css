@@ -273,7 +273,8 @@ h3 {
     box-shadow 160ms;
 }
 .day.today {
-  box-shadow: inset 0 3px var(--brand);
+  background: light-dark(#e8f0fe, #243554);
+  box-shadow: none;
 }
 .day.today .day-date {
   font-weight: 750;
@@ -301,11 +302,16 @@ body[data-account="public"] .source-note {
 body[data-account="public"] .planner {
   border-bottom: 0;
 }
-.day[aria-pressed="true"] {
-  background: light-dark(#e8f0fe, #243554);
-  box-shadow: inset 0 -3px var(--brand);
+.day[aria-pressed="true"],
+.day[aria-pressed="true"]:hover {
+  background: #1967d2;
+  color: #fff;
+  box-shadow: none;
 }
-.day.today .day-date {
+.day[aria-pressed="true"] :is(.day-label, .day-date, .day-count) {
+  color: #fff;
+}
+.day.today:not([aria-pressed="true"]) .day-date {
   color: light-dark(#1967d2, #aecbfa);
 }
 .day-label {
@@ -670,10 +676,6 @@ main[data-view="activity"] .intro-actions {
   flex: 0 1 auto;
   max-width: 100%;
   white-space: normal;
-}
-.setup-link {
-  text-align: left;
-  justify-self: start;
 }
 .product-link {
   border: 0;
@@ -1634,33 +1636,6 @@ body[data-account="public"] #workspace-view {
   margin-top: 8px;
   color: var(--text-muted);
 }
-.setup-dialog {
-  width: min(520px, calc(100% - 32px));
-  padding: 28px;
-  max-height: calc(100dvh - 48px);
-  overflow-y: auto;
-}
-.setup-dialog h2 {
-  font-size: 24px;
-  margin-bottom: 24px;
-}
-.setup-dialog progress {
-  width: 100%;
-  accent-color: var(--primary);
-}
-.setup-step {
-  display: flex;
-  gap: 14px;
-  align-items: start;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--hairline);
-}
-.setup-step input {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  margin: 2px 0 0;
-}
 @media (max-width: 900px) {
   .method-collection {
     grid-template-columns: 1fr;
@@ -1775,9 +1750,7 @@ body[data-account="public"] #workspace-view {
     box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 #workspace-view .day[aria-pressed="true"] {
-  box-shadow:
-    inset 0 1px 0 #ffffff50,
-    0 3px 8px #172e4512;
+  box-shadow: none;
 }
 .history-row:hover,
 .history-row:focus-within {
@@ -1814,31 +1787,12 @@ body[data-account="public"] #workspace-view {
   padding: 18px 0;
   border-bottom: 1px solid var(--hairline);
 }
-.motion-preference {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-}
-.motion-preference input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  padding: 0;
-}
 .delete-dialog {
   width: min(480px, calc(100% - 32px));
   padding: 28px;
 }
 .delete-dialog p {
   margin-top: 16px;
-}
-.motion-reduced *,
-.motion-reduced *::before,
-.motion-reduced *::after {
-  animation: none !important;
-  transition: none !important;
-  scroll-behavior: auto !important;
 }
 #workspace-view[aria-busy="true"] .metrics {
   opacity: 0.5;
@@ -1888,4 +1842,26 @@ body[data-account="public"] #workspace-view {
 }
 .product-label {
   color: light-dark(#51636d, var(--text-muted));
+}
+
+/* Give the date a clear hierarchy above the event count. */
+#week-grid .day-label {
+  font-weight: 700;
+}
+#week-grid .day-date {
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+#week-grid .day-today {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1.4;
+  color: light-dark(#174ea6, #aecbfa);
+}
+#week-grid .day[aria-pressed="true"] .day-today {
+  color: #fff;
 }

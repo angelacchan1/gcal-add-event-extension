@@ -8,13 +8,12 @@
   "use strict";
   const SnapCal = globalThis.SnapCal;
 
-  const { dom, syllabus, pdfText, calendarActions, calendarExport, reminders } = globalThis.SnapCal;
+  const { dom, syllabus, calendarActions, calendarExport, reminders } = globalThis.SnapCal;
   const { el } = dom;
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
   // Opening more Calendar tabs than this at once is unfriendly; the .ics file is better then.
   const MAX_TABS = 8;
-  const MAX_OCR_PAGES = 5;
   const FILTERS = [
     { id: "all", label: "All" },
     { id: "exam", label: "Exams" },
@@ -29,6 +28,7 @@
   let filter = "all";
   let draftId = crypto.randomUUID();
   let saving = false;
+  let extractionRevision = 0;
   let recoveryRequired = false;
   let draftTimer = 0;
   let draftQueue = Promise.resolve();
@@ -181,6 +181,14 @@
               el("span", { className: "item-meta" }, [
                 el("span", { className: "kind-pill" }, [item.kindLabel]),
                 when,
+                item.aiDraft?.durationAssumed ? el("span", { className: "kind-pill" }, ["1-hour default"]) : null,
+                !item.allDay && item.startTime && !item.endTime
+                  ? el(
+                      "button",
+                      { type: "button", className: "button ghost small", onclick: () => reviewMissingEnd(item) },
+                      ["Set end time"]
+                    )
+                  : null,
                 item.past ? el("span", { className: "past-tag" }, ["Past"]) : null,
               ]),
             ]),
@@ -191,6 +199,49 @@
     $("timeline").replaceChildren(...rows);
   }
 
+  async function reviewMissingEnd(item) {
+    if (saving) return;
+    saving = true;
+    $("syllabus-review").hidden = true;
+    $("placeholder").hidden = true;
+    try {
+      const course = $("course-input").value.trim();
+      const draft = {
+        ...syllabus.toDraft(item, course),
+        ...item.aiDraft,
+        title: course ? `${course} · ${item.title}` : item.title,
+        timeZone: $("syllabus-zone").value || item.aiDraft?.timeZone || status.locale?.timeZone || "",
+      };
+      await SnapCal.eventPanel.openEventPanel([draft], {
+        source: "syllabus",
+        foundText: true,
+        container: $("card-slot"),
+        calendar: status,
+        onSubmit: async (events, options) => {
+          await calendarActions.sendToCalendar(events, "syllabus", options);
+          const updated = events[0];
+          item.aiDraft = updated;
+          const prefix = course ? `${course} · ` : "";
+          item.title = prefix && updated.title.startsWith(prefix) ? updated.title.slice(prefix.length) : updated.title;
+          item.date = updated.date;
+          item.endDate = updated.endDate || updated.date;
+          item.startTime = updated.startTime;
+          item.endTime = updated.endTime;
+          item.allDay = updated.allDay;
+          item.past = item.endDate < SnapCal.dateParser.formatIsoDate(new Date());
+          item.selected = false;
+          persistDraft();
+        },
+      });
+    } catch (error) {
+      setStatus(error.message);
+    } finally {
+      saving = false;
+      $("syllabus-review").hidden = false;
+      render();
+    }
+  }
+
   function renderSummary() {
     const count = selected().length;
     $("syllabus-count").textContent =
@@ -198,24 +249,28 @@
     $("syllabus-add").disabled = count === 0 || saving || recoveryRequired;
     $("syllabus-ics").disabled = count === 0;
     $("syllabus-tabs").disabled = count === 0;
-    // The main way to add them is the filled button: one-click save when connected, otherwise the .ics file.
-    $("syllabus-ics").classList.toggle("primary", !status.connected);
-    $("syllabus-ics").classList.toggle("ghost", status.connected);
+    $("syllabus-ics").classList.remove("primary");
+    $("syllabus-ics").classList.add("ghost");
+    $("syllabus-tabs").classList.add("primary");
     if (status.connected) {
       $("syllabus-add").hidden = false;
       $("syllabus-add").textContent = `Save ${count} to Calendar`;
       $("syllabus-tabs").hidden = true;
       $("review-note").textContent =
-        `Destination: ${status.email || "connected account"} · ${status.preferences.calendarId}. Undo and progress are available in Saved work.`;
+        `Destination: ${status.email || "connected account"} · ${status.preferences.calendarId}. Undo and progress are available in Drafts & History.`;
     } else {
-      // Without one-click add, an .ics file imports everything at once.
       $("syllabus-add").hidden = true;
-      $("syllabus-tabs").hidden = count === 0 || count > MAX_TABS;
-      $("syllabus-tabs").textContent = `Open ${count} in Calendar tabs`;
+      $("syllabus-tabs").hidden = false;
+      $("syllabus-tabs").textContent =
+        count > MAX_TABS
+          ? `Open next ${MAX_TABS} in Google Calendar`
+          : `Open ${count === 1 ? "event" : `${count} events`} in Google Calendar`;
       $("review-note").replaceChildren(
-        "Import the .ics file in Google Calendar (Settings → Import & export), or ",
+        count > MAX_TABS
+          ? `Open up to ${MAX_TABS} events at a time and press Save in each Calendar tab. Remaining events stay here. Or `
+          : "Press Save in each Calendar tab to finish adding your events. Or ",
         el("a", { href: "../settings/settings.html", target: "_blank" }, ["connect Google Calendar"]),
-        " to add them all with one click."
+        " to save all selected events at once. Download .ics is also available."
       );
     }
     queueDraft();
@@ -228,20 +283,20 @@
   }
 
   /** Lists the items found in a syllabus's text. */
-  async function show(text) {
-    status = await calendarActions.calendarStatus();
+  async function show(text, media, revision = ++extractionRevision) {
+    const result = await Promise.all([
+      calendarActions.calendarStatus(),
+      calendarActions.readWithGemini(text, { media }),
+    ]).catch((error) => {
+      if (revision === extractionRevision) throw error;
+      return null;
+    });
+    if (!result) return;
+    const [nextStatus, ai] = result;
+    if (revision !== extractionRevision) return;
+    status = nextStatus;
     draftId = crypto.randomUUID();
     recoveryRequired = false;
-    const found = SnapCal.dateParser
-      .withDateOrder(status.locale?.dateOrder || "auto", () => syllabus.findItems(text))
-      .map((item) => ({ ...item }));
-    // Gemini reads the schedule when it's available for the account and the schedule fits in one answer
-    // (it returns at most 20 events). Otherwise, and whenever Gemini can't help, the built-in reader's
-    // dates are listed, read on this computer.
-    const ai =
-      found.length <= calendarActions.GEMINI_MAX_EVENTS
-        ? await calendarActions.readWithGemini(text)
-        : { events: null, notice: "" };
     const today = SnapCal.dateParser.formatIsoDate(new Date());
     items = (ai.events ?? []).map((draft) => {
       const kind = syllabus.kindOf(`${draft.title} ${draft.details || ""}`);
@@ -262,7 +317,6 @@
         aiDraft: draft,
       };
     });
-    if (!ai.events) items = found;
     if (items.length === 0) {
       setStatus("No dates found. Check that the schedule has days like “Oct 14” or “10/14”.");
       return;
@@ -270,11 +324,7 @@
     if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(text);
     filter = "all";
     const count = `${items.length} ${items.length === 1 ? "date" : "dates"}`;
-    setStatus(
-      ai.events
-        ? `Gemini proposed ${count}. Review the details and choose which to add.`
-        : `Found ${count}. Pick the ones you want on the right.${ai.notice ? ` ${ai.notice}` : ""}`
-    );
+    setStatus(`Gemini proposed ${count}. Review the details and choose which to add.`);
     hooks.onShow();
     $("syllabus-review").hidden = false;
     render();
@@ -282,32 +332,23 @@
 
   /** @param {Blob & { type: string, name?: string }} file a PDF or an image */
   async function readFile(file) {
+    const revision = ++extractionRevision;
     try {
-      // Some computers leave a file's type blank; then its name says what it is.
-      if (file.type === "application/pdf" || (!file.type && /\.pdf$/i.test(file.name ?? ""))) {
-        setStatus("Reading the PDF…", { busy: true });
-        let ocrPages = 0;
-        const { text, scannedPages } = await pdfText.readPdf(file, {
-          onScannedPage: async (dataUrl, page) => {
-            if (++ocrPages > MAX_OCR_PAGES)
-              throw new Error(
-                `This PDF has more than ${MAX_OCR_PAGES} scanned pages. Split it into smaller files so no events are missed.`
-              );
-            setStatus(`Page ${page} is a scan. Reading it…`, { busy: true });
-            return calendarActions.readTextInImage(dataUrl, 20);
-          },
-        });
-        if (scannedPages > MAX_OCR_PAGES) setStatus(`Read the first ${MAX_OCR_PAGES} scanned pages.`);
-        await show(text);
-      } else if (file.type.startsWith("image/")) {
-        setStatus("Reading the text in the image…", { busy: true });
-        const dataUrl = await globalThis.SnapCal.imageInput.toDataUrl(file);
-        await show(await calendarActions.readTextInImage(dataUrl, 20));
-      } else {
-        setStatus("Choose a PDF or an image of the syllabus.");
-      }
+      setStatus("Extracting details…", { busy: true });
+      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+      if (isPdf || globalThis.SnapCal.imageInput.isImageFile(file)) {
+        const media = isPdf
+          ? await calendarActions.mediaFromFile(file)
+          : calendarActions.mediaFromDataUrl(await globalThis.SnapCal.imageInput.toDataUrl(file));
+        if (revision !== extractionRevision) return;
+        await show(
+          "Extract every explicitly dated event, deadline, break and class meeting from this syllabus, up to 150 events. Retain supplied dates and times; do not invent missing times.",
+          media,
+          revision
+        );
+      } else setStatus("Choose a PDF or image of the syllabus.");
     } catch (error) {
-      setStatus(error.message);
+      if (revision === extractionRevision) setStatus(error.message);
     }
   }
 
@@ -326,7 +367,7 @@
         calendarId: status.preferences.calendarId,
         onProgress: (progress) => {
           $("review-note").textContent =
-            `${progress.completed} of ${progress.total} saved. Progress is also in Saved work.`;
+            `${progress.completed} of ${progress.total} saved. Progress is also in Drafts & History.`;
         },
       });
       clearTimeout(draftTimer);
@@ -395,8 +436,8 @@
   });
   $("review-class").addEventListener("click", async () => {
     try {
-      const classes = await calendarActions.parseText($("class-schedule").value);
-      if (!classes.length || classes.some((event) => !event.repeat || !event.date || !event.title.trim()))
+      let classes = await calendarActions.parseText($("class-schedule").value);
+      if (!classes.length || classes.some((event) => !event.date || !event.title.trim()))
         throw new Error("Include a class name, repeating weekdays, times, start date and term end date.");
       const holidays = $("holiday-dates")
         .value.split(/[\s,]+/)
@@ -411,23 +452,17 @@
       )
         throw new Error("Use valid YYYY-MM-DD holiday dates.");
       const zone = $("syllabus-zone").value || status.locale?.timeZone || SnapCal.timeZones.browserTimeZone();
-      for (const event of classes) {
-        if (!event.repeat.until) throw new Error("Add a term end date, for example 'until December 10, 2026'.");
-        event.timeZone = zone;
-        if (holidays.length)
-          event.recurrenceRules = [
-            SnapCal.recurrence.toRRule(event.repeat, { date: event.date, allDay: event.allDay, timeZone: zone }),
-            ...holidays.map((date) =>
-              event.allDay
-                ? `EXDATE;VALUE=DATE:${date.replaceAll("-", "")}`
-                : `EXDATE;TZID=${zone}:${date.replaceAll("-", "")}T${event.startTime.replace(":", "")}00`
-            ),
-          ];
-      }
+      // Gemini returns bounded class meetings as dated events, not an RRULE.
+      // Exclude only the supplied dates and keep every other confirmed meeting.
+      classes = classes.filter(
+        (event) => !holidays.some((date) => date >= event.date && date <= (event.endDate || event.date))
+      );
+      if (!classes.length) throw new Error("All proposed class meetings fall on excluded dates.");
+      classes = classes.map((event) => ({ ...event, timeZone: $("syllabus-zone").value || event.timeZone || zone }));
       $("syllabus-review").hidden = true;
       let added = false;
       await SnapCal.eventPanel.openEventPanel(await calendarActions.withCategories(classes), {
-        source: "text",
+        source: "syllabus",
         foundText: true,
         calendar: await calendarActions.calendarStatus(),
         container: $("card-slot"),
@@ -473,14 +508,32 @@
     saving = true;
     lockReview(true);
     try {
-      hooks.onDone(await calendarActions.sendToCalendar(drafts(), "syllabus", { openOnly: true }));
+      const openedItems = selected().slice(0, MAX_TABS);
+      const result = await calendarActions.sendToCalendar(drafts().slice(0, MAX_TABS), "syllabus", { openOnly: true });
       clearTimeout(draftTimer);
       await draftQueue;
-      await calendarActions.completeDraft(draftId);
-      items = [];
-      $("syllabus-review").hidden = true;
+      if (selected().length > openedItems.length) {
+        // Opening a batch must not discard the rest of the syllabus.
+        for (const item of openedItems) item.selected = false;
+        render();
+        $("review-note").prepend(`Opened ${openedItems.length} events. `);
+        persistDraft();
+      } else {
+        await calendarActions.completeDraft(draftId);
+        items = [];
+        $("syllabus-review").hidden = true;
+        hooks.onDone(result);
+      }
     } catch (error) {
-      $("review-note").textContent = error.message;
+      const openedCount = Math.min(error.openedEvents?.length || 0, MAX_TABS);
+      if (openedCount) {
+        for (const item of selected().slice(0, openedCount)) item.selected = false;
+        render();
+        persistDraft();
+      }
+      $("review-note").textContent = openedCount
+        ? `${openedCount} events opened. ${error.message} Retry opens only the remaining selected events.`
+        : error.message;
     } finally {
       saving = false;
       lockReview(false);

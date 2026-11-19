@@ -11,12 +11,15 @@
       status.textContent = "Copy wasn't available. Select the event text above and copy it manually.";
     }
   });
+  document.getElementById("configure-shortcut").addEventListener("click", () => {
+    chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
+  });
   chrome.commands
     .getAll()
     .then((commands) => {
       const shortcut = commands.find((command) => command.name === "start-snap")?.shortcut;
-      document.getElementById("capture-shortcut").textContent =
-        shortcut || "Not set — choose one at chrome://extensions/shortcuts";
+      document.getElementById("capture-shortcut").textContent = shortcut || "Not set";
+      document.getElementById("configure-shortcut").hidden = Boolean(shortcut);
     })
     .catch(() => {});
 })();

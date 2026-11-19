@@ -1,0 +1,10 @@
+On-device AI (Settings → On-device AI)
+
+web-llm.js        @mlc-ai/web-llm 0.2.89, Apache-2.0 (LICENSE).
+*.wasm            Compiled model code from github.com/mlc-ai/binary-mlc-llm-libs at 5b7251f3bdce957be2a7bf73a6f6c560d9874df4,
+                  built by the MLC project with MLC-LLM and Apache TVM (both Apache-2.0). That repository
+                  has no license file of its own: confirm its terms before publishing.
+Model weights     Not bundled. Downloaded from huggingface.co/mlc-ai at a pinned revision when turned on.
+                  Qwen3 is released by the Qwen team under Apache-2.0.
+
+Regenerate with: npm run vendor

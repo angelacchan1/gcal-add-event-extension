@@ -403,6 +403,15 @@ export async function readStats(db, now, rawFilters = {}) {
     return { day, users: usersByDay.get(day) ?? 0 };
   });
   const dauAverage = Math.round((byDay.reduce((sum, entry) => sum + entry.users, 0) / days) * 10) / 10;
+  // Stickiness always compares the same 30-day population and window. Do not
+  // divide a rounded 7/90-day average by MAU: it distorts the percentage.
+  const monthlyUserDays = await first(
+    `SELECT COUNT(*) AS user_days FROM daily WHERE used = 1 AND day >= ? AND day <= ?${filter.sql}`,
+    sinceDays(30),
+    today,
+    ...filter.values
+  );
+  const monthlyDailyAverage = (monthlyUserDays?.user_days ?? 0) / 30;
   const churnBase = churnRow?.base ?? 0;
   return {
     today,
@@ -417,7 +426,7 @@ export async function readStats(db, now, rawFilters = {}) {
     activePrevious,
     dauAverage,
     // DAU/MAU: how many of the month's users come back on a typical day.
-    stickiness: active30 > 0 ? Math.round((dauAverage / active30) * 100) : null,
+    stickiness: active30 > 0 ? Math.round((monthlyDailyAverage / active30) * 100) : null,
     churn: {
       base: churnBase,
       churned: churnRow?.churned ?? 0,
@@ -593,14 +602,14 @@ async function handleAccount(request, env, pathname) {
       !/^[a-zA-Z0-9-]{1,64}$/.test(input.id) ||
       !realDay(input.eventDate) ||
       !["fitness", "before-lunch", "academic", "social", "work", "other"].includes(input.category) ||
-      !["text", "screenshot", "image"].includes(input.inputType)
+      !["text", "screenshot", "image", "syllabus", "calendar-file"].includes(input.inputType)
     )
       return json({ error: "Invalid event record." }, 400);
     const record = {
       id: input.id,
       addedOn: realDay(input.addedOn) ? input.addedOn : utcDay(new Date()),
       eventDate: input.eventDate,
-      category: input.category,
+      category: input.category === "before-lunch" ? "other" : input.category,
       inputType: input.inputType,
     };
     await env.DB.batch([
@@ -669,7 +678,7 @@ const worker = {
           available,
           preview: allowed.length > 0,
           message: !permitted
-            ? "AI is in a limited preview for selected accounts. Local import is available to everyone."
+            ? "AI is in a limited preview for selected accounts. Calendar-file import is available to everyone."
             : !available
               ? "AI is not enabled yet. Local import is available."
               : "AI proposals are available. Review all details before saving.",
@@ -683,15 +692,18 @@ const worker = {
           .filter(Boolean);
         if (allowed.length && !allowed.includes(user.email.toLowerCase()))
           throw new AuthError(
-            "AI assistance is currently in a limited preview. Local import is available to everyone.",
+            "AI assistance is currently in a limited preview. Calendar-file import is available to everyone.",
             403
           );
         if (await limited(env.AI_LIMITER, `ai:${user.id}`, 5)) return tooMany();
         if (!env.GEMINI_API_KEY)
-          throw new AuthError("AI assistance is not enabled on this server yet. Local import is still available.", 503);
+          throw new AuthError(
+            "AI assistance is not enabled on this server yet. Calendar-file import is still available.",
+            503
+          );
         let body;
         try {
-          body = JSON.parse(await readLimitedBody(request, 90000));
+          body = JSON.parse(await readLimitedBody(request, 8100000));
         } catch (error) {
           if (error instanceof AuthError) throw error;
           throw new AuthError("Not valid JSON.", 400);

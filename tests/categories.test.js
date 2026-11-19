@@ -14,8 +14,8 @@ describe("suggestCategory", () => {
     assert.equal(suggestCategory({ title: "Spin class", startTime: "07:00" }), "fitness");
   });
 
-  test("falls back to Before lunch for morning events", () => {
-    assert.equal(suggestCategory({ title: "Coffee with Sam", startTime: "10:30" }), "before-lunch");
+  test("morning time alone does not invent a category", () => {
+    assert.equal(suggestCategory({ title: "Coffee with Sam", startTime: "10:30" }), "other");
     assert.equal(suggestCategory({ title: "Coffee with Sam", startTime: "12:00" }), "other");
   });
 
@@ -37,7 +37,7 @@ describe("suggestCategory", () => {
 
 describe("category helpers", () => {
   test("labels and validation", () => {
-    assert.equal(categoryLabel("before-lunch"), "Before lunch");
+    assert.equal(categoryLabel("before-lunch"), "Other");
     assert.equal(categoryLabel("nonsense"), "Other");
     assert.equal(isValidCategory("fitness"), true);
     assert.equal(isValidCategory("<script>"), false);
@@ -46,7 +46,7 @@ describe("category helpers", () => {
   test("category order is fixed (dashboard colors depend on it)", () => {
     assert.deepEqual(
       CATEGORIES.map((category) => category.id),
-      ["fitness", "before-lunch", "academic", "social", "work", "other"]
+      ["fitness", "academic", "social", "work", "other"]
     );
   });
 });

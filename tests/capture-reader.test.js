@@ -36,74 +36,70 @@ function load({ available = true, plan = null, fail = false, duration = 60 } = {
   return { actions: SnapCal.calendarActions, sent };
 }
 
-// Copied into this realm, so deepEqual compares values, not where the arrays were made.
-const messages = (event) => Array.from(event.checks, (check) => check.message);
-const MEETING = "Team meeting April 22, 2027 at 2 PM";
-
-test("without AI access, nothing is sent and the built-in reader reads the text", async () => {
-  const { actions, sent } = load({ available: false });
-  const [event] = await actions.parseText(MEETING);
-  assert.equal(sent.includes("AI_EXTRACT"), false);
-  assert.match(event.title, /Team meeting/);
-  assert.equal(event.aiExtracted, undefined);
-  assert.deepEqual(messages(event), ["No end time was given, so it's set to 1 hour."]);
+const EVENT = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "22:00", allDay: false };
+const PLAN = { summary: "One event", questions: [], events: [EVENT] };
+test("Gemini is the extraction source even when a local-only legacy option is supplied", async () => {
+  const { actions, sent } = load({ plan: PLAN });
+  const [event] = await actions.parseText("Concert April 2 2027", { localOnly: true });
+  assert.equal(event.aiExtracted, true);
+  assert.equal(sent.filter((type) => type === "AI_EXTRACT").length, 1);
 });
-
-test("when Gemini fails, the built-in reader reads the text and the card says so", async () => {
+test("a provider failure never substitutes a locally parsed event", async () => {
   const { actions } = load({ fail: true });
-  const [event] = await actions.parseText(MEETING);
-  assert.equal(event.date, "2027-04-22");
-  assert.ok(messages(event).includes("Gemini wasn't available, so this was read on this computer. Check the details."));
+  await assert.rejects(actions.parseText("Team meeting April 22 2027 at 2 PM"), /503/);
 });
-
-test("when Gemini only asks a question, the built-in reader reads the text and repeats the question", async () => {
+test("Gemini clarification stops extraction instead of guessing locally", async () => {
   const { actions } = load({ plan: { summary: "", questions: ["Which year?"], events: [] } });
-  const [event] = await actions.parseText(MEETING);
-  assert.equal(event.date, "2027-04-22");
-  assert.ok(
-    messages(event).includes("Gemini asked: Which year? This was read on this computer instead. Check the details.")
-  );
+  await assert.rejects(actions.parseText("Team meeting April 22 at 2 PM"), /Which year/);
 });
-
-test("Gemini's events without a title or date are left out, and a missing end gets the default length", async () => {
-  const { actions } = load({
-    duration: 45,
-    plan: {
-      summary: "",
-      questions: [],
-      events: [
-        { title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "", allDay: false, endTimeUnknown: true },
-        { title: "", date: "", startTime: "", endTime: "", allDay: true },
-      ],
-    },
-  });
-  const events = await actions.parseText("Concert April 2 2027 7:45pm, and something else");
-  assert.equal(events.length, 1);
-  assert.equal(events[0].aiExtracted, true);
-  assert.equal(events[0].endTime, "20:30");
-  assert.equal("endTimeUnknown" in events[0], false);
-  assert.deepEqual(messages(events[0]), [
-    "Gemini left out 1 without a title or date.",
-    "No end time was given, so it's set to 45 minutes.",
-  ]);
+test("an incomplete Gemini event cannot be silently dropped", async () => {
+  const { actions } = load({ plan: { ...PLAN, events: [EVENT, { title: "", date: "" }] } });
+  await assert.rejects(actions.parseText("Concert and another event"), /every title and date/);
 });
-
-test("Gemini's own end time is kept, with no note", async () => {
-  const { actions } = load({
-    plan: {
-      summary: "",
-      questions: [],
-      events: [{ title: "Concert", date: "2027-04-02", startTime: "19:45", endTime: "22:00", allDay: false }],
-    },
-  });
-  const [event] = await actions.parseText("Concert April 2 2027 7:45-10pm");
-  assert.equal(event.endTime, "22:00");
-  assert.deepEqual(messages(event), []);
-});
-
-test("text too long for Gemini is read here without asking it", async () => {
+test("an oversized text source cannot trigger local extraction", async () => {
   const { actions, sent } = load();
-  await actions.parseText(`${MEETING}\n${"x".repeat(20001)}`);
-  assert.equal(sent.includes("AI_AVAILABLE"), false);
+  await assert.rejects(actions.parseText("x".repeat(100001)), /100,000/);
   assert.equal(sent.includes("AI_EXTRACT"), false);
+});
+test("selected image media goes to Gemini without an OCR request", async () => {
+  const { actions, sent } = load({ plan: PLAN });
+  const media = actions.mediaFromDataUrl("data:image/png;base64,aGVsbG8=");
+  const [event] = await actions.parseText("", { media });
+  assert.equal(event.title, "Concert");
+  assert.equal(sent.includes("OCR_IMAGE"), false);
+  assert.equal(sent.includes("AI_EXTRACT"), true);
+  assert.throws(() => actions.mediaFromDataUrl("https://example.com/photo.png"), /PNG/);
+});
+
+test("confirmed conference opens for review even when side activities need clarification", async () => {
+  const conference = {
+    title: "Microsoft Ignite",
+    date: "2026-11-17",
+    endDate: "2026-11-20",
+    startTime: "",
+    endTime: "",
+    allDay: true,
+  };
+  const { actions } = load({
+    plan: {
+      summary: "Conference confirmed.",
+      events: [conference],
+      questions: ["What time is the Gwen Stefani performance?"],
+    },
+  });
+  const result = await actions.readWithGemini("Microsoft Ignite Nov 17–20, 2026. Gwen Stefani performance Wednesday.");
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].title, "Microsoft Ignite");
+  assert.equal(result.events[0].endDate, "2026-11-20");
+  assert.equal(result.events[0].allDay, true);
+  assert.match(result.notice, /aren't included/);
+  assert.match(result.events[0].checks[0].message, /Gwen Stefani/);
+});
+
+test("semester-size extraction keeps every event beyond the former 20-event limit", async () => {
+  const events = Array.from({ length: 150 }, (_, index) => ({ ...EVENT, title: `Class ${index + 1}` }));
+  const { actions } = load({ plan: { summary: "Semester", questions: [], events } });
+  const found = await actions.parseText("A semester schedule");
+  assert.equal(found.length, 150);
+  assert.equal(found[149].title, "Class 150");
 });

@@ -60,9 +60,6 @@ input:focus-visible {
     animation: none;
   }
 }
-.motion-reduced #workspace-view[aria-busy="true"] .metrics > div::after {
-  animation: none;
-}
 
 /* "Details" sits at the end of its row as a small pill, not on a line of its own. */
 .peek-button {

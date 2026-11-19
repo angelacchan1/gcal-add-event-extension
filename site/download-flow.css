@@ -86,7 +86,7 @@
   outline-offset: 3px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.motion-reduced) .download-guide[open] {
+  .download-guide[open] {
     animation: download-guide-enter 220ms ease-out;
   }
 }
@@ -101,10 +101,6 @@
     transition: none;
     transform: none;
   }
-}
-html.motion-reduced .download-action {
-  transition: none;
-  transform: none;
 }
 @media (prefers-reduced-transparency: reduce) {
   .download-guide {
@@ -165,8 +161,4 @@ html.motion-reduced .download-action {
   .download-action:active {
     transform: none;
   }
-}
-.motion-reduced .download-guide,
-.motion-reduced .download-action {
-  transition: none;
 }

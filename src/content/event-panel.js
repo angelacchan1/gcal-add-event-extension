@@ -665,6 +665,7 @@
    * @param {Object} options
    * @param {"screenshot"|"highlight"} options.source
    * @param {boolean} options.foundText whether any text was captured
+   * @param {{ mimeType: string, data: string }} [options.capturedMedia] selected Gemini source media
    * @param {string} [options.capturedText] original text, held only in memory for opt-in reports
    * @param {boolean} [options.readFromImage] whether the text came from OCR
    * @param {string|null} [options.imageDataUrl] cropped screenshot to preview
@@ -708,7 +709,7 @@
     const opener = /** @type {HTMLElement|null} */ (document.activeElement);
     return new Promise((resolve) => {
       /** @type {Array<EventDraft & { added: boolean }>} */
-      let events = drafts.map((draft) => ({
+      let events = drafts.map(calendarUrl.withDefaultEnd).map((draft) => ({
         ...draft,
         checks: (draft.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")),
         added: false,
@@ -866,7 +867,7 @@
       const recoveryNote = el("p", { className: "notice info", role: "status" });
       // A button, not a link: on a website, Chrome blocks links to the extension's own pages
       // (ERR_BLOCKED_BY_CLIENT), so the background opens the page instead.
-      const savedWork = el("button", { type: "button", className: "text-button" }, ["Saved work & privacy"]);
+      const savedWork = el("button", { type: "button", className: "text-button" }, ["Drafts & History"]);
       savedWork.addEventListener("click", () => {
         chrome.runtime.sendMessage({ type: "OPEN_SAVED_WORK" }).catch(() => {});
       });
@@ -1034,26 +1035,7 @@
             el("span", {}, [noEventMessage]),
           ])
         : null;
-      const aiReview = el("button", { type: "button", className: "button tonal", hidden: !capturedText?.trim() }, [
-        "Review source with AI",
-      ]);
-      aiReview.addEventListener("click", async () => {
-        aiReview.disabled = true;
-        try {
-          const result = await chrome.runtime.sendMessage({
-            type: "OPEN_AI_REVIEW",
-            text: capturedText.slice(0, 20000),
-          });
-          if (!result?.ok) throw new Error(result?.error || "Could not open AI review.");
-        } catch (error) {
-          errorNotice.hidden = false;
-          errorNotice.textContent = error.message;
-        } finally {
-          aiReview.disabled = false;
-        }
-      });
       const form = el("form", { noValidate: true }, [
-        aiReview,
         foundText ? null : el("p", { className: "notice warn" }, [missingTextMessage]),
         noEventNotice,
         readFromImage
@@ -1366,6 +1348,7 @@
       function readEvent() {
         const allDay = fields.allDay.checked;
         return {
+          ...(events[index].aiExtracted ? { aiExtracted: true } : {}),
           title: fields.title.value.trim(),
           date: fields.date.value,
           startTime: allDay ? "" : fields.startTime.value,
@@ -1403,7 +1386,7 @@
           const end = dateParser.shiftDateTime(date, startTime, Math.max(length, 0));
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
-        } else if (date && startTime && !endTime) {
+        } else if (date && startTime && !endTime && !events[index].aiExtracted) {
           const end = dateParser.shiftDateTime(date, startTime, DEFAULT_DURATION_MINUTES);
           fields.endDate.value = end.date;
           fields.endTime.value = end.time;
@@ -1535,9 +1518,7 @@
                 opener.focus({ preventScroll: true });
             });
         };
-        const reduced =
-          matchMedia("(prefers-reduced-motion: reduce)").matches ||
-          document.documentElement.classList.contains("motion-reduced");
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
         if (reduced || document.visibilityState === "hidden" || !host.isConnected) return finish();
         host.inert = true;
         const exit = card.animate(
@@ -1566,7 +1547,7 @@
         saveOnly: oneClick,
         onProgress: (progress) => {
           statusNotice.hidden = false;
-          statusNotice.textContent = `${progress.completed} of ${progress.total} saved. You can recover this batch in Saved work.`;
+          statusNotice.textContent = `${progress.completed} of ${progress.total} saved. You can recover this batch in Drafts & History.`;
         },
       });
 
@@ -1609,6 +1590,10 @@
           statusNotice.textContent = `${saves ? "Saved" : "Opened"} “${event.title}”. ${pendingEvents().length} to go.`;
           statusNotice.hidden = false;
         } catch (error) {
+          if (error.pendingEvents?.length) {
+            events[index] = { ...event, ...error.pendingEvents[0] };
+            persistDraft();
+          }
           if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))
             recoveryRequired = true;
           showError(error instanceof Error ? error.message : String(error));
@@ -1656,9 +1641,26 @@
           await confirmSave(oneClick, addAllButton);
           close();
         } catch (error) {
+          const openedCount = Math.min(error.openedEvents?.length || 0, pending.length);
+          if (error.pendingEvents?.length) {
+            for (const [offset, event] of error.pendingEvents.entries())
+              events[pending[openedCount + offset].eventIndex] = event;
+            persistDraft();
+          }
+          if (openedCount) {
+            for (const { eventIndex } of pending.slice(0, openedCount)) events[eventIndex].added = true;
+            persistDraft();
+            if (events[index].added) {
+              const next = events.findIndex((event) => !event.added);
+              if (next !== -1) show(next);
+            }
+          }
           if (error.jobId && !["batch", "auth", "scope", "setup", "invalid"].includes(error.code))
             recoveryRequired = true;
-          showError(error instanceof Error ? error.message : String(error));
+          const message = error instanceof Error ? error.message : String(error);
+          showError(
+            openedCount ? `${openedCount} events opened. ${message} Retry opens only the remaining events.` : message
+          );
         } finally {
           setBusy(false);
         }

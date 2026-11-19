@@ -1,8 +1,8 @@
 /**
  * Settings page: what happens after a capture (the card, a filled-in Calendar tab, or saving straight
  * away), connecting Google Calendar (then the card's Add saves straight away), which calendar and color,
- * conflict warnings, reminder presets per category, travel time, and the theme. Everything saves as soon
- * as it changes.
+ * conflict warnings, the on-device AI, reminder presets per category, travel time, and the theme.
+ * Everything saves as soon as it changes.
  */
 (function () {
   "use strict";
@@ -25,18 +25,11 @@
     "clock-format": "clock",
     "default-duration": "duration",
     "default-zone": "timeZone",
-    "ocr-language": "ocrLanguage",
   };
   for (const [id, key] of Object.entries(localeControls))
     $(id).addEventListener("change", async () => {
       try {
         const value = id === "default-duration" ? Number($(id).value) : $(id).value;
-        if (
-          key === "ocrLanguage" &&
-          value !== "eng" &&
-          !(await ask({ type: "OCR_LANGUAGES" })).installed.includes(value)
-        )
-          throw new Error("Download this language pack below before selecting it.");
         locale = localeStore.sanitize({ ...locale, [key]: value });
         await chrome.storage.local.set({ [localeStore.KEY]: locale });
         saved();
@@ -46,52 +39,6 @@
         $(id).value = String(locale[key]);
       }
     });
-  async function renderPacks() {
-    const response = await ask({ type: "OCR_LANGUAGES" });
-    $("language-packs").replaceChildren(
-      ...Object.entries(SnapCal.ocrLanguages.PACKS).map(([code, pack]) => {
-        const installed = response.installed?.includes(code);
-        const control = el("button", { className: "button ghost", type: "button" }, [
-          installed ? "Remove" : "Download",
-        ]);
-        control.addEventListener("click", async () => {
-          control.disabled = true;
-          try {
-            if (!installed && !(await chrome.permissions.request({ origins: [SnapCal.ocrLanguages.ORIGIN] })))
-              throw new Error("Download permission was not granted.");
-            $("language-status").classList.remove("error");
-            $("language-status").textContent = installed
-              ? "Removing language..."
-              : "Downloading and verifying language data...";
-            await ask({ type: installed ? "OCR_REMOVE" : "OCR_DOWNLOAD", language: code });
-            if (installed && locale.ocrLanguage === code) {
-              locale.ocrLanguage = "eng";
-              $("ocr-language").value = "eng";
-            }
-            $("language-status").textContent = installed
-              ? "Language removed."
-              : "Language installed. Select it above to use it.";
-            await renderPacks();
-          } catch (error) {
-            $("language-status").textContent = error.message;
-            $("language-status").classList.add("error");
-          } finally {
-            control.disabled = false;
-          }
-        });
-        return el("div", { className: "row" }, [
-          el("span", { className: "row-icon", "data-icon": "download", "aria-hidden": "true" }),
-          el("span", { className: "row-main" }, [
-            el("strong", {}, [pack.name]),
-            el("span", { className: "row-note" }, [
-              `${(pack.bytes / 1000000).toFixed(1)} MB${installed ? " · on this device" : ""}`,
-            ]),
-          ]),
-          control,
-        ]);
-      })
-    );
-  }
   // Reminder choices shown as chips (minutes before).
   const REMINDER_CHIPS = [0, 10, 30, 60, 120, 1440, 2880, 10080];
   const SHORT_LABELS = {
@@ -121,7 +68,7 @@
   /**
    * Shows a problem under the section it belongs to (empty clears it).
    * @param {string} message
-   * @param {"adding-message"|"locale-message"|"reminders-message"} [where]
+   * @param {"adding-message"|"locale-message"|"reminders-message"|"local-ai-message"} [where]
    */
   function showError(message, where = "adding-message") {
     $(where).textContent = message;
@@ -133,9 +80,7 @@
    * @param {string} message empty clears it
    */
   function reportLocale(id, message) {
-    if (id !== "ocr-language") return showError(message, "locale-message");
-    $("language-status").textContent = message;
-    $("language-status").classList.toggle("error", Boolean(message));
+    showError(message, "locale-message");
   }
 
   /**
@@ -376,6 +321,140 @@
     );
   }
 
+  // ---------- On-device AI ----------
+
+  const localAi = SnapCal.localAiModels;
+  /** @type {{ mode: string, blocked: string, device: { ok: boolean, reason: string } | null, downloaded: string[], download: { phase?: string, model?: number, models?: number, percent: number } | null }} */
+  let localStatus = { mode: localAi.DEFAULT_MODE, blocked: "", device: null, downloaded: [], download: null };
+  const gigabytes = (bytes) => `${(bytes / 1e9).toFixed(1)} GB`;
+
+  function renderLocalAi() {
+    const { mode, blocked, device, downloaded, download } = localStatus;
+    check($("local-ai-mode"), "data-local-ai", mode);
+    const missing = localAi.downloadSize(mode, downloaded);
+    const stored = downloaded.reduce((sum, id) => sum + (localAi.MODELS[id]?.downloadBytes ?? 0), 0);
+    let title;
+    let note;
+    if (download) {
+      const which = download.models > 1 ? ` model ${download.model} of ${download.models}` : "";
+      title =
+        download.phase === "load"
+          ? `Getting it ready… ${download.percent}%`
+          : `Downloading${which}… ${download.percent}%`;
+      note = "It downloads by itself, once, while Chrome is open. Until it's ready, captures use the built-in reader.";
+    } else if (device && !device.ok) {
+      title = "This computer can't run the on-device AI";
+      note = `${device.reason} Captures use the built-in reader.`;
+    } else if (blocked && missing && mode !== "off") {
+      title = "This computer can't run the on-device AI";
+      note = `${blocked} Captures use the built-in reader.`;
+    } else if (mode === "off") {
+      title = downloaded.length ? "Off, with models still downloaded" : "Off";
+      note = downloaded.length
+        ? `${gigabytes(stored)} on this computer. Remove the downloads to free the space.`
+        : "Captures are read by the built-in reader.";
+    } else if (missing) {
+      title = "Not downloaded yet";
+      note = `${gigabytes(missing)} from Hugging Face, once. It downloads by itself when Chrome starts, unless data saver is on or the disk is nearly full. Until then, captures use the built-in reader.`;
+    } else {
+      title = "Ready";
+      note =
+        mode === "maximum"
+          ? "Qwen3 4B and 8B read each capture, and vote with the built-in reader."
+          : "Qwen3 4B reads each capture, and the built-in reader checks it.";
+    }
+    $("local-ai-status-title").textContent = title;
+    $("local-ai-status").textContent = note;
+    $("local-ai-progress").hidden = !download;
+    $("local-ai-progress").value = download?.percent ?? 0;
+    $("local-ai-download").hidden = Boolean(download) || !missing || device?.ok === false;
+    $("local-ai-download").textContent = blocked
+      ? `Try anyway (${gigabytes(missing)})`
+      : `Download ${gigabytes(missing)} now`;
+    $("local-ai-remove").hidden = Boolean(download) || !downloaded.length;
+  }
+
+  async function refreshLocalAi() {
+    try {
+      const status = await ask({ type: "LOCAL_AI_STATUS" });
+      localStatus = {
+        mode: localAi.sanitize(status).mode,
+        blocked: typeof status.blocked === "string" ? status.blocked : "",
+        device: status.device ?? null,
+        downloaded: Array.isArray(status.downloaded) ? status.downloaded : [],
+        download: status.download ?? null,
+      };
+    } catch (error) {
+      showError(error.message, "local-ai-message");
+    }
+    renderLocalAi();
+  }
+
+  document.querySelectorAll("[data-local-ai]").forEach((button) =>
+    button.addEventListener("click", async () => {
+      const mode = button.getAttribute("data-local-ai");
+      if (mode === localStatus.mode) return;
+      try {
+        // Standard and Maximum accuracy download what's missing straight away; Off stops a download.
+        localStatus.mode = (await ask({ type: "LOCAL_AI_SET_MODE", mode })).mode;
+        showError("", "local-ai-message");
+        saved();
+      } catch (error) {
+        showError(error.message, "local-ai-message");
+      }
+      await refreshLocalAi();
+    })
+  );
+  $("local-ai-download").addEventListener("click", async () => {
+    $("local-ai-download").disabled = true;
+    try {
+      showError("", "local-ai-message");
+      const { download } = await ask({ type: "LOCAL_AI_DOWNLOAD", mode: localStatus.mode });
+      localStatus.download = download ?? { percent: 0 };
+    } catch (error) {
+      showError(error.message, "local-ai-message");
+    } finally {
+      $("local-ai-download").disabled = false;
+    }
+    renderLocalAi();
+  });
+  $("local-ai-remove").addEventListener("click", async () => {
+    $("local-ai-remove").disabled = true;
+    try {
+      await ask({ type: "LOCAL_AI_REMOVE", ids: localStatus.downloaded });
+      saved("Downloads removed");
+    } catch (error) {
+      showError(error.message, "local-ai-message");
+    } finally {
+      $("local-ai-remove").disabled = false;
+    }
+    await refreshLocalAi();
+  });
+  // The hidden page reports a download's progress to every open extension page.
+  chrome.runtime.onMessage.addListener((message) => {
+    if (message?.type !== "LOCAL_AI_DOWNLOAD_PROGRESS") return;
+    if (message.stopped) {
+      localStatus.download = null;
+      refreshLocalAi();
+    } else if (message.error) {
+      localStatus.download = null;
+      showError(message.error, "local-ai-message");
+      refreshLocalAi();
+    } else if (message.done) {
+      localStatus.download = null;
+      saved("On-device AI ready");
+      refreshLocalAi();
+    } else {
+      localStatus.download = {
+        phase: message.phase,
+        model: message.model,
+        models: message.models,
+        percent: message.percent,
+      };
+      renderLocalAi();
+    }
+  });
+
   // ---------- Everything ----------
 
   function render() {
@@ -411,6 +490,51 @@
     save({ travel: { ...preferences.travel, autoOn: $("travel-toggle").checked } })
   );
 
+  $("analytics").addEventListener("change", async () => {
+    try {
+      await settingsStore.update({ shareUsage: $("analytics").checked });
+      saved();
+    } catch (error) {
+      showError(error.message);
+    }
+  });
+  $("draft-saving").addEventListener("change", async () => {
+    try {
+      const current = localeStore.sanitize((await chrome.storage.local.get(localeStore.KEY))[localeStore.KEY]);
+      locale = localeStore.sanitize({ ...current, saveDrafts: $("draft-saving").checked });
+      await chrome.storage.local.set({ [localeStore.KEY]: locale });
+      saved();
+    } catch (error) {
+      showError(error.message);
+    }
+  });
+  $("disconnect").addEventListener("click", disconnect);
+  $("delete-consent").addEventListener("change", () => {
+    $("delete-local").disabled = !$("delete-consent").checked;
+  });
+  $("delete-local").addEventListener("click", async () => {
+    if (!$("delete-consent").checked) return;
+    $("delete-local").disabled = true;
+    try {
+      await ask({ type: "RECOVERY_CLEAR" });
+      await chrome.storage.local.remove([
+        "analyticsRecords",
+        "categoryMemory",
+        "addedEventFingerprints",
+        "localEventTemplates",
+        "undoableEvents",
+        "serviceHealth",
+      ]);
+      await chrome.storage.session.remove("recentCaptures");
+      $("delete-consent").checked = false;
+      saved("Local data deleted. Calendar events are unchanged.");
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      $("delete-local").disabled = !$("delete-consent").checked;
+    }
+  });
+
   const themeGroup = $("theme-choice");
   themeGroup.querySelectorAll("[data-theme-choice]").forEach((button) =>
     button.addEventListener("click", async () => {
@@ -429,12 +553,12 @@
     for (const [id, key] of Object.entries(localeControls)) {
       $(id).value = String(locale[key]);
     }
+    $("analytics").checked = (await settingsStore.get()).shareUsage;
+    $("draft-saving").checked = locale.saveDrafts;
     $("live-duplicates").checked = preferences.liveDuplicates;
-    renderPacks().catch((error) => {
-      $("language-status").textContent = error.message;
-    });
     check(themeGroup, "data-theme-choice", (await settingsStore.get()).theme);
     render();
+    refreshLocalAi();
     await document.fonts.ready;
     document.querySelectorAll(".segmented").forEach(placePill);
     try {

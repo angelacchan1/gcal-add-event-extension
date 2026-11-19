@@ -47,7 +47,7 @@
     return events.map((event) => {
       const next = { ...event, timeZone: event.timeZone || prefs.timeZone };
       // The parser flags an assumed duration. Explicit ranges are never shortened.
-      if (!event.allDay && event.startTime && event.durationAssumed === true) {
+      if (!event.allDay && event.startTime && event.durationAssumed === true && !event.aiExtracted) {
         const date = new Date(`${event.date}T${event.startTime}:00Z`);
         if (!Number.isNaN(date.getTime())) {
           date.setUTCMinutes(date.getUTCMinutes() + prefs.duration);

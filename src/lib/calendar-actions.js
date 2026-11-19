@@ -115,27 +115,46 @@
   async function openInTabs(events, source) {
     // Build every link first, so one bad event can't leave the others half-added.
     const tabs = events.flatMap((event) => {
+      const previouslyOpened = /** @type {any} */ (event).openedCalendarUrl;
       const block =
         /** @type {any} */ (event).travelMinutes > 0
           ? travel.travelEvent(event, /** @type {any} */ (event).travelMinutes)
           : null;
       return [
-        { url: calendarUrl.buildCalendarUrl(event), event, kind: "event" },
-        ...(block ? [{ url: calendarUrl.buildCalendarUrl(block), event: block, kind: "travel" }] : []),
+        ...(previouslyOpened === calendarUrl.buildCalendarUrl(event)
+          ? []
+          : [{ url: calendarUrl.buildCalendarUrl(event), event, owner: event, kind: "event" }]),
+        ...(block ? [{ url: calendarUrl.buildCalendarUrl(block), event: block, owner: event, kind: "travel" }] : []),
       ];
     });
     for (const [position, tab] of tabs.entries()) {
-      const response = await send({
-        type: "OPEN_CALENDAR",
-        url: tab.url,
-        event: tab.event,
-        kind: tab.kind,
-        source,
-        position,
-        // Lets the background learn when the user changes a suggested category.
-        suggestedCategory: /** @type {any} */ (tab.event).suggestedCategory,
-      });
-      if (!response?.ok) throw failure(response, "Couldn't open Google Calendar. Try again.");
+      try {
+        const response = await send({
+          type: "OPEN_CALENDAR",
+          url: tab.url,
+          event: tab.event,
+          kind: tab.kind,
+          source,
+          position,
+          // Lets the background learn when the user changes a suggested category.
+          suggestedCategory: /** @type {any} */ (tab.event).suggestedCategory,
+        });
+        if (!response?.ok) throw failure(response, "Couldn't open Google Calendar. Try again.");
+      } catch (error) {
+        throw Object.assign(error, {
+          openedEvents: events.filter((event) =>
+            tabs.every((entry, index) => entry.owner !== event || index < position)
+          ),
+          pendingEvents: events
+            .filter((event) => tabs.some((entry, index) => entry.owner === event && index >= position))
+            .map((event) => ({
+              ...event,
+              ...(tabs.some((entry, index) => entry.event === event && entry.kind === "event" && index < position)
+                ? { openedCalendarUrl: calendarUrl.buildCalendarUrl(event) }
+                : {}),
+            })),
+        });
+      }
     }
   }
 
@@ -176,7 +195,7 @@
       try {
         response = await send({ type: "ADD_EVENTS", events, source, calendarId, colorId, jobId, expectedEmail });
       } catch (error) {
-        throw Object.assign(new Error("Save confirmation was interrupted. Check Saved work before retrying."), {
+        throw Object.assign(new Error("Save confirmation was interrupted. Check Drafts & History before retrying."), {
           jobId,
           code: "interrupted",
           cause: error,
@@ -185,9 +204,12 @@
         clearInterval(timer);
       }
       if (response?.ok) return { mode: "direct", created: response.created, recordIds: response.recordIds, events };
-      throw Object.assign(failure(response, "Couldn't save to Google Calendar. Check Saved work before retrying."), {
-        jobId,
-      });
+      throw Object.assign(
+        failure(response, "Couldn't save to Google Calendar. Check Drafts & History before retrying."),
+        {
+          jobId,
+        }
+      );
     }
     if (events.some((event) => /** @type {any} */ (event).recurrenceRules?.length))
       throw new Error(
@@ -279,16 +301,12 @@
     return response.fonts;
   }
 
-  async function loadDirectPreferences() {
-    const response = await send({ type: "GET_DIRECT_PREFERENCES" });
-    return response?.preferences ?? {};
-  }
   const pendingExtractions = new Map();
   let extractionIndicator = null;
   function showExtractionIndicator() {
     if (extractionIndicator || typeof document === "undefined") return;
     if (global.SnapCal.progress) {
-      extractionIndicator = global.SnapCal.progress.showProgress("Extracting details with Gemini…", {
+      extractionIndicator = global.SnapCal.progress.showProgress("Extracting details…", {
         loading: true,
         prominent: true,
       });
@@ -306,75 +324,118 @@
     const spinner = document.createElement("span");
     spinner.className = "spinner";
     spinner.setAttribute("aria-hidden", "true");
-    status.append(spinner, document.createTextNode("Extracting details with Gemini…"));
+    status.append(spinner, document.createTextNode("Extracting details…"));
     root.append(style, status);
     document.documentElement.append(host);
-    extractionIndicator = { close: () => host.remove() };
+    extractionIndicator = {
+      close: () => host.remove(),
+      update: (message) => {
+        status.lastChild.textContent = message;
+      },
+    };
   }
-  // Gemini returns at most this many events, so a longer list (a whole syllabus) is read here instead.
-  const GEMINI_MAX_EVENTS = 20;
-  const READ_HERE = "so this was read on this computer. Check the details.";
-
-  /**
-   * Asks Gemini (through the server) to read the text, when Gemini is available for the signed-in account.
-   * @param {string} text
-   * @returns {Promise<{ events: any[] | null, notice: string }>} `events` is null when the built-in reader
-   *   should read it instead; `notice` then says why, when Gemini was tried and couldn't help.
-   */
-  async function extractWithGemini(text) {
+  // Match the extraction schema and the existing batch-save/recovery capacity.
+  const GEMINI_MAX_EVENTS = 150;
+  /** Encode selected media only; never fetch remote files on the server. */
+  function mediaFromDataUrl(url) {
+    const match = /^data:(image\/(?:png|jpeg|webp)|application\/pdf);base64,([A-Za-z0-9+/]+={0,2})$/.exec(url || "");
+    if (!match || match[2].length > 8000000 || match[2].length % 4)
+      throw new Error("Choose a PNG, JPEG, WebP or PDF smaller than 6 MB.");
+    return { mimeType: match[1], data: match[2] };
+  }
+  async function mediaFromFile(file) {
+    if (file.size > 6000000) throw new Error("Choose a file smaller than 6 MB. Split large PDFs before importing.");
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Could not read this file. Choose it again."));
+      reader.readAsDataURL(file);
+    });
+    // Some operating systems omit the PDF MIME type.
+    return mediaFromDataUrl(
+      String(url).replace(
+        /^data:(?:|application\/octet-stream);base64,/,
+        /\.pdf$/i.test(file.name || "") ? "data:application/pdf;base64," : "$&"
+      )
+    );
+  }
+  /** @param {string} text @param {{ media?: { mimeType: string, data: string } }} [options] */
+  async function extractWithGemini(text, { media } = {}) {
     const source = String(text ?? "").trim();
-    // Without sign-in or AI access for this account, nothing is sent; longer sources are read here too.
-    if (!source || source.length > 20000) return { events: null, notice: "" };
-    const access = await send({ type: "AI_AVAILABLE" }).catch(() => null);
-    if (!access?.available) return { events: null, notice: "" };
-    let pending = pendingExtractions.get(source);
+    if ((!source && !media) || source.length > 100000)
+      throw new Error("Add text or attach an image/PDF. Maximum 100,000 text characters.");
+    const key = JSON.stringify([source, media || null]);
+    let pending = pendingExtractions.get(key);
     if (!pending) {
-      if (pendingExtractions.size >= 5) return { events: null, notice: `Gemini is busy, ${READ_HERE}` };
+      if (pendingExtractions.size >= 5) throw new Error("Gemini is busy. Wait for the current extraction and retry.");
       showExtractionIndicator();
-      pending = send({ type: "AI_EXTRACT", text: source, consent: true })
-        .catch((error) => ({ ok: false, error: error.message }))
-        .finally(() => {
-          pendingExtractions.delete(source);
-          if (!pendingExtractions.size) {
-            extractionIndicator?.close();
-            extractionIndicator = null;
-          }
-        });
-      pendingExtractions.set(source, pending);
+      const requestId = global.crypto?.randomUUID?.() || String(Date.now());
+      const progress = (message) => {
+        if (message.type === "AI_EXTRACTION_PROGRESS" && message.requestId === requestId && message.total > 1)
+          extractionIndicator?.update?.(`Extracting details… ${message.completed} of ${message.total} sections`);
+      };
+      chrome.runtime.onMessage?.addListener(progress);
+      pending = send({
+        type: "AI_EXTRACT",
+        requestId,
+        text: source,
+        ...(media ? { media } : {}),
+        consent: true,
+      }).finally(() => {
+        chrome.runtime.onMessage?.removeListener(progress);
+        pendingExtractions.delete(key);
+        if (!pendingExtractions.size) {
+          extractionIndicator?.close();
+          extractionIndicator = null;
+        }
+      });
+      pendingExtractions.set(key, pending);
     }
     const response = await pending;
-    if (!response?.ok) {
-      console.warn("[GCal Add Event] Gemini couldn't read this:", response?.error);
-      return { events: null, notice: `Gemini wasn't available, ${READ_HERE}` };
-    }
+    if (!response?.ok) throw failure(response, "Gemini could not read this source. Retry extraction.");
     const plan = response.plan;
-    const questions = Array.isArray(plan?.questions) ? plan.questions.filter((q) => typeof q === "string") : [];
-    const asked = questions.length ? `Gemini asked: ${questions.join(" ")}` : "";
-    // Events without a title or a date are left out; the rest are kept, each with its own warnings.
-    const usable = Array.isArray(plan?.events) ? plan.events.filter((event) => calendarUrl.canOpenDirectly(event)) : [];
-    if (!usable.length)
-      return {
-        events: null,
-        notice: asked
-          ? `${asked} This was read on this computer instead. Check the details.`
-          : `Gemini didn't find an event, ${READ_HERE}`,
-      };
-    const left = plan.events.length - usable.length;
-    const notes = [
-      ...(asked ? [{ field: "reader", message: asked }] : []),
-      ...(left ? [{ field: "reader", message: `Gemini left out ${left} without a title or date.` }] : []),
-    ];
-    const events = usable.map((event) => {
-      const draft = {
-        ...event,
-        aiExtracted: true,
-        checks: [...(event.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")), ...notes],
-      };
-      // A missing end time gets the default length below, so nothing is left flagged as unknown.
-      delete draft.endTimeUnknown;
-      return draft;
-    });
-    return { events, notice: "" };
+    if (
+      !plan ||
+      !Array.isArray(plan.events) ||
+      !Array.isArray(plan.questions) ||
+      plan.events.length > GEMINI_MAX_EVENTS
+    )
+      throw new Error("Gemini returned an invalid response. Retry extraction.");
+    if (plan.questions.some((question) => typeof question !== "string"))
+      throw new Error("Gemini returned an invalid response. Retry extraction.");
+    if (plan.questions.length && !plan.events.length)
+      throw new Error(`More details needed: ${plan.questions.join(" ")}`);
+    const notice = plan.questions.length
+      ? `Other activities need details and aren't included: ${plan.questions.join(" ")}`
+      : "";
+    if (!plan.events.length)
+      throw new Error("Gemini found no events. Include the event title and date, or try a clearer crop.");
+    if (plan.events.some((event) => !calendarUrl.canOpenDirectly(event)))
+      throw new Error("Gemini could not confirm every title and date. Clarify the source and retry.");
+    return {
+      events: plan.events.map((event) =>
+        calendarUrl.withDefaultEnd({
+          ...event,
+          aiExtracted: true,
+          checks: [
+            ...(event.checks || []).filter((check) => !/^AI suggestion:/i.test(check.message || "")),
+            ...(notice ? [{ field: "source", message: notice }] : []),
+          ],
+        })
+      ),
+      notice,
+    };
+  }
+
+  /** Read source facts and visibly label the product default for any missing end time. */
+  async function readWithGemini(text, options = {}) {
+    return extractWithGemini(text, options);
+  }
+
+  /** Whether Gemini reads captures for the signed-in account (the server decides; asked every few minutes). */
+  async function geminiAvailable() {
+    const response = await send({ type: "AI_AVAILABLE" }).catch(() => null);
+    return response?.ok === true && response.available === true;
   }
 
   /** A length as the card says it: "1 hour", "2 hours", "45 minutes". */
@@ -382,58 +443,181 @@
     minutes % 60 ? `${minutes} minutes` : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
 
   /**
-   * Gives a timed event without an end time the default length (Settings → Default duration, 1 hour unless
-   * changed), and says so on the card, where the end can be changed before adding.
-   * @param {any[]} drafts
+   * The built-in reader's events, in the date order chosen in Settings. An end it assumed is marked
+   * `durationAssumed`, which the on-device AI's vote relies on (src/lib/reader-vote.js).
+   * @param {string} text
    * @param {any} locale the saved locale settings
    */
-  function fillMissingEnds(drafts, locale) {
+  function readBuiltIn(text, locale) {
+    const prefs = global.SnapCal.localePreferences;
+    const parser = global.SnapCal.eventParser;
+    const order = locale?.dateOrder || "auto";
+    return prefs
+      ? global.SnapCal.dateParser.withDateOrder(order, () => parser.parseEvents(prefs.normalizeDates(text, order)))
+      : parser.parseEvents(text);
+  }
+
+  /**
+   * The built-in reader's events for the card: an assumed end set to the default length (Settings →
+   * Default duration), and said so.
+   * @param {any[]} found
+   * @param {any} locale
+   */
+  function withDefaultLength(found, locale) {
     const prefs = global.SnapCal.localePreferences;
     const minutes = prefs ? prefs.sanitize(locale).duration : 60;
     const note = { field: "endTime", message: `No end time was given, so it's set to ${durationLabel(minutes)}.` };
-    const flagged = drafts.map((draft) =>
-      draft.durationAssumed === true || (!draft.allDay && draft.startTime && !draft.endTime)
-        ? { ...draft, durationAssumed: true, checks: [...(draft.checks ?? []), note] }
-        : draft
+    const flagged = found.map((draft) =>
+      draft.durationAssumed === true ? { ...draft, checks: [...(draft.checks ?? []), note] } : draft
     );
     return prefs ? prefs.apply(flagged, locale) : flagged;
   }
 
-  /**
-   * Gemini's reading of the text, with end times filled in, or null events when the built-in reader
-   * should read it (see extractWithGemini).
-   * @param {string} text
-   */
-  async function readWithGemini(text) {
-    const ai = await extractWithGemini(text);
-    if (!ai.events) return ai;
-    return { events: fillMissingEnds(ai.events, (await calendarStatus()).locale), notice: "" };
+  /** The progress pill for a capture read with the on-device AI, with Skip on web pages. */
+  function localProgress(onSkip) {
+    if (global.SnapCal.progress) {
+      return global.SnapCal.progress.showProgress("Reading on this computer…", {
+        loading: true,
+        prominent: true,
+        action: { label: "Skip", run: onSkip },
+      });
+    }
+    showExtractionIndicator();
+    const indicator = extractionIndicator;
+    extractionIndicator?.update?.("Reading on this computer…");
+    return {
+      update: (message) => indicator?.update?.(message),
+      close: () => {
+        indicator?.close();
+        if (extractionIndicator === indicator) extractionIndicator = null;
+      },
+    };
   }
 
   /**
-   * The events in some text. Gemini reads it when it's available for the signed-in account; otherwise, and
-   * whenever Gemini can't help, the built-in reader reads it on this computer, so capturing works for
-   * everyone. Gemini's events are marked `aiExtracted`.
+   * Reads text with the on-device AI (Settings → On-device AI), when it's turned on and downloaded.
    * @param {string} text
-   * @param {{ single?: boolean, localText?: string }} [options] `single`: one event (built-in reader only);
-   *   `localText`: what the built-in reader reads, when it should see more than Gemini does
+   * @returns {Promise<{ plans?: Array<{ events?: any[], questions?: string[], error?: string }>, error?: string, skipped?: boolean } | null>}
+   *   null when it's off, or not downloaded yet
    */
-  async function parseText(text, { single = false, localText = text } = {}) {
-    const ai = single ? { events: null, notice: "" } : await readWithGemini(text);
-    if (ai.events) return ai.events;
-    const status = await calendarStatus();
-    const prefs = global.SnapCal.localePreferences;
-    const parser = global.SnapCal.eventParser;
-    const read = (value) => (single ? [parser.parseEvent(value)] : parser.parseEvents(value));
-    const order = status.locale?.dateOrder || "auto";
-    const found = prefs
-      ? global.SnapCal.dateParser.withDateOrder(order, () => read(prefs.normalizeDates(localText, order)))
-      : read(localText);
-    const note = ai.notice ? [{ field: "reader", message: ai.notice }] : [];
-    return fillMissingEnds(
-      found.map((draft) => (note.length ? { ...draft, checks: [...(draft.checks ?? []), ...note] } : draft)),
-      status.locale
+  async function readWithLocalAi(text) {
+    const prepared = await send({ type: "LOCAL_AI_PREPARE" }).catch(() => null);
+    if (!prepared?.ok || prepared.mode === "off") return null;
+    const requestId = global.crypto?.randomUUID?.() || String(Date.now());
+    let skip;
+    const skipped = new Promise((resolve) => {
+      skip = () => resolve({ skipped: true });
+    });
+    const indicator = localProgress(() => {
+      chrome.runtime.sendMessage({ target: "offscreen", type: "LOCAL_AI_CANCEL", requestId }).catch(() => {});
+      skip();
+    });
+    const twoModels = prepared.mode === "maximum";
+    const listener = (message) => {
+      if (message?.type !== "LOCAL_AI_PROGRESS" || message.requestId !== requestId) return;
+      indicator.update(
+        message.stage === "loading"
+          ? `Starting the on-device AI… ${message.percent}%`
+          : twoModels && message.percent > 0
+            ? "Checking with the second model…"
+            : "Reading on this computer…"
+      );
+    };
+    chrome.runtime.onMessage?.addListener(listener);
+    try {
+      // Straight to the hidden page: reading can take longer than the background worker may wait.
+      const reading = chrome.runtime
+        .sendMessage({
+          target: "offscreen",
+          type: "LOCAL_AI_EXTRACT",
+          requestId,
+          route: prepared.route,
+          text,
+          input: prepared.input,
+          mode: prepared.mode,
+        })
+        .then((response) =>
+          response?.ok
+            ? { plans: response.plans, notReady: response.notReady === true }
+            : { error: response?.error || "No answer." }
+        )
+        .catch((error) => ({ error: error.message }));
+      const result = await Promise.race([reading, skipped]);
+      return "notReady" in result && result.notReady ? null : result;
+    } finally {
+      chrome.runtime.onMessage?.removeListener(listener);
+      indicator.close();
+    }
+  }
+
+  /**
+   * Reads on this computer: the built-in reader, checked against the on-device AI when it's turned on
+   * (src/lib/reader-vote.js). A selected image is read with OCR first.
+   * @param {string} text
+   * @param {{ media?: { mimeType: string, data: string } }} [options]
+   * @returns {Promise<{ events: any[], notice: string }>}
+   */
+  async function readOnThisComputer(text, { media } = {}) {
+    let source = String(text ?? "");
+    if (media) {
+      if (!media.mimeType.startsWith("image/"))
+        throw new Error("PDFs are read with Gemini. Copy the PDF's text and paste it instead.");
+      source = (await readImage(`data:${media.mimeType};base64,${media.data}`)).text;
+    }
+    const { locale } = await calendarStatus();
+    const builtin = readBuiltIn(source, locale);
+    const shown = withDefaultLength(builtin, locale);
+    const { localAiModels, readerVote } = global.SnapCal;
+    const tooLong = source.length > (localAiModels?.MAX_TEXT_LENGTH ?? 12000);
+    const local = source.trim() && !tooLong ? await readWithLocalAi(source) : null;
+    if (!local) {
+      const notice = tooLong ? await localAiNotice("This is too long for the on-device AI, so") : "";
+      return { events: notice ? withNote(shown, notice) : shown, notice };
+    }
+    if (local.skipped) return { events: shown, notice: "" };
+    const plans = local.plans ?? [];
+    const { events, usedAi } = readerVote.combine(
+      builtin,
+      plans.map((plan) => plan.events ?? [])
     );
+    if (usedAi) {
+      return {
+        events: events.map((event) => calendarUrl.withDefaultEnd({ ...event, aiExtracted: true })),
+        notice: "",
+      };
+    }
+    const asked = plans.flatMap((plan) => plan.questions ?? []);
+    const failed = local.error || plans.find((plan) => plan.error)?.error;
+    const notice = failed
+      ? `${failed.replace(/([^.])$/, "$1.")} The built-in reader read this instead. Check the details.`
+      : asked.length
+        ? `The on-device AI asked: ${asked[0]} The built-in reader read this instead. Check the details.`
+        : "";
+    return { events: notice ? withNote(shown, notice) : shown, notice };
+  }
+
+  /** Adds a note about how the events were read to each one's checks. */
+  const withNote = (events, message) =>
+    events.map((event) => ({ ...event, checks: [...(event.checks ?? []), { field: "source", message }] }));
+
+  /** A note for text the on-device AI skipped, only when it's turned on. */
+  async function localAiNotice(reason) {
+    const settings = await send({ type: "LOCAL_AI_MODE" }).catch(() => null);
+    return settings?.ok && settings.mode !== "off" ? `${reason} the built-in reader read it. Check the details.` : "";
+  }
+
+  /**
+   * The events in selected text or media, read by the best reader available:
+   *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit.
+   *  2. Otherwise on this computer: the on-device AI checked by the built-in reader, when it's turned on
+   *     and downloaded in Settings, or else the built-in reader alone. Images are read with OCR first.
+   * Events read by an AI are marked `aiExtracted`.
+   * @param {string} text
+   * @param {{ media?: { mimeType: string, data: string } }} [options] Selected image or PDF data.
+   */
+  async function parseText(text, options = {}) {
+    if (await geminiAvailable()) return (await readWithGemini(text, options)).events;
+    return (await readOnThisComputer(text, options)).events;
   }
 
   const saveDraft = (id, events, source) => send({ type: "DRAFT_SAVE", id, events, source });
@@ -447,11 +631,12 @@
     findConflicts,
     reportFeature,
     loadTheme,
-    loadDirectPreferences,
     readImage,
     readTextInImage,
     loadFonts,
     parseText,
+    mediaFromDataUrl,
+    mediaFromFile,
     readWithGemini,
     GEMINI_MAX_EVENTS,
     saveDraft,

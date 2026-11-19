@@ -31,8 +31,9 @@
           <a class="button primary" href="../import/import.html?practice=1">Try a practice event</a>
         </div>
         <p class="note muted">
-          No sign-in needed to capture events. With AI preview access, Gemini reads them. Nothing is saved until you
-          choose to.
+          Events are read on this computer. Its on-device AI (2.3 GB) is downloading in the background, if this computer
+          can run it; until then the built-in reader reads captures. Turn it off in
+          <a class="text-link" href="../settings/settings.html">Settings</a>. Review before saving.
         </p>
       </header>
 
@@ -54,7 +55,10 @@
               Highlight event text and right-click it, or right-click a page and choose Screenshot. You can also import
               an image or text from the toolbar.
             </p>
-            <p class="shortcut">Shortcut: <kbd id="capture-shortcut">Ctrl+Shift+4</kbd></p>
+            <div class="shortcut">
+              <p>Shortcut: <kbd id="capture-shortcut">Not set</kbd></p>
+              <button id="configure-shortcut" class="text-link" type="button" hidden>Set shortcut</button>
+            </div>
           </li>
           <li class="card">
             <span class="step-number" aria-hidden="true">3</span>
@@ -72,7 +76,7 @@
         <div class="card practice">
           <pre id="practice-text"></pre>
           <div class="practice-actions">
-            <a class="button primary" href="../import/import.html?practice=1">Open the editable draft</a>
+            <a class="button primary" href="../import/import.html?practice=1">Open practice text</a>
             <button id="copy-practice" class="button ghost" type="button">Copy event text</button>
           </div>
           <p id="copy-status" class="muted" role="status"></p>

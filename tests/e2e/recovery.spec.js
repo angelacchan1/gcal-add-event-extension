@@ -2,6 +2,7 @@ const { test, expect, noOverflow } = require("./fixtures");
 
 test("a closed draft is recoverable on another page and can be deleted", async ({ page }) => {
   await page.goto("/src/import/import.html?practice=1");
+  await page.getByRole("button", { name: "Extract details", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("Saved draft with a long but readable title");
   await expect(page.getByText("Draft saved on this device for 7 days.", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -18,6 +19,7 @@ test("a closed draft is recoverable on another page and can be deleted", async (
 
 test("one Add to Calendar action, with a line that says whether it opens or saves and where", async ({ page }) => {
   await page.goto("/src/import/import.html?practice=1");
+  await page.getByRole("button", { name: "Extract details", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
   await expect(page.locator(".destination").filter({ visible: true })).toContainText(/before saving/i);
   await page.evaluate(() => {
@@ -26,7 +28,7 @@ test("one Add to Calendar action, with a line that says whether it opens or save
   await page.evaluate(() => globalThis.SnapCal.eventPanel.closeOpenPanel());
   await page.locator("#tab-text").click();
   await page.locator("#text-input").fill("Team review October 22, 2026 2pm to 3pm");
-  await page.getByRole("button", { name: "Find the event" }).click();
+  await page.getByRole("button", { name: "Extract details" }).click();
   await expect(page.getByRole("button", { name: "Add to Calendar", exact: true })).toBeVisible();
   await expect(page.getByText("Save to tester@example.com. Calendar: My calendar.", { exact: true })).toBeVisible();
   await noOverflow(page);
@@ -34,6 +36,7 @@ test("one Add to Calendar action, with a line that says whether it opens or save
 
 test("field validation is associated and a blank title cannot save", async ({ page }) => {
   await page.goto("/src/import/import.html?practice=1");
+  await page.getByRole("button", { name: "Extract details", exact: true }).click();
   const title = page.getByLabel("Title", { exact: true });
   await title.fill("");
   await expect(title).toHaveAttribute("aria-invalid", "true");
@@ -90,7 +93,13 @@ test("locale settings persist, privacy deletion requires explicit confirmation a
   await expect(page.locator("#clock-format")).toHaveValue("24");
   await noOverflow(page);
   await page.screenshot({ path: info.outputPath("locale-settings.png"), fullPage: true });
-  await page.goto("/src/workspace/workspace.html");
+  await page.goto("/src/workspace/workspace.html#privacy");
+  await expect(page).toHaveURL(/settings\/settings.html#privacy$/);
+  await page.locator("#analytics").uncheck();
+  await page.locator("#draft-saving").uncheck();
+  await page.reload();
+  await expect(page.locator("#analytics")).not.toBeChecked();
+  await expect(page.locator("#draft-saving")).not.toBeChecked();
   await page.getByText("Delete local data", { exact: true }).first().click();
   await expect(page.locator("#delete-local")).toBeDisabled();
   await page.locator("#delete-consent").check();
@@ -128,7 +137,7 @@ test("syllabus selections and edited titles can be recovered as an editable draf
   await page
     .locator("#syllabus-text")
     .fill(`CS 101\nOctober 22, ${year}: Midterm exam\nOctober 29, ${year}: Homework due`);
-  await page.getByRole("button", { name: "Find every date" }).click();
+  await page.getByRole("button", { name: "Extract details" }).click();
   await expect(page.locator("#timeline .item-title")).toHaveCount(2);
   await page.locator("#timeline .item-title").first().fill("Renamed midterm exam");
   await expect
@@ -161,17 +170,21 @@ test("a slow image read cannot replace a newer text review", async ({ page }) =>
   await page.locator("#file-input").setInputFiles(require.resolve("../../site/assets/demo-image.webp"));
   await expect(page.locator("#read-prepared")).toBeEnabled();
   await page.evaluate(() => {
-    window.SnapCal.calendarActions.readTextInImage = () =>
-      new Promise((resolve) => {
-        window.__finishOcr = resolve;
-      });
+    const parse = window.SnapCal.calendarActions.parseText;
+    window.SnapCal.calendarActions.parseText = (text, options) =>
+      options?.media
+        ? new Promise((resolve) => {
+            window.__finishVision = () =>
+              resolve([{ title: "Old image event", date: "2027-04-23", startTime: "14:00", endTime: "15:00" }]);
+          })
+        : parse(text, options);
   });
   await page.locator("#read-prepared").click();
   await page.locator("#tab-text").click();
   await page.locator("#text-input").fill("New meeting October 22, 2026 2pm to 3pm");
-  await page.getByRole("button", { name: "Find the event" }).click();
+  await page.getByRole("button", { name: "Extract details" }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("New meeting");
-  await page.evaluate(() => window.__finishOcr("Old meeting October 23, 2026 at 4pm"));
+  await page.evaluate(() => window.__finishVision());
   await page.waitForTimeout(300);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("New meeting");
   await expect(page.locator("#placeholder")).toBeHidden();

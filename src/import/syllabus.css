@@ -304,3 +304,78 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Keep advanced scheduling fields readable in the narrow review column. */
+.schedule-options {
+  min-width: 0;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.schedule-options > summary {
+  padding: 18px 20px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.schedule-options-body {
+  display: grid;
+  gap: 24px;
+  padding: 4px 20px 20px;
+}
+.schedule-option-group {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.schedule-option-group + .schedule-option-group {
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline-strong);
+}
+.schedule-option-group > label {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--text);
+}
+.schedule-option-group > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.schedule-option-group :is(select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background-color: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.schedule-option-group textarea {
+  resize: vertical;
+  min-height: 92px;
+}
+.schedule-option-group > .button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+#holiday-status:empty {
+  display: none;
+}
+@media (max-width: 600px) {
+  .schedule-options > summary {
+    padding: 16px;
+  }
+  .schedule-options-body {
+    padding: 0 16px 16px;
+  }
+}

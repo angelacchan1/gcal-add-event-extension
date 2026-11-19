@@ -58,7 +58,7 @@ const test = base.extend({
             getManifest: () => manifest,
             getURL: (file) => location.origin + "/" + file,
             openOptionsPage: async () => {},
-            onMessage: { addListener: () => {} },
+            onMessage: { addListener: () => {}, removeListener: () => {} },
             sendMessage: async (message) => {
               state.messages.push(message);
               const recovery = (state.recovery ??= window.SnapCal.recoveryStore.createStore(
@@ -68,8 +68,18 @@ const test = base.extend({
               if (message.type === "AI_AVAILABLE") return { ok: true, available: window.__aiAvailable !== false };
               if (message.type === "AI_EXTRACT") {
                 // Provider stand-in: tests verify consent/routing, not Gemini accuracy.
-                const drafts =
-                  document.getElementById("tab-syllabus")?.getAttribute("aria-selected") === "true"
+                const drafts = message.media
+                  ? [
+                      {
+                        title: "Visual event",
+                        date: "2027-04-22",
+                        endDate: "2027-04-22",
+                        startTime: "14:00",
+                        endTime: "15:00",
+                        allDay: false,
+                      },
+                    ]
+                  : document.getElementById("tab-syllabus")?.getAttribute("aria-selected") === "true"
                     ? window.SnapCal.syllabus
                         .findItems(message.text)
                         .map((item) => window.SnapCal.syllabus.toDraft(item))
@@ -79,7 +89,7 @@ const test = base.extend({
                   plan: {
                     summary: "Mock Gemini extraction",
                     questions: drafts.some((draft) => !draft.date) ? ["Provide an event title and date."] : [],
-                    events: drafts,
+                    events: drafts.filter((draft) => Boolean(draft.date)),
                   },
                 };
               }

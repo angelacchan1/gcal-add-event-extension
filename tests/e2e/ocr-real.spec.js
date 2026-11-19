@@ -16,7 +16,8 @@ for (const language of ["eng", "spa", "fra", "deu"]) {
           sendMessage: async () => ({}),
           onMessage: {
             addListener: (listener) => {
-              window.__ocrListener = listener;
+              // The OCR engine's listener comes first; the on-device AI (local-ai.js) adds its own after it.
+              window.__ocrListener ??= listener;
             },
           },
         },
@@ -69,7 +70,8 @@ test("bundled OCR picks out a flyer's headline by its size", async ({ page }, in
         sendMessage: async () => ({}),
         onMessage: {
           addListener: (listener) => {
-            window.__ocrListener = listener;
+            // The OCR engine's listener comes first; the on-device AI (local-ai.js) adds its own after it.
+            window.__ocrListener ??= listener;
           },
         },
       },

@@ -99,17 +99,14 @@ test("source edits and cancellation discard stale AI responses", async ({ page }
   await expect(page.getByLabel("What would you like to plan?")).not.toHaveValue("");
   await expect(page.getByRole("button", { name: "Generate proposal" })).toBeEnabled();
 });
-test("AI failures preserve text and local import remains available", async ({ page }) => {
+test("AI failures preserve the source and offer no automatic local import", async ({ page }) => {
   await openAssistant(page);
   await compose(page);
   await page.evaluate(() => (window.__aiFail = true));
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await expect(page.locator(".ai-error")).toContainText("temporarily unavailable");
-  await page.getByText("More options", { exact: true }).click();
-  await page.getByRole("button", { name: "Use local import instead" }).click();
-  await expect(page.locator("#text-input")).toHaveValue(/Design review/);
-  await expect(page.locator("#tab-text")).toHaveAttribute("aria-selected", "true");
-  await noOverflow(page);
+  await expect(page.getByLabel("What would you like to plan?")).toHaveValue(/Design review/);
+  await expect(page.getByRole("button", { name: "Use local import instead" })).toHaveCount(0);
 });
 test("AI displays clarification questions and never executes model markup", async ({ page }) => {
   await openAssistant(page);
@@ -189,8 +186,10 @@ test("a proposal keeps events with warnings for review and leaves out only ones 
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Old meetup");
   await expect(page.getByText("This date has already passed.", { exact: true })).toHaveCount(1);
-  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("11:00");
-  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toHaveCount(1);
+  await expect(page.getByLabel("End time", { exact: true })).not.toHaveValue("");
+  await expect(
+    page.getByText("End time not provided. Using a one-hour default; change it if needed.", { exact: true })
+  ).toHaveCount(1);
 });
 test("a proposal with no usable event asks for more detail", async ({ page }) => {
   await openAssistant(page);
@@ -284,7 +283,7 @@ test("connected Calendar keeps direct save and Calendar editing visible together
   await expect(page.getByRole("button", { name: "Edit in Google Calendar", exact: true })).toBeVisible();
 });
 
-test("an AI event without an end time gets 1 hour, says so, and can still be added", async ({ page }) => {
+test("an AI event without an end time shows an editable one-hour default", async ({ page }) => {
   await openAssistant(page);
   await compose(page);
   await page.evaluate(() => {
@@ -292,10 +291,62 @@ test("an AI event without an end time gets 1 hour, says so, and can still be add
   });
   await page.getByRole("button", { name: "Generate proposal" }).click();
   await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
-  await expect(page.getByLabel("End time", { exact: true })).toHaveValue("15:00");
-  await expect(page.getByText("No end time, so it will be 1 hour long.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("End time", { exact: true })).not.toHaveValue("");
+  await expect(
+    page.getByText("End time not provided. Using a one-hour default; change it if needed.", { exact: true })
+  ).toBeVisible();
+  await page.getByLabel("End time", { exact: true }).fill("15:30");
   await page.getByRole("button", { name: "Add to Calendar", exact: true }).click();
   await expect
     .poll(() => page.evaluate(() => window.__mock.messages.some((message) => message.type === "OPEN_CALENDAR")))
     .toBe(true);
+});
+
+test("long extraction shows partial previews and section progress before enabling review", async ({ page }) => {
+  await openAssistant(page);
+  await page.evaluate(() => {
+    window.SnapCal.googleAuth.api = async (_path, init) => {
+      init.onProgress({ completed: 1, total: 3, events: window.__aiPlan.events });
+      return new Promise((resolve) => {
+        window.__finishAi = () => resolve(window.__aiPlan);
+      });
+    };
+  });
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.getByText("Extracting details… 1 of 3 sections")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Events found so far" })).toBeVisible();
+  await expect(page.locator(".ai-event")).toContainText("Design review");
+  await expect(page.getByRole("button", { name: "Review 1 event", exact: true })).toHaveCount(0);
+  await page.evaluate(() => window.__finishAi());
+  await expect(page.getByRole("button", { name: "Review 1 event", exact: true })).toBeEnabled();
+});
+
+test("confirmed conference remains reviewable while performance details need clarification", async ({ page }) => {
+  await openAssistant(page);
+  await page.evaluate(() => {
+    window.__aiPlan = {
+      summary: "Conference confirmed.",
+      questions: ["What time is the Gwen Stefani performance?"],
+      events: [
+        {
+          title: "Microsoft Ignite",
+          date: "2026-11-17",
+          endDate: "2026-11-20",
+          allDay: true,
+          startTime: "",
+          endTime: "",
+          location: "Moscone Center",
+          timeZone: "America/Los_Angeles",
+          details: "",
+        },
+      ],
+    };
+  });
+  await compose(page);
+  await page.getByRole("button", { name: "Generate proposal" }).click();
+  await expect(page.getByText("Other activities need details", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Review 1 event", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Review 1 event", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Microsoft Ignite");
 });

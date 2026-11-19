@@ -69,10 +69,6 @@
     transition: none !important;
   }
 }
-.motion-reduced .capture-indicator,
-.motion-reduced .topbar .brand img {
-  transition: none !important;
-}
 .product-heading h1,
 .product-heading .product-wordmark,
 .product-heading .editorial-word,
@@ -206,10 +202,6 @@
     animation: none;
   }
 }
-.motion-reduced .demo-selection,
-.motion-reduced .demo-menu-choice {
-  animation: none;
-}
 .demo-route {
   display: flex;
   align-items: center;
@@ -313,9 +305,6 @@
     animation: none !important;
   }
 }
-.motion-reduced .feature-demo-stage .demo-event {
-  animation: none !important;
-}
 @media (max-width: 480px) {
   .feature-demo {
     padding: 16px;
@@ -372,7 +361,7 @@
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  html:not(.motion-reduced) .carousel-arrow:hover {
+  .carousel-arrow:hover {
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgba(26, 115, 232, 0.25);
   }
@@ -416,10 +405,6 @@
   .capture-method-details .method-details[open] p {
     animation: none;
   }
-}
-
-.motion-reduced .capture-method-details .method-details[open] p {
-  animation: none;
 }
 
 .capture-method-details {
@@ -676,8 +661,7 @@ details[open] > summary .disclosure-symbol::before {
   padding: 4px 0;
   overflow-wrap: anywhere;
 }
-.footer-bottom,
-.motion-preference {
+.footer-bottom {
   font-size: 14px;
 }
 @media (max-width: 700px) {
@@ -720,14 +704,6 @@ details[open] > summary .disclosure-symbol::before {
 .method-item {
   border-top: 1px solid var(--border, #dadce0);
   padding-top: 24px;
-}
-
-.setup-dialog select {
-  width: 100%;
-  min-height: 48px;
-  margin: 12px 0;
-  padding: 10px 12px;
-  font: inherit;
 }
 
 .history-filter-error {
