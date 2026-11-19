@@ -1,5 +1,20 @@
 const { test, expect } = require("./fixtures");
 
+test("choosing a syllabus through the visible upload area opens the picker and starts extraction", async ({ page }) => {
+  await page.goto("/src/import/import.html#syllabus");
+  const selecting = page.waitForEvent("filechooser");
+  await page.locator("#syllabus-drop").click();
+  await (
+    await selecting
+  ).setFiles({
+    name: "syllabus.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\nSyllabus source\n%%EOF"),
+  });
+  await expect(page.locator("#syllabus-review")).toBeVisible();
+  await expect(page.locator("#syllabus-status")).toContainText("date");
+});
+
 test("image import sends the image to Gemini and never requests OCR", async ({ page }) => {
   await page.goto("/src/import/import.html");
   await page.locator("#file-input").setInputFiles(require.resolve("../../site/assets/demo-image.webp"));
