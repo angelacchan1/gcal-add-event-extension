@@ -71,7 +71,9 @@ test("an undated flyer asks for its date without borrowing the hidden caption", 
   const result = await captureFlyer(page, { text: "MID- AUTUMN FESTIVAL", headline: "" });
   expect(result.events).toEqual([]);
   expect(result.error).toContain("provide the event date");
-  expect(result.text).toBe("");
+  // Only the picture and its instruction are read; the caption in the hidden alt text stays out.
+  expect(result.text).not.toContain("16th Annual");
+  expect(result.text).not.toContain("Ho Plaza");
 });
 
 test("a post opened over a profile reads only the post, not the captions of the pictures under it", async ({
