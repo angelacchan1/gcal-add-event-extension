@@ -27,6 +27,10 @@ const FILES = [
 
 // Source maps aren't shipped, so drop the comments that point to them (avoids DevTools warnings).
 const SOURCE_MAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/;
+// Tesseract's defaults load its worker, engine and models from a CDN. src/offscreen/ocr.js always passes the
+// packaged copies instead, but the Chrome Web Store rejects a package that even names remote code, so the
+// defaults point inside the extension too.
+const CDN = /https:\/\/cdn\.jsdelivr\.net\/npm\//g;
 
 function copyFile(source, destination) {
   const from = path.join(ROOT, "node_modules", source);
@@ -34,7 +38,8 @@ function copyFile(source, destination) {
   if (!fs.existsSync(from)) throw new Error(`Missing ${from}. Run "npm install" first.`);
 
   fs.mkdirSync(path.dirname(to), { recursive: true });
-  if (to.endsWith(".js")) fs.writeFileSync(to, fs.readFileSync(from, "utf8").replace(SOURCE_MAP_COMMENT, "\n"));
+  if (to.endsWith(".js"))
+    fs.writeFileSync(to, fs.readFileSync(from, "utf8").replace(SOURCE_MAP_COMMENT, "\n").replace(CDN, "./"));
   else fs.copyFileSync(from, to);
   return fs.statSync(to).size;
 }

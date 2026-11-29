@@ -17,6 +17,10 @@ const LIBRARY_BASE = `https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-li
 
 // Source maps aren't shipped, so drop the comment that points to one (avoids DevTools warnings).
 const SOURCE_MAP_COMMENT = /\n\/\/# sourceMappingURL=\S+\s*$/;
+// WebLLM's built-in model list loads each model's compiled code from GitHub. src/offscreen/local-ai.js always
+// passes the packaged copies instead, but the Chrome Web Store rejects a package that even names remote code, so
+// the built-in list points inside the extension too.
+const REMOTE_LIBRARIES = /"https:\/\/raw\.githubusercontent\.com\/mlc-ai\/binary-mlc-llm-libs\/main\/web-llm-models\/"/;
 
 const NOTICE = `On-device AI (Settings → On-device AI)
 
@@ -33,7 +37,10 @@ Regenerate with: npm run vendor
 function copyEngine() {
   const from = path.join(ROOT, "node_modules", "@mlc-ai", "web-llm");
   if (!fs.existsSync(from)) throw new Error(`Missing ${from}. Run "npm install" first.`);
-  const source = fs.readFileSync(path.join(from, "lib", "index.js"), "utf8").replace(SOURCE_MAP_COMMENT, "\n");
+  const source = fs
+    .readFileSync(path.join(from, "lib", "index.js"), "utf8")
+    .replace(SOURCE_MAP_COMMENT, "\n")
+    .replace(REMOTE_LIBRARIES, '"./"');
   fs.writeFileSync(path.join(OUTPUT_DIR, "web-llm.js"), source);
   fs.copyFileSync(path.join(from, "LICENSE"), path.join(OUTPUT_DIR, "LICENSE"));
   return Buffer.byteLength(source);

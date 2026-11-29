@@ -4,21 +4,10 @@
   "version": "0.10.10",
   "description": "Add events to Google Calendar from text, images, or a whole syllabus. Gemini capture needs sign-in and preview access.",
   "minimum_chrome_version": "123",
-  "permissions": [
-    "activeTab",
-    "scripting",
-    "contextMenus",
-    "storage",
-    "offscreen",
-    "identity"
-  ],
+  "permissions": ["activeTab", "scripting", "contextMenus", "storage", "offscreen", "identity"],
   "oauth2": {
     "client_id": "607980528684-t91712gp0jgbo51mca6j5c0eknk1qfos.apps.googleusercontent.com",
-    "scopes": [
-      "openid",
-      "email",
-      "profile"
-    ]
+    "scopes": ["openid", "email", "profile"]
   },
   "background": {
     "service_worker": "src/background.js"
@@ -53,10 +42,6 @@
     }
   },
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA79DGUOoD55d5bB1KOdg9VWbWX8nlWX2MxiwWmslWJHA07oxEpBIwq+lplUCQrc9uoGYch6uRfnJBoDcKtB/cfkVXVNcgFJmL8a9DKA2sNYRWpkFVDR59XiwU6L+LJN9Vg4C/rz7iblRWYKdhclbNtu4IpDgBdI84tiX5W3ZPn8zeoB74ALtGtxurpgoyDA9aSlwhdgvMoYk8BD/gV9JDuCimvY2S+xZttACcimPNsToWSFqQdVC7RIpsGk0mSHS7uw50YaiF9XHljTs7UcLjauZKoPtgbdhWG7GvF8SGDtMAMkLchlHdMRBLm/UvmTd1vdm25bUAlie37na/fkYkyQIDAQAB",
-  "host_permissions": [
-    "https://gcal-add-event-usage.gcal-add-event-extension.workers.dev/*"
-  ],
-  "optional_host_permissions": [
-    "https://raw.githubusercontent.com/*"
-  ]
+  "host_permissions": ["https://gcal-add-event-usage.gcal-add-event-extension.workers.dev/*"],
+  "optional_host_permissions": ["https://raw.githubusercontent.com/*"]
 }

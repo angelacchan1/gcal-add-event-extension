@@ -968,7 +968,7 @@ function getCacheBackend(appConfig) {
  * requires an update of the model libraries.
  */
 const modelVersion = "v0_2_87/base";
-const modelLibURLPrefix = "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/";
+const modelLibURLPrefix = "./";
 /**
  * Models that support function calling (i.e. usage of `ChatCompletionRequest.tools`). More to come.
  */
