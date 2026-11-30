@@ -1217,31 +1217,36 @@ const MESSAGE_HANDLERS = {
     const auth = globalThis.SnapCal.googleAuth;
     const [session, input] = await Promise.all([auth.session(), extractionInput()]);
     if (!session) throw new Error("Sign in on the GCal dashboard to use Gemini, then capture the event again.");
-    const plan = await auth.api("/v1/ai/plan", {
-      onProgress: (progress) => {
-        if (!sender?.tab?.id || !message.requestId) return;
-        chrome.tabs
-          .sendMessage(
-            sender.tab.id,
-            {
-              type: "AI_EXTRACTION_PROGRESS",
-              requestId: message.requestId,
-              completed: progress.completed,
-              total: progress.total,
-            },
-            { frameId: sender.frameId ?? 0 }
-          )
-          .catch(() => {});
-      },
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...input,
-        text: message.text,
-        ...(message.media ? { media: message.media } : {}),
-        consent: true,
-      }),
-    });
+    // A daily or per-minute Gemini limit is marked "ai-limit", so the capture is read on this computer instead.
+    const plan = await auth
+      .api("/v1/ai/plan", {
+        onProgress: (progress) => {
+          if (!sender?.tab?.id || !message.requestId) return;
+          chrome.tabs
+            .sendMessage(
+              sender.tab.id,
+              {
+                type: "AI_EXTRACTION_PROGRESS",
+                requestId: message.requestId,
+                completed: progress.completed,
+                total: progress.total,
+              },
+              { frameId: sender.frameId ?? 0 }
+            )
+            .catch(() => {});
+        },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...input,
+          text: message.text,
+          ...(message.media ? { media: message.media } : {}),
+          consent: true,
+        }),
+      })
+      .catch((error) => {
+        throw error?.status === 429 ? Object.assign(error, { code: "ai-limit" }) : error;
+      });
     if ((await auth.session())?.user.id !== session.user.id)
       throw new Error("Your account changed during extraction. Capture the event again.");
     return { plan };

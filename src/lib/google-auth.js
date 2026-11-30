@@ -57,7 +57,10 @@
       }
       if (path === "/v1/ai/plan" && response.status === 404)
         throw new Error("AI assistance isn’t available yet. Calendar-file (.ics) import is still available.");
-      throw new Error(body.error ?? `The server answered ${response.status}.`);
+      // The status lets callers tell a limit (429) from other failures.
+      throw Object.assign(new Error(body.error ?? `The server answered ${response.status}.`), {
+        status: response.status,
+      });
     }
     if (response.status === 204) return null;
     try {
