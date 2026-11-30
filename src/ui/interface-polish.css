@@ -74,7 +74,7 @@ input:focus-visible {
   grid-template-columns: 120px minmax(0, 1fr) auto auto;
 }
 .history-row:has(.peek-button) {
-  grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.2fr) auto auto;
   align-items: center;
 }
 @media (max-width: 700px) {

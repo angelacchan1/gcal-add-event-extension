@@ -36,14 +36,13 @@
         <p>
           For Google accounts with AI preview access, selected text, cropped screenshots, images and PDFs are sent
           through our server to Google Gemini for extraction. Everyone else's captures are read on this computer, by the
-          built-in reader and an on-device AI; nothing you capture is sent anywhere for that. After you install or
-          update the extension, the on-device AI downloads its model files (2.3 GB) once from Hugging Face by itself, on
-          computers that can run it; you can turn it off in Settings. While signed in, event dates, categories, and
-          capture methods are stored on the dashboard server under your Google account ID (custom category names stay on
-          your computer). If you turn on one-click add, the extension talks to Google Calendar directly, from your
-          browser. The separate anonymous usage count can be turned off. Parsed drafts, save receipts and batch recovery
-          now stay locally in this Chrome profile for recovery; they can be deleted in Settings → Privacy & Data. Images
-          are not stored in recovery.
+          built-in reader, and by an on-device AI if you turn one on in Settings; nothing you capture is sent anywhere
+          for that. The on-device AI is off by default; turning it on downloads its model files (2.3 GB) once from
+          Hugging Face. While signed in, event dates, categories, and capture methods are stored on the dashboard server
+          under your Google account ID (custom category names stay on your computer). If you turn on one-click add, the
+          extension talks to Google Calendar directly, from your browser. The separate anonymous usage count can be
+          turned off. Parsed drafts, save receipts and batch recovery now stay locally in this Chrome profile for
+          recovery; they can be deleted in Settings → Privacy & Data. Images are not stored in recovery.
         </p>
       </div>
 
@@ -76,12 +75,12 @@
         the text goes to the built-in reader. Neither sends anything anywhere.
       </p>
       <p>
-        The on-device AI is on by default. An AI model runs on this computer's graphics chip and reads each capture, and
-        the built-in reader checks its dates and times. After you install or update the extension, and when Chrome
-        starts if a download hasn't finished, the extension downloads the model files once, by itself: 2.3 GB for
-        Standard, or 6.9 GB if you choose Maximum accuracy. It doesn't when this computer can't run the model (no
-        WebGPU, or less than 8 GB of memory), and it waits while Chrome's data saver is on or the disk is nearly full.
-        The files come from
+        The on-device AI is off by default; you can turn it on in Settings. Then an AI model runs on this computer's
+        graphics chip and reads each capture, and the built-in reader checks its dates and times. After you turn it on,
+        and when Chrome starts if a download hasn't finished, the extension downloads the model files once, by itself:
+        2.3 GB for Standard, or 6.9 GB if you choose Maximum accuracy. It doesn't when this computer can't run the model
+        (no WebGPU, or less than 8 GB of memory), and it waits while Chrome's data saver is on or the disk is nearly
+        full. The files come from
         <a href="https://huggingface.co/mlc-ai" target="_blank" rel="noopener">Hugging Face</a>, a model-hosting
         service. Like any download, Hugging Face receives your IP address and which files were requested, under its own
         <a href="https://huggingface.co/privacy" target="_blank" rel="noopener">privacy policy</a>; it never receives
@@ -235,6 +234,16 @@
             <td>The admin dashboard's statistics. <strong>Never</strong> the title, text, website, time, or images.</td>
           </tr>
           <tr>
+            <td>
+              The title of each event you add, and whether it was saved with one-click add or only opened in a Google
+              Calendar tab (where the extension can't see whether you saved it)
+            </td>
+            <td>
+              My dashboard's History list, on this computer only. Never sent to our server. Delete one with Delete in
+              History; titles of entries you clear are removed the next time History opens.
+            </td>
+          </tr>
+          <tr>
             <td>A one-way fingerprint of each added event's title and date, and the day it was added</td>
             <td>To warn "You already added this event". A fingerprint can't be turned back into the title.</td>
           </tr>
@@ -299,9 +308,10 @@
       </p>
       <p>
         While signed in, the server stores your account ID and each sent event's date added, event date, category, and
-        capture method. It keeps your newest 5,000 of these records (older ones are deleted) until you clear them in My
-        dashboard &gt; Personalize &gt; Clear my dashboard history. That action does not delete events from Google
-        Calendar. Signed-out local history is not automatically attached to an account.
+        capture method. It keeps your newest 5,000 of these records (older ones are deleted) until you delete one in My
+        dashboard's History or clear them all in My dashboard &gt; Personalize &gt; Clear my dashboard history. That
+        action does not delete events from Google Calendar. Signed-out local history is not automatically attached to an
+        account.
       </p>
 
       <h2 id="usage-count">The anonymous usage count</h2>

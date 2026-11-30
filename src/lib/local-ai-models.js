@@ -7,8 +7,8 @@
  * three vote (src/lib/reader-vote.js). On 14 hard samples (event pages, a syllabus, slang, a scanned
  * flyer) the built-in reader alone got 70% of details right, Standard 91%, Maximum accuracy 98%.
  *
- * Standard is on by default and downloads by itself (autoDownload below decides when), unless the person
- * chooses Off.
+ * Off by default: it's slow. Choosing Standard or Maximum accuracy downloads its models by itself
+ * (autoDownload below decides when).
  */
 (function (global) {
   "use strict";
@@ -61,9 +61,9 @@
   const MAX_ANSWER_TOKENS = 2000;
   const MAX_TEXT_LENGTH = 12000;
 
-  /** Settings → Reading events, in chrome.storage.local: { mode: "off"|"standard"|"maximum" }. Standard by default. */
+  /** Settings → Reading events, in chrome.storage.local: { mode: "off"|"standard"|"maximum" }. Off by default. */
   const STORAGE_KEY = "localAi";
-  const DEFAULT_MODE = "standard";
+  const DEFAULT_MODE = "off";
   /** @param {unknown} raw */
   const sanitize = (raw) => {
     const mode = /** @type {any} */ (raw)?.mode;

@@ -9,7 +9,7 @@ const input = source.slice(
   source.indexOf("async function extractionInput("),
   source.indexOf("/** @param {chrome.runtime.MessageSender} sender */\nasync function handleCapture(")
 );
-function setup({ signedIn = true, switchAccount = false } = {}) {
+function setup({ signedIn = true, switchAccount = false, status = 0 } = {}) {
   const calls = [];
   let reads = 0;
   const context = {
@@ -18,6 +18,7 @@ function setup({ signedIn = true, switchAccount = false } = {}) {
         session: async () => (signedIn ? { user: { id: switchAccount && reads++ ? "other" : "owner" } } : null),
         api: async (path, init) => {
           calls.push({ path, input: JSON.parse(init.body) });
+          if (status) throw Object.assign(new Error(`The server answered ${status}.`), { status });
           return { events: [], questions: ["Which date?"], summary: "Clarify" };
         },
       },
@@ -60,4 +61,12 @@ test("capture forwards image media to the authenticated Gemini endpoint", async 
   const media = { mimeType: "image/png", data: "aGVsbG8=" };
   await extract({ text: "", media, consent: true });
   assert.deepEqual(calls[0].input.media, media);
+});
+
+test("a reached Gemini limit is marked, so the capture is read on this computer instead", async () => {
+  const limited = setup({ status: 429 });
+  await assert.rejects(limited.extract({ text: "Selected event", consent: true }), { code: "ai-limit" });
+  // Other failures aren't a limit, and stay errors.
+  const broken = setup({ status: 503 });
+  await assert.rejects(broken.extract({ text: "Selected event", consent: true }), (error) => !error.code);
 });

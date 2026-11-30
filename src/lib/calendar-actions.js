@@ -624,7 +624,8 @@
   /**
    * The events in selected text or media, read by the best reader available:
    *  0. The built-in reader alone, for short text it's sure of (readSimpleText).
-   *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit.
+   *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit, except a
+   *     reached daily or per-minute limit: then it's read on this computer, with a note to check it.
    *  2. Otherwise on this computer: the on-device AI checked by the built-in reader, when it's turned on
    *     and downloaded in Settings, or else the built-in reader alone. Images are read with OCR first.
    * Events read by an AI are marked `aiExtracted`.
@@ -634,7 +635,18 @@
   async function parseText(text, options = {}) {
     const simple = options.media ? null : await readSimpleText(text);
     if (simple) return simple;
-    if (await geminiAvailable()) return (await readWithGemini(text, options)).events;
+    if (await geminiAvailable()) {
+      try {
+        return (await readWithGemini(text, options)).events;
+      } catch (error) {
+        if (error.code !== "ai-limit") throw error;
+        const { events } = await readOnThisComputer(text, options);
+        return withNote(
+          events,
+          "You've reached the Gemini limit for now, so this was read on this computer. Check the details."
+        );
+      }
+    }
     return (await readOnThisComputer(text, options)).events;
   }
 

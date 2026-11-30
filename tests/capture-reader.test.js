@@ -9,11 +9,16 @@ const script = fs.readFileSync(require.resolve("../src/lib/calendar-actions.js")
  * (or fails). Settings → Default duration is `duration`.
  * @param {{ available?: boolean, plan?: any, fail?: boolean, duration?: number }} [options]
  */
-function load({ available = true, plan = null, fail = false, duration = 60 } = {}) {
+function load({ available = true, plan = null, fail = false, limited = false, duration = 60 } = {}) {
   const sent = [];
   const replies = {
     AI_AVAILABLE: { ok: true, available },
-    AI_EXTRACT: fail ? { ok: false, error: "Gemini is temporarily unavailable (HTTP 503)." } : { ok: true, plan },
+    AI_EXTRACT: limited
+      ? { ok: false, error: "Today’s AI request limit has been reached.", code: "ai-limit" }
+      : fail
+        ? { ok: false, error: "Gemini is temporarily unavailable (HTTP 503)." }
+        : { ok: true, plan },
+    LOCAL_AI_PREPARE: { ok: true, mode: "off" },
     CALENDAR_STATUS: { ok: true, preferences: {}, connected: false, calendars: [], locale: { duration } },
   };
   const SnapCal = {
@@ -48,11 +53,19 @@ test("Gemini is the extraction source even when a local-only legacy option is su
 });
 test("a provider failure never substitutes a locally parsed event", async () => {
   const { actions } = load({ fail: true });
-  await assert.rejects(actions.parseText("Team meeting April 22 2027 at 2 PM in Room 4"), /503/);
+  await assert.rejects(actions.parseText("Team meeting April 22 2027 at 2 PM with the design team"), /503/);
+});
+test("past the Gemini limit, the event is read on this computer with a note to check it", async () => {
+  const { actions, sent } = load({ limited: true });
+  const [event] = await actions.parseText("Team meeting April 22 2027 at 2 PM with the design team");
+  assert.deepEqual([event.title, event.date, event.startTime], ["Team meeting", "2027-04-22", "14:00"]);
+  assert.equal(event.aiExtracted, undefined);
+  assert.ok(event.checks.some((check) => /Gemini limit.*read on this computer/.test(check.message)));
+  assert.equal(sent.filter((type) => type === "AI_EXTRACT").length, 1);
 });
 test("Gemini clarification stops extraction instead of guessing locally", async () => {
   const { actions } = load({ plan: { summary: "", questions: ["Which year?"], events: [] } });
-  await assert.rejects(actions.parseText("Team meeting April 22 at 2 PM in Room 4"), /Which year/);
+  await assert.rejects(actions.parseText("Team meeting April 22 at 2 PM with the design team"), /Which year/);
 });
 test("short text the built-in reader fully explains skips Gemini", async () => {
   const { actions, sent } = load({ plan: PLAN });

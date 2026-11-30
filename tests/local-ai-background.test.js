@@ -57,8 +57,13 @@ function setup({ stored = {}, auto = { started: true, reason: "" }, status = {} 
   return { context, handlers: context.handlers, data, asked, types };
 }
 
-test("after install it downloads Standard by itself", async () => {
-  const { context, asked } = setup();
+const CHOSE_STANDARD = { localAi: { mode: "standard" } };
+
+test("it's off after install, so nothing downloads until Standard is chosen", async () => {
+  const fresh = setup();
+  await fresh.context.autoDownloadLocalAi();
+  assert.deepEqual(fresh.asked, []);
+  const { context, asked } = setup({ stored: CHOSE_STANDARD });
   await context.autoDownloadLocalAi();
   assert.deepEqual(plain(asked), [{ type: "LOCAL_AI_AUTO_DOWNLOAD", mode: "standard" }]);
 });
@@ -71,7 +76,7 @@ test("nothing downloads by itself once the person chose Off", async () => {
 
 test("a computer that can't run it is remembered, and isn't asked again", async () => {
   const auto = { started: false, reason: "No WebGPU here.", permanent: true };
-  const { context, data, asked } = setup({ auto });
+  const { context, data, asked } = setup({ auto, stored: CHOSE_STANDARD });
   await context.autoDownloadLocalAi();
   assert.equal(data.localAiState.blocked, "No WebGPU here.");
   await context.autoDownloadLocalAi();
@@ -79,7 +84,7 @@ test("a computer that can't run it is remembered, and isn't asked again", async 
 });
 
 test("captures use the built-in reader alone until a model has downloaded", async () => {
-  const { handlers } = setup();
+  const { handlers } = setup({ stored: CHOSE_STANDARD });
   assert.deepEqual(plain(await handlers.LOCAL_AI_PREPARE({}, { tab: { id: 4 } })), { mode: "off" });
   // Only the hidden page can say a download finished.
   await handlers.LOCAL_AI_DOWNLOAD_PROGRESS({ done: true, ids: [STANDARD] }, SETTINGS);

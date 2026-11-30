@@ -102,15 +102,18 @@
   /**
    * Builds a date, filling in the year when the text left it out.
    * A yearless date that has already passed is assumed to mean next year
-   * (a flyer for "Jan 5" seen in December is about the coming January).
+   * (a flyer for "Jan 5" seen in December is about the coming January), unless
+   * a weekday written beside it only fits this year ("Sun. 11/1" stays on the
+   * Sunday that has passed, not a Monday next year).
    *
    * @param {number} monthIndex 0-11
    * @param {number} day
    * @param {string|undefined} yearText
    * @param {Date} now
+   * @param {number} [weekday] 0-6, the weekday written beside the date, or -1
    * @returns {Date|null} null when the day doesn't exist in that month
    */
-  function buildDate(monthIndex, day, yearText, now) {
+  function buildDate(monthIndex, day, yearText, now, weekday = -1) {
     let year = yearText ? Number(yearText) : now.getFullYear();
     if (yearText && year < 100) year += 2000;
 
@@ -119,9 +122,20 @@
 
     if (!yearText) {
       const yesterday = new Date(startOfDay(now).getTime() - MS_PER_DAY);
-      if (date < yesterday) date = new Date(year + 1, monthIndex, day);
+      const fitsThisYear = weekday >= 0 && date.getDay() === weekday;
+      if (date < yesterday && !fitsThisYear) date = new Date(year + 1, monthIndex, day);
     }
     return date;
+  }
+
+  /**
+   * The weekday written just before a date in the text ("Sun. 11/1", "Sunday, Nov 1"), 0-6, or -1.
+   * @param {string} text
+   * @param {number} index where the date starts
+   */
+  function weekdayBefore(text, index) {
+    const match = text.slice(0, index).match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?,?\s*$/i);
+    return match ? WEEKDAY_ABBREVIATIONS.indexOf(match[1].toLowerCase()) : -1;
   }
 
   /**
@@ -144,17 +158,17 @@
 
     const monthFirst = new RegExp(`\\b${MONTH_PATTERN}\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(\\d{4}))?`, "i");
     if ((match = text.match(monthFirst))) {
-      return buildDate(monthIndexFromName(match[1]), Number(match[2]), match[3], now);
+      return buildDate(monthIndexFromName(match[1]), Number(match[2]), match[3], now, weekdayBefore(text, match.index));
     }
 
     const dayFirst = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_PATTERN}(?:,?\\s*(\\d{4}))?`, "i");
     if ((match = text.match(dayFirst))) {
-      return buildDate(monthIndexFromName(match[2]), Number(match[1]), match[3], now);
+      return buildDate(monthIndexFromName(match[2]), Number(match[1]), match[3], now, weekdayBefore(text, match.index));
     }
 
     if ((match = text.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?\b/))) {
       const order = numericOrder(match[1], match[2], dayFirstNumbers);
-      const date = order && buildDate(order.month - 1, order.day, match[3], now);
+      const date = order && buildDate(order.month - 1, order.day, match[3], now, weekdayBefore(text, match.index));
       if (date) return date;
     }
 

@@ -72,7 +72,7 @@ test("a denied Gemini request cannot fall back to the local reader", async ({ pa
         ? Promise.resolve({ ok: false, error: "Sign in for Gemini preview access." })
         : send(message);
     try {
-      await window.SnapCal.calendarActions.parseText("Meeting April 22 2027 at 2pm in Room 4");
+      await window.SnapCal.calendarActions.parseText("Meeting April 22 2027 at 2pm with the design team");
       return "unexpected success";
     } catch (error) {
       return error.message;

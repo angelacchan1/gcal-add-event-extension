@@ -7,10 +7,10 @@ const LARGE = "Qwen3-8B-q4f16_1-MLC";
 const capable = { mode: "standard", downloaded: [], device: { ok: true, reason: "" }, memoryGB: 8, freeBytes: 50e9 };
 
 test("the on-device AI is Standard unless the person chose otherwise", () => {
-  assert.deepEqual(models.sanitize(undefined), { mode: "standard" });
+  assert.deepEqual(models.sanitize(undefined), { mode: "off" });
   assert.deepEqual(models.sanitize({ mode: "off" }), { mode: "off" });
   assert.deepEqual(models.sanitize({ mode: "maximum" }), { mode: "maximum" });
-  assert.deepEqual(models.sanitize({ mode: "constructor" }), { mode: "standard" });
+  assert.deepEqual(models.sanitize({ mode: "constructor" }), { mode: "off" });
 });
 
 test("Maximum accuracy adds the larger model after Standard's, and only what's missing is downloaded", () => {

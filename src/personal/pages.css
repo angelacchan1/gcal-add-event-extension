@@ -1916,7 +1916,8 @@ body.shell .history-rows {
 }
 body.shell .history-row {
   display: grid;
-  grid-template-columns: 160px 1fr 1fr auto;
+  /* Date, title, category, capture method, Delete, Details */
+  grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.2fr) auto auto;
   align-items: center;
   gap: 16px;
   padding: 14px 0;
@@ -2106,4 +2107,14 @@ body.shell .about-story p:not(.sh-eyebrow) {
 }
 body.shell .about-story p:last-child {
   margin-bottom: 0;
+}
+@media (max-width: 700px) {
+  body.shell .history-row {
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  body.shell .history-row > :not(time) {
+    grid-column: 2;
+    justify-self: start;
+  }
 }

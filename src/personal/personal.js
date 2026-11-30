@@ -484,6 +484,12 @@
     retry.hidden = dismiss.hidden = false;
     $("status").scrollIntoView({ block: "nearest" });
   }
+  // A record deleted in History (src/personal/experience.js) leaves every view.
+  document.addEventListener("historydeleted", (event) => {
+    state.records = state.records.filter((record) => record.id !== /** @type {CustomEvent} */ (event).detail);
+    document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
+    render();
+  });
   async function load() {
     const revision = ++loadRevision;
     const owner = account;

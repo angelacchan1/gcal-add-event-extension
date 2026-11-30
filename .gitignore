@@ -11,3 +11,6 @@ backups/
 .dev.vars
 server/.dev.vars
 server/.wrangler/
+
+# Claude Design exports, used as a reference for the redesign
+design_handoff/
