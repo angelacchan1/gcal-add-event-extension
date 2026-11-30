@@ -1500,9 +1500,20 @@ body.shell #week-grid .day-event {
   line-height: 1.3;
 }
 body.shell #week-grid .day-event b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   color: var(--cat);
   font-size: 12px;
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* Opened in a Calendar tab, but not found in Google Calendar: probably never saved. */
+body.shell #week-grid .day-event.not-saved,
+body.shell .agenda-row.not-saved {
+  border-style: dashed;
+  opacity: 0.6;
 }
 body.shell #week-grid .day-event span {
   overflow: hidden;

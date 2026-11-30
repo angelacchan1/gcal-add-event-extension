@@ -41,3 +41,11 @@ test("ignores anything that isn't a title or a record ID", async () => {
   await details.remember("x", { title: { not: "text" } });
   assert.deepEqual(await details.all(), { x: { title: "", opened: false } });
 });
+
+test("an opened event found in Google Calendar is marked saved", async () => {
+  const details = createHistoryDetails(memoryStorage());
+  await details.remember("a", { title: "Career fair", opened: true });
+  await details.confirm("a");
+  await details.confirm("unknown");
+  assert.deepEqual(await details.all(), { a: { title: "Career fair", opened: false } });
+});

@@ -1280,6 +1280,40 @@ const MESSAGE_HANDLERS = {
     const ids = Array.isArray(message.ids) ? message.ids.filter((id) => typeof id === "string") : [];
     return { details: await historyDetails.keepOnly(ids) };
   },
+  // With Google Calendar connected, looks up the events that were only opened in a Calendar tab: found ones
+  // were saved (and are marked so), and ones still missing come back as `missing`. A Calendar tab saves to the
+  // main calendar, so that's the one searched. Only the newest 20 per call, so a long History stays quick.
+  HISTORY_CHECK: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Open History in the extension.");
+    if (!(await isCalendarConnected().catch(() => false))) return { checked: {} };
+    const stored = await historyDetails.all();
+    const unsure = (Array.isArray(message.records) ? message.records : [])
+      .filter(
+        (r) =>
+          typeof r?.id === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(r.eventDate) &&
+          stored[r.id]?.opened &&
+          stored[r.id].title
+      )
+      .slice(0, 20);
+    /** @type {Record<string, "saved"|"missing">} */
+    const checked = {};
+    await calendarAccess
+      .withToken(async (token) => {
+        for (const r of unsure) {
+          const copies = await calendarClient.findDuplicates(
+            token,
+            "primary",
+            { title: stored[r.id].title, date: r.eventDate, allDay: true },
+            timeZones.browserTimeZone()
+          );
+          if (copies.length) await historyDetails.confirm(r.id);
+          checked[r.id] = copies.length ? "saved" : "missing";
+        }
+      })
+      .catch((error) => console.warn("Couldn't look up opened events in Google Calendar:", error));
+    return { checked };
+  },
   // Deletes one History record everywhere: this computer, the dashboard server, "already added", and Recent.
   // The event itself stays in Google Calendar.
   HISTORY_DELETE: async (message, sender) => {

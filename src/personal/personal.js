@@ -247,7 +247,7 @@
       lead.push(`${ahead.length} ${ahead.length === 1 ? "event" : "events"} in the next 7 days.`);
       if (ahead[0]) {
         lead.push(" Next up: ");
-        lead.push(el("strong", {}, [categories.categoryLabel(ahead[0].category)]));
+        lead.push(el("strong", {}, [recordName(ahead[0])]));
         lead.push(`, ${relativeDay(ahead[0].eventDate, today)}.`);
       }
     } else lead.push("A clear space for what's next.");
@@ -318,10 +318,23 @@
                   "span",
                   { className: "day-events", "aria-hidden": "true" },
                   onDay.map((record) =>
-                    el("span", { className: "day-event", style: { "--cat": `var(--cat-${record.category})` } }, [
-                      el("b", {}, [categories.categoryLabel(record.category)]),
-                      el("span", {}, [analytics.INPUT_TYPE_LABELS[record.inputType] ?? "Added"]),
-                    ])
+                    el(
+                      "span",
+                      {
+                        className: `day-event${record.saved === "missing" ? " not-saved" : ""}`,
+                        style: { "--cat": `var(--cat-${record.category})` },
+                      },
+                      [
+                        el("b", {}, [recordName(record)]),
+                        el("span", {}, [
+                          record.saved === "missing"
+                            ? "Not saved?"
+                            : record.title
+                              ? categories.categoryLabel(record.category)
+                              : (analytics.INPUT_TYPE_LABELS[record.inputType] ?? "Added"),
+                        ]),
+                      ]
+                    )
                   )
                 )
               : el("span", { className: "day-free", "aria-hidden": "true" }, ["Free"]),
@@ -357,33 +370,47 @@
       ...(agenda.length
         ? agenda.map((record) => {
             const day = parse(record.eventDate);
-            return el("li", { className: "agenda-row", style: { "--cat": `var(--cat-${record.category})` } }, [
-              el("span", { className: "agenda-date", "aria-label": dateLabel(record.eventDate) }, [
-                el("span", { className: "agenda-weekday", "aria-hidden": "true" }, [weekday.format(day)]),
-                el("span", { className: "agenda-day", "aria-hidden": "true" }, [String(day.getDate())]),
-                el("span", { className: "agenda-month", "aria-hidden": "true" }, [month.format(day)]),
-              ]),
-              el("span", { className: "agenda-main" }, [
-                el("span", { className: "agenda-category" }, [
-                  el("span", { className: "sh-dot", style: { "--dot": `var(--cat-${record.category})` } }),
-                  categories.categoryLabel(record.category),
+            return el(
+              "li",
+              {
+                className: `agenda-row${record.saved === "missing" ? " not-saved" : ""}`,
+                style: { "--cat": `var(--cat-${record.category})` },
+              },
+              [
+                el("span", { className: "agenda-date", "aria-label": dateLabel(record.eventDate) }, [
+                  el("span", { className: "agenda-weekday", "aria-hidden": "true" }, [weekday.format(day)]),
+                  el("span", { className: "agenda-day", "aria-hidden": "true" }, [String(day.getDate())]),
+                  el("span", { className: "agenda-month", "aria-hidden": "true" }, [month.format(day)]),
                 ]),
-                el("span", { className: "agenda-source" }, [
-                  `${analytics.INPUT_TYPE_LABELS[record.inputType]} · added ${dateLabel(record.addedOn)}`,
+                el("span", { className: "agenda-main" }, [
+                  el("span", { className: "agenda-category" }, [
+                    el("span", { className: "sh-dot", style: { "--dot": `var(--cat-${record.category})` } }),
+                    recordName(record),
+                  ]),
+                  el("span", { className: "agenda-source" }, [
+                    [
+                      record.title && categories.categoryLabel(record.category),
+                      analytics.INPUT_TYPE_LABELS[record.inputType],
+                      `added ${dateLabel(record.addedOn)}`,
+                      SAVED_NOTE[record.saved],
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ]),
                 ]),
-              ]),
-              el(
-                "a",
-                {
-                  className: "sh-link agenda-open",
-                  href: calendarLink(record.eventDate),
-                  target: "_blank",
-                  rel: "noopener",
-                  "aria-label": `Open Google Calendar on ${dateLabel(record.eventDate)}`,
-                },
-                ["Open day ", el("span", { "aria-hidden": "true" }, ["↗"])]
-              ),
-            ]);
+                el(
+                  "a",
+                  {
+                    className: "sh-link agenda-open",
+                    href: calendarLink(record.eventDate),
+                    target: "_blank",
+                    rel: "noopener",
+                    "aria-label": `Open Google Calendar on ${dateLabel(record.eventDate)}`,
+                  },
+                  ["Open day ", el("span", { "aria-hidden": "true" }, ["↗"])]
+                ),
+              ]
+            );
           })
         : [
             el("li", { className: "agenda-empty" }, [
@@ -502,9 +529,44 @@
     }
     if (!owner || owner !== account || revision !== loadRevision) return;
     state.records = (Array.isArray(records) ? records : []).map(analytics.sanitizeRecord).filter(Boolean);
+    await addHistoryDetails(state.records);
+    if (revision !== loadRevision) return;
     document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
     render();
+    checkOpenedEvents(revision);
   }
+  /**
+   * Adds what this computer knows about each record (src/lib/history-details.js): its title, and `saved`:
+   * "unsure" when it was only opened in a Calendar tab. Never sent back to the server.
+   */
+  async function addHistoryDetails(records) {
+    const response = await chrome.runtime
+      .sendMessage({ type: "HISTORY_DETAILS", ids: records.map((r) => r.id) })
+      .catch(() => null);
+    const details = (response?.ok && response.details) || {};
+    for (const record of records)
+      Object.assign(record, {
+        title: details[record.id]?.title || "",
+        saved: details[record.id]?.opened ? "unsure" : "",
+      });
+  }
+  /** Then, with Calendar connected, whether those opened events were saved there ("saved" or "missing"). */
+  async function checkOpenedEvents(revision) {
+    const unsure = state.records.filter((r) => r.saved === "unsure");
+    if (!unsure.length) return;
+    const response = await chrome.runtime
+      .sendMessage({ type: "HISTORY_CHECK", records: unsure.map(({ id, eventDate }) => ({ id, eventDate })) })
+      .catch(() => null);
+    const checked = (response?.ok && response.checked) || {};
+    if (revision !== loadRevision || !Object.keys(checked).length) return;
+    for (const record of state.records)
+      if (checked[record.id]) record.saved = checked[record.id] === "saved" ? "" : "missing";
+    document.dispatchEvent(new CustomEvent("historydetails"));
+    render();
+  }
+  /** What a record is called: its title, or its category for records added before titles were kept. */
+  const recordName = (record) => record.title || categories.categoryLabel(record.category);
+  const SAVED_NOTE = { unsure: "Opened in Calendar, not confirmed", missing: "Not found in Google Calendar" };
   $("previous-week").addEventListener("click", () => {
     state.offset--;
     state.day = null;
@@ -776,7 +838,8 @@
     // opens that page, and with no page named, a signed-in person lands on their dashboard.
     if (user && (user.id !== account?.id || user.role !== account?.role || user.name !== account?.name))
       await openAccount(user);
-    else if (user) account = user;
+    // Same person: keep the same object, so the records load that's already running isn't thrown away.
+    else if (user) Object.assign(account, user);
     // Signed up from the top bar on another page: finish with the Personalize step, like Sign up here.
     const params = new URLSearchParams(location.search);
     if (params.has("signup")) {

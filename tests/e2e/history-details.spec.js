@@ -29,3 +29,30 @@ test("History shows each event's title, says when it was only opened in Calendar
   await expect.poll(() => page.evaluate(() => window.__historyDeleted)).toEqual(["record-1"]);
   await expect(page.locator(".history-row")).toHaveCount(0);
 });
+
+test("the dashboard keeps its events after a refresh, even when they load after the sign-in check", async ({
+  page,
+}) => {
+  await page.goto("/src/personal/personal.html#overview");
+  await signIn(page);
+  await page.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(page.locator(".history-row")).toHaveCount(1);
+  await page.addInitScript(() => {
+    window.__eventsDelay = 400;
+  });
+  await page.reload();
+  await page.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(page.locator(".history-row")).toHaveCount(1);
+});
+
+test("titles show on the dashboard, and opened events missing from Google Calendar say so", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__historyDetails = { "record-1": { title: "Career fair", opened: true } };
+    window.__historyChecked = { "record-1": "missing" };
+  });
+  await page.goto("/src/personal/personal.html#overview");
+  await signIn(page);
+  await page.getByRole("tab", { name: "Activity", exact: true }).click();
+  await expect(page.locator(".history-row").first()).toContainText("Not found in Google Calendar");
+  await expect(page.locator(".history-row").first()).toContainText("Career fair");
+});

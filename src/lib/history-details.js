@@ -41,6 +41,16 @@
         entries.push([id, { title: typeof title === "string" ? title.slice(0, MAX_TITLE_LENGTH) : "", opened }]);
         await storageArea.set({ [STORAGE_KEY]: Object.fromEntries(entries.slice(-MAX_ENTRIES)) });
       },
+      /**
+       * Marks an event that was only opened in a Calendar tab as saved, once it's found in Google Calendar.
+       * @param {string} id
+       */
+      async confirm(id) {
+        const details = await all();
+        if (!details[id]?.opened) return;
+        details[id] = { ...details[id], opened: false };
+        await storageArea.set({ [STORAGE_KEY]: details });
+      },
       /** @param {string} id */
       async forget(id) {
         const details = await all();
@@ -62,7 +72,7 @@
     };
     // Chrome storage has no read/modify/write transaction: serialize changes from overlapping adds.
     let writes = Promise.resolve();
-    for (const name of /** @type {const} */ (["remember", "forget", "keepOnly"])) {
+    for (const name of /** @type {const} */ (["remember", "confirm", "forget", "keepOnly"])) {
       const write = store[name];
       store[name] = /** @type {any} */ (
         (...args) => {

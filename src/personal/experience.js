@@ -71,11 +71,10 @@
   ]);
   document.getElementById("activity-view").append(history);
   let records = [];
-  // Titles, and which events were only opened in a Calendar tab, from this computer (src/lib/history-details.js).
-  let details = {};
-  const titleOf = (r) => details[r.id]?.title || "";
-  const methodOf = (r) =>
-    `${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}${details[r.id]?.opened ? " · Opened in Calendar, not confirmed" : ""}`;
+  // Titles, and whether events opened in a Calendar tab were saved, are added to the records by personal.js.
+  const SAVED_NOTE = { unsure: " · Opened in Calendar, not confirmed", missing: " · Not found in Google Calendar" };
+  const titleOf = (r) => r.title || "";
+  const methodOf = (r) => `${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}${SAVED_NOTE[r.saved] ?? ""}`;
 
   /** A Delete button that asks once more before deleting the record everywhere (the Calendar event stays). */
   function deleteButton(r) {
@@ -177,17 +176,12 @@
     resetHistoryPage();
     search.focus();
   });
-  document.addEventListener("accountrecords", async (event) => {
+  document.addEventListener("accountrecords", (event) => {
     records = /** @type {CustomEvent} */ (event).detail;
     resetHistoryPage();
-    const shown = records;
-    const response = await chrome.runtime
-      .sendMessage({ type: "HISTORY_DETAILS", ids: records.map((r) => r.id) })
-      .catch(() => null);
-    if (records !== shown) return;
-    details = (response?.ok && response.details) || {};
-    renderHistory();
   });
+  // Google Calendar answered whether opened events were saved.
+  document.addEventListener("historydetails", renderHistory);
   exportButton.addEventListener("click", () => {
     if (!records.length) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: "application/json" }));
