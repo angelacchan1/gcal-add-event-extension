@@ -23,6 +23,7 @@ function load({ available = true, plan = null, fail = false, duration = 60 } = {
     eventParser: require("../src/lib/event-parser.js"),
     localePreferences: require("../src/lib/locale-preferences.js"),
     readerVote: require("../src/lib/reader-vote.js"),
+    alternatives: require("../src/lib/alternatives.js"),
   };
   const chrome = {
     runtime: {
@@ -41,7 +42,7 @@ const EVENT = { title: "Concert", date: "2027-04-02", startTime: "19:45", endTim
 const PLAN = { summary: "One event", questions: [], events: [EVENT] };
 test("Gemini is the extraction source even when a local-only legacy option is supplied", async () => {
   const { actions, sent } = load({ plan: PLAN });
-  const [event] = await actions.parseText("Concert April 2 2027", { localOnly: true });
+  const [event] = await actions.parseText("Concert April 2 2027 with special guests", { localOnly: true });
   assert.equal(event.aiExtracted, true);
   assert.equal(sent.filter((type) => type === "AI_EXTRACT").length, 1);
 });

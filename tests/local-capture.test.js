@@ -28,6 +28,7 @@ function load({ mode = "off", plans = [], error = "", notReady = false, ocrText 
     localePreferences: require("../src/lib/locale-preferences.js"),
     localAiModels: require("../src/lib/local-ai-models.js"),
     readerVote: require("../src/lib/reader-vote.js"),
+    alternatives: require("../src/lib/alternatives.js"),
   };
   const chrome = {
     runtime: {
