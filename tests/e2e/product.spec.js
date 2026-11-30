@@ -233,13 +233,13 @@ test.describe("10. Opt-in wrong-read reporting", () => {
     expect(await added()).toBe(0);
   });
 });
-test.describe("11. Welcome and practice onboarding", () => {
-  test("welcome leads to a real editable draft without saving", async ({ page }, testInfo) => {
-    await page.goto("/src/welcome/welcome.html");
+test.describe("11. Getting started and practice onboarding", () => {
+  test("Home's practice event leads to a real editable draft without saving", async ({ page }, testInfo) => {
+    await page.goto("/src/personal/personal.html#overview");
     await expect(page.locator("#capture-shortcut")).toHaveText("Ctrl+Shift+4");
     await expect(page.locator("#practice-text")).toContainText("Practice event");
     await noOverflow(page);
-    await page.screenshot({ path: testInfo.outputPath("welcome.png"), fullPage: true });
+    await page.screenshot({ path: testInfo.outputPath("home.png"), fullPage: true });
     await page.getByRole("link", { name: "Try a practice event" }).click();
     await expect(page.getByLabel("Event details", { exact: true })).toHaveValue(/Practice event/);
     expect(await page.evaluate(() => window.__mock.messages.some((message) => message.type === "AI_EXTRACT"))).toBe(

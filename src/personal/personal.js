@@ -39,9 +39,7 @@
     { threshold: 0.12 }
   );
   document
-    .querySelectorAll(
-      ".capture-showcase > *, .account-overview > *, .about-principles section, .support-questions details, .public-page-end"
-    )
+    .querySelectorAll(".about-principles section, .support-questions details, .public-page-end")
     .forEach((node) => revealObserver.observe(node));
   function positionIndicator() {
     const nav = document.querySelector(".product-tabs");
@@ -225,9 +223,6 @@
       const mode = button.getAttribute("data-demo");
       const changed = mode !== demoMode;
       updatePreview(mode);
-      document.querySelectorAll(".capture-method-details article").forEach((item) => {
-        item.querySelector("details").open = item.getAttribute("data-method") === mode;
-      });
       if (changed && !motionOff()) {
         button.getAnimations().forEach((animation) => animation.cancel());
         button.animate([{ transform: "scale(0.97)" }, { transform: "scale(1.02)" }, { transform: "scale(1)" }], {
@@ -464,13 +459,6 @@
     $("week-change").textContent = `${summary.lastWeek} sent last week`;
     $("upcoming-count").textContent = String(analytics.upcoming(real, { now, days: 7 }).length);
     $("top-category").textContent = summary.topCategory?.label ?? "—";
-    $("goal-value").textContent = `${summary.thisWeek} / ${state.profile.goal}`;
-    $("goal-progress").max = state.profile.goal;
-    $("goal-progress").value = Math.min(summary.thisWeek, state.profile.goal);
-    $("goal-note").textContent =
-      summary.thisWeek >= state.profile.goal
-        ? "Weekly goal reached"
-        : `${state.profile.goal - summary.thisWeek} more to your goal`;
     document.body.dataset.account = account ? "signed-in" : "public";
     $("sign-in").hidden = Boolean(account);
     $("sign-up").hidden = Boolean(account);
@@ -495,9 +483,8 @@
       : "A clear space for what's next.";
     if (activeView === "activity") setGreeting("Your activity,", account ? "in focus." : "");
     if (!account) {
-      ["week-count", "upcoming-count", "top-category", "goal-value"].forEach((id) => ($(id).textContent = "—"));
+      ["week-count", "upcoming-count", "top-category"].forEach((id) => ($(id).textContent = "—"));
       $("week-change").textContent = "Account activity";
-      $("goal-note").textContent = "Personal goals";
     }
 
     const days = personal.weekDays(now, state.offset);
@@ -730,7 +717,6 @@
   );
   $("profile-button").addEventListener("click", () => {
     $("profile-name").value = state.profile.name;
-    $("profile-goal").value = state.profile.goal;
     $("profile-category").value = state.profile.category;
     $("profile-dialog").showModal();
   });
@@ -832,7 +818,6 @@
     event.preventDefault();
     const profile = personal.sanitize({
       name: $("profile-name").value,
-      goal: Number($("profile-goal").value),
       category: $("profile-category").value,
     });
     try {

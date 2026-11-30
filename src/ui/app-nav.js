@@ -63,7 +63,11 @@
     },
     { label: "Settings", path: "src/settings/settings.html", keywords: "preferences reminders theme color dark" },
     { label: "Connect Google Calendar", path: "src/settings/settings.html", keywords: "one-click save account" },
-    { label: "Welcome and getting started", path: "src/welcome/welcome.html", keywords: "help shortcut pin" },
+    {
+      label: "Getting started",
+      path: "src/personal/personal.html#overview",
+      keywords: "welcome help shortcut pin practice",
+    },
     { label: "Privacy policy", path: "site/privacy.html", keywords: "data what's sent" },
     { label: "Admin dashboard", path: "src/dashboard/dashboard.html", keywords: "analytics users", adminOnly: true },
   ]);

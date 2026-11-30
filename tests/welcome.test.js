@@ -15,7 +15,7 @@ test("practice event stays in the future across a year boundary and parses corre
   assert.equal(event.startTime, "14:00");
   assert.equal(event.endTime, "15:00");
 });
-test("welcome opens on first install but never on updates", () => {
+test("Home opens on first install but never on updates", () => {
   const source = fs.readFileSync(require.resolve("../src/background.js"), "utf8");
   const start = source.indexOf("chrome.runtime.onInstalled.addListener((details) => {");
   const stop = source.indexOf("// Older versions", start);
@@ -44,5 +44,5 @@ test("welcome opens on first install but never on updates", () => {
   assert.equal(tabs.length, 0);
   listener({ reason: "install" });
   assert.equal(tabs.length, 1);
-  assert.equal(tabs[0].url, "src/welcome/welcome.html");
+  assert.equal(tabs[0].url, "src/personal/personal.html#overview");
 });

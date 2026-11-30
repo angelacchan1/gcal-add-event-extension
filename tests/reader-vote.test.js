@@ -134,3 +134,14 @@ test("a repeat the built-in reader found is kept, since the AI can't say an even
   ]);
   assert.deepEqual(events[0].repeat, found[0].repeat);
 });
+
+test("short text the built-in reader fully explains doesn't need the AI", () => {
+  const { builtinIsEnough } = require("../src/lib/reader-vote.js");
+  const enough = (text) => builtinIsEnough(text, builtin(text));
+  assert.equal(enough("math lecture monday 9-10AM"), true);
+  assert.equal(enough("Dentist tomorrow at 3pm"), true);
+  // Words the built-in reader didn't place (a room, a host), no time, or several lines: the AI reads it.
+  assert.equal(enough("team sync dec 4 2-3pm in room 201"), false);
+  assert.equal(enough("math lecture monday"), false);
+  assert.equal(enough("math lecture monday 9-10AM\nbring a calculator"), false);
+});

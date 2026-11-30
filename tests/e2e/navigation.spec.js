@@ -17,7 +17,6 @@ test.describe("16. Search in the top bar", () => {
       "/src/import/import.html",
       "/src/settings/settings.html",
       "/src/workspace/workspace.html",
-      "/src/welcome/welcome.html",
     ]) {
       await page.goto(path);
       await page.keyboard.press("Control+K");
@@ -27,7 +26,8 @@ test.describe("16. Search in the top bar", () => {
     }
     await page.getByRole("button", { name: "Search your events and pages" }).click();
     await page.keyboard.type("drafts");
-    await expect(page.getByRole("option").first()).toContainText("Drafts & History");
+    // The search's own results, not the options of a menu on the page (Drafts & History has a sort menu).
+    await expect(page.locator(".app-palette").getByRole("option").first()).toContainText("Drafts & History");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/workspace\.html$/);
   });
@@ -127,9 +127,9 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     await noOverflow(page);
   });
 
-  test("the welcome page follows dark mode", async ({ page }) => {
+  test("Home follows dark mode", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/src/welcome/welcome.html");
+    await page.goto("/src/personal/personal.html#overview");
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const [r, g, b] = background.match(/\d+/g).map(Number);
     expect(r + g + b).toBeLessThan(150);
@@ -371,7 +371,6 @@ test.describe("23. One bar, the same on every page", () => {
       "/src/import/import.html",
       "/src/workspace/workspace.html",
       "/src/settings/settings.html",
-      "/src/welcome/welcome.html",
     ]) {
       await page.goto(path);
       await expect(page.locator("#app-sign-up")).toBeVisible();
@@ -469,7 +468,6 @@ test.describe("25. One type system", () => {
       "/src/import/import.html",
       "/src/workspace/workspace.html",
       "/src/settings/settings.html",
-      "/src/welcome/welcome.html",
     ];
     for (const path of pages) {
       await page.goto(path);
@@ -500,12 +498,9 @@ test.describe("25. One type system", () => {
       );
     }
     for (const key of ["title", "kicker", "lead", "section"]) {
-      // Welcome intentionally uses a smaller heading so first-install setup stays in view.
-      const comparable = key === "title" ? styles.slice(0, -1) : styles;
-      const seen = new Set(comparable.map((style) => style[key]).filter(Boolean));
+      const seen = new Set(styles.map((style) => style[key]).filter(Boolean));
       expect(seen.size, `${key}: ${[...seen].join(" | ")}`).toBe(1);
     }
-    expect(styles.at(-1).title).toMatch(/ (36|64)px 800 /);
     for (const style of styles) expect(style.families).toMatch(/^GCal Add Event (Mono,GCal Add Event )?Sans$/);
   });
 });

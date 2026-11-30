@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="../ui/form-controls.css" />
     <link rel="stylesheet" href="../ui/consistency.css" />
     <link rel="stylesheet" href="../ui/glass-tabs.css" />
+    <link rel="stylesheet" href="home.css" />
   </head>
   <body>
     <script src="../ui/app-nav.js"></script>
@@ -162,23 +163,29 @@
           <a href="../../site/privacy.html">How your data is handled</a>
         </p>
       </section>
-      <section id="overview-view" role="tabpanel" aria-labelledby="tab-overview">
+      <section id="overview-view" class="home" role="tabpanel" aria-labelledby="tab-overview">
         <section class="product-hero">
           <div class="product-heading">
-            <p class="product-label page-kicker">Chrome extension</p>
-            <h1 class="page-title">
-              <span class="product-wordmark">GCal Add</span> <em class="editorial-word accent">Event</em>
-            </h1>
-            <p class="product-free"><strong>No subscription required</strong></p>
+            <img class="home-logo" src="../../icons/logo.svg" alt="" width="72" height="72" />
+            <p class="product-label page-kicker">Chrome extension · Installed</p>
+            <h1 class="page-title">Welcome to<br /><span class="accent">GCal Add Event.</span></h1>
+            <p class="home-tagline">Highlight it. <span class="home-muted">It's on your calendar.</span></p>
+            <p class="page-lead">
+              Click, highlight, or screenshot any event, or drop a whole syllabus. It lands in Google Calendar, already
+              filled in.
+            </p>
+            <p class="product-free">Free · No subscription required</p>
             <div class="product-actions">
-              <a
-                href="../../site/downloads/gcal-add-event-extension.zip"
-                class="button primary"
-                data-local-download
-                download
-                >Download now</a
+              <a class="button primary" href="../import/import.html?practice=1">Try a practice event</a>
+              <a class="home-text-link" href="../settings/settings.html"
+                >Open Settings <span aria-hidden="true">›</span></a
               >
             </div>
+            <p class="home-note">
+              Events are read on this computer. Its on-device AI (2.3 GB) is downloading in the background, if this
+              computer can run it; until then the built-in reader reads captures. Turn it off in
+              <a href="../settings/settings.html">Settings</a>. Review before saving.
+            </p>
           </div>
           <div class="product-scene">
             <img
@@ -188,36 +195,50 @@
             />
           </div>
         </section>
-        <section class="capture-showcase" aria-labelledby="capture-title">
-          <div class="showcase-heading">
-            <h2 id="capture-title" class="section-title" tabindex="-1">Capture methods</h2>
+        <section class="home-statement" aria-labelledby="statement-title">
+          <h2 id="statement-title" class="home-display reveal">
+            Plans are everywhere. <span class="home-muted">Your calendar should keep up.</span>
+          </h2>
+        </section>
+        <section class="home-band" aria-labelledby="features-title">
+          <div class="home-head reveal">
+            <p class="home-eyebrow">What it does</p>
+            <h2 id="features-title" class="home-display">Every way in.<br />One filled-in event.</h2>
+          </div>
+          <ul class="home-tiles home-features reveal">
+            <li class="tile">
+              <p class="tile-kicker">Capture</p>
+              <h3>From anywhere.</h3>
+              <p>
+                Highlight event text, drag a box around a flyer, or import an image, PDF, text, or calendar (.ics) file.
+              </p>
+            </li>
+            <li class="tile">
+              <p class="tile-kicker">Read</p>
+              <h3>The details, found.</h3>
+              <p>The title, date, time, and place, even when one post lists several events.</p>
+            </li>
+            <li class="tile">
+              <p class="tile-kicker">Review</p>
+              <h3>You check first.</h3>
+              <p>Every detail opens in an editable card. Nothing goes on your calendar until you add it.</p>
+            </li>
+            <li class="tile">
+              <p class="tile-kicker">Save</p>
+              <h3>Straight to Google Calendar.</h3>
+              <p>Open a filled-in event to save, or connect Calendar to add it in one click, with Undo.</p>
+            </li>
+          </ul>
+        </section>
+        <section class="capture-showcase home-section" aria-labelledby="capture-title">
+          <div class="home-head reveal">
+            <p class="home-eyebrow">See it in action</p>
+            <h2 id="capture-title" class="home-display" tabindex="-1">Watch it<br />fill itself in.</h2>
           </div>
           <div class="capture-modes" role="group" aria-label="Capture examples">
             <button type="button" data-demo="image" aria-pressed="true">Image</button>
             <button type="button" data-demo="highlight" aria-pressed="false">Highlight</button>
             <button type="button" data-demo="click" aria-pressed="false">Screenshot</button>
-          </div>
-          <div class="capture-paths" aria-label="What happens after a capture">
-            <details>
-              <summary>
-                <span>Check it in the card</span><span class="disclosure-symbol" aria-hidden="true"></span>
-              </summary>
-              <p>
-                Right-click highlighted text and choose Add highlighted text to Google Calendar, or choose Add a
-                screenshot to Google Calendar. The card shows what was found; check it, then add.
-              </p>
-            </details>
-            <details>
-              <summary><span>Skip the card</span><span class="disclosure-symbol" aria-hidden="true"></span></summary>
-              <p>
-                In Settings, After a capture can open a filled-in Google Calendar tab right away (press Save there), or,
-                with Google Calendar connected, save it straight to your calendar with Undo.
-              </p>
-              <p>
-                No time means all-day. A start time without an end defaults to one hour. Without an event name and a
-                valid date, a short note says so instead.
-              </p>
-            </details>
           </div>
           <figure
             class="capture-demo"
@@ -264,24 +285,50 @@
             ><button id="play-previews" class="button ghost" type="button">Watch demo</button
             ><span id="demo-position">01 / 03</span>
           </div>
-          <button class="product-link" type="button" data-open-page="support">
-            Find answers <span aria-hidden="true">&#8599;</span>
-          </button>
         </section>
-        <section class="account-overview" aria-labelledby="account-overview-title">
-          <div class="showcase-heading">
-            <h2 id="account-overview-title" class="section-title">Your account</h2>
+        <section class="home-band" aria-labelledby="setup-title">
+          <div class="home-head reveal">
+            <p class="home-eyebrow">Get started</p>
+            <h2 id="setup-title" class="home-display">You're in.<br />Here's how to start.</h2>
           </div>
-          <div class="account-overview-links">
-            <button type="button" data-account-entry>
-              <strong>Personal dashboard</strong><span aria-hidden="true">&#8599;</span>
-            </button>
-            <a href="../settings/settings.html#privacy"
-              ><strong>Privacy &amp; Data</strong><span aria-hidden="true">&#8599;</span></a
-            >
-            <button type="button" data-open-page="support">
-              <strong>Support</strong><span aria-hidden="true">&#8599;</span>
-            </button>
+          <ol class="home-tiles home-steps reveal">
+            <li class="tile">
+              <span class="step-number" aria-hidden="true">1</span>
+              <h3>Pin the extension</h3>
+              <p>
+                Open Chrome's Extensions menu (the puzzle piece beside the address bar), then click the pin next to GCal
+                Add Event.
+              </p>
+            </li>
+            <li class="tile">
+              <span class="step-number" aria-hidden="true">2</span>
+              <h3>Choose a capture</h3>
+              <p>
+                Highlight event text and right-click it, or right-click a page and choose Screenshot. You can also
+                import an image or text from the toolbar.
+              </p>
+              <div class="shortcut">
+                <p>Shortcut: <kbd id="capture-shortcut">Not set</kbd></p>
+                <button id="configure-shortcut" class="text-link" type="button" hidden>Set shortcut</button>
+              </div>
+            </li>
+            <li class="tile">
+              <span class="step-number" aria-hidden="true">3</span>
+              <h3>Review and add</h3>
+              <p>
+                Check the title, date, and time in the card. By default, Add opens Google Calendar; press Save there. In
+                Settings you can connect Calendar to save straight away, or skip the card (After a capture).
+              </p>
+            </li>
+          </ol>
+          <h3 id="practice-title" class="home-practice-title reveal">Your practice event</h3>
+          <div class="tile practice reveal" role="group" aria-labelledby="practice-title">
+            <pre id="practice-text"></pre>
+            <div class="practice-actions">
+              <a class="button primary" href="../import/import.html?practice=1">Open practice text</a>
+              <button id="copy-practice" class="button ghost" type="button">Copy event text</button>
+            </div>
+            <p id="copy-status" class="muted" role="status"></p>
           </div>
         </section>
       </section>
@@ -450,12 +497,6 @@
             <p class="metric-label">Your top category</p>
             <strong id="top-category">—</strong><span>Last 30 days</span>
           </div>
-          <div class="goal">
-            <p class="metric-label">Your weekly goal</p>
-            <strong id="goal-value">0 / 5</strong
-            ><progress id="goal-progress" max="5" value="0" aria-label="Weekly goal progress"></progress
-            ><span id="goal-note"></span>
-          </div>
         </section>
         <section id="planner-view" class="planner" role="tabpanel" aria-labelledby="tab-planner" hidden>
           <div class="section-head">
@@ -579,7 +620,6 @@
       <form id="profile-form">
         <h2 id="profile-title">Make it yours</h2>
         <label>Display name<input id="profile-name" maxlength="40" autocomplete="given-name" /></label
-        ><label>Weekly event goal<input id="profile-goal" type="number" min="1" max="100" step="1" required /></label
         ><label>Default category<select id="profile-category"></select></label>
         <p class="muted small">Saved in this Chrome profile.</p>
         <button id="delete-account" class="link-button danger" type="button">Delete my account</button>
@@ -610,6 +650,8 @@
     <script src="../lib/calendar-url.js"></script>
     <script src="feature-demo.js"></script>
     <script src="../../site/download-flow.js"></script>
+    <script src="../lib/practice-event.js"></script>
+    <script src="home-start.js"></script>
     <script src="personal.js"></script>
     <script src="home-cta.js"></script>
     <script src="recap.js"></script>

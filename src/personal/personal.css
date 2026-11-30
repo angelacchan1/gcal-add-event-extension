@@ -123,7 +123,7 @@ main {
 }
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   background: var(--surface);
   color: var(--text);
   border-top: 1px solid var(--hairline-strong);
@@ -155,9 +155,6 @@ main {
 }
 .metrics > div:nth-child(3) strong {
   color: var(--text);
-}
-.metrics > div:nth-child(4) strong {
-  color: light-dark(#b06000, #fdd663);
 }
 .metrics span {
   color: var(--text-muted);
@@ -536,6 +533,9 @@ select {
   }
   .metrics > div {
     border-bottom: 1px solid var(--hairline-strong);
+  }
+  .metrics > div:last-child {
+    grid-column: 1 / -1;
   }
   .activity-layout {
     grid-template-columns: minmax(0, 1fr);

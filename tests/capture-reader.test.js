@@ -22,6 +22,7 @@ function load({ available = true, plan = null, fail = false, duration = 60 } = {
     dateParser: require("../src/lib/date-parser.js"),
     eventParser: require("../src/lib/event-parser.js"),
     localePreferences: require("../src/lib/locale-preferences.js"),
+    readerVote: require("../src/lib/reader-vote.js"),
   };
   const chrome = {
     runtime: {
@@ -46,11 +47,22 @@ test("Gemini is the extraction source even when a local-only legacy option is su
 });
 test("a provider failure never substitutes a locally parsed event", async () => {
   const { actions } = load({ fail: true });
-  await assert.rejects(actions.parseText("Team meeting April 22 2027 at 2 PM"), /503/);
+  await assert.rejects(actions.parseText("Team meeting April 22 2027 at 2 PM in Room 4"), /503/);
 });
 test("Gemini clarification stops extraction instead of guessing locally", async () => {
   const { actions } = load({ plan: { summary: "", questions: ["Which year?"], events: [] } });
-  await assert.rejects(actions.parseText("Team meeting April 22 at 2 PM"), /Which year/);
+  await assert.rejects(actions.parseText("Team meeting April 22 at 2 PM in Room 4"), /Which year/);
+});
+test("short text the built-in reader fully explains skips Gemini", async () => {
+  const { actions, sent } = load({ plan: PLAN });
+  const [event] = await actions.parseText("Math lecture Oct 25 2027 9-10AM");
+  assert.deepEqual(
+    [event.title, event.date, event.startTime, event.endTime],
+    ["Math lecture", "2027-10-25", "09:00", "10:00"]
+  );
+  assert.equal(event.aiExtracted, undefined);
+  assert.equal(sent.includes("AI_AVAILABLE"), false);
+  assert.equal(sent.includes("AI_EXTRACT"), false);
 });
 test("an incomplete Gemini event cannot be silently dropped", async () => {
   const { actions } = load({ plan: { ...PLAN, events: [EVENT, { title: "", date: "" }] } });

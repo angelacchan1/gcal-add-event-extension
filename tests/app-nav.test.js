@@ -11,7 +11,6 @@ const EXTENSION_PAGES = [
   "src/import/import.html",
   "src/settings/settings.html",
   "src/dashboard/dashboard.html",
-  "src/welcome/welcome.html",
   "src/workspace/workspace.html",
 ];
 

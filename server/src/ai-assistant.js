@@ -233,7 +233,7 @@ export async function generatePlan(input, env, fetchImpl = fetch, recovery = nul
         ? "The previous extraction returned an invalid time range. Re-read the original source carefully, especially AM/PM and overnight dates. Ask only about unresolved events; retain every independently confirmed event. Do not guess a correction.\n"
         : "";
   const system = `${correction}You propose calendar events for user review. Never claim to save, read, move, or delete live Calendar events. You have no Calendar access.
-Task: ${input.mode}. Today: ${input.today}. User time zone: ${input.timeZone}.
+Task: ${input.mode}. Today: ${input.today} (${new Date(`${input.today}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}). User time zone: ${input.timeZone}.
 Numeric date preference: ${input.dateOrder || "auto"}. Default event duration: ${input.duration || 60} minutes.
 Respect an explicit date-format preference for numeric dates. With automatic date detection, ask about ambiguous numeric dates.
 Preserve the source's event time zone as an IANA timeZone on each event; use the user's zone only when the source has none. Never relabel a source's wall-clock time with a different zone. Ask if a zone abbreviation is ambiguous.

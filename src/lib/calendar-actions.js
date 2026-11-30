@@ -607,7 +607,21 @@
   }
 
   /**
+   * The built-in reader's events for short, plain text it fully explains ("math lecture monday 9-10AM"),
+   * or null. Such text skips the AI: it's slower there and can only add mistakes.
+   * @param {string} text
+   */
+  async function readSimpleText(text) {
+    const { readerVote } = global.SnapCal;
+    if (!readerVote || String(text ?? "").length > 200) return null;
+    const { locale } = await calendarStatus();
+    const builtin = readBuiltIn(String(text), locale);
+    return readerVote.builtinIsEnough(text, builtin) ? withDefaultLength(builtin, locale) : null;
+  }
+
+  /**
    * The events in selected text or media, read by the best reader available:
+   *  0. The built-in reader alone, for short, plain text it fully explains (readSimpleText).
    *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit.
    *  2. Otherwise on this computer: the on-device AI checked by the built-in reader, when it's turned on
    *     and downloaded in Settings, or else the built-in reader alone. Images are read with OCR first.
@@ -616,6 +630,8 @@
    * @param {{ media?: { mimeType: string, data: string } }} [options] Selected image or PDF data.
    */
   async function parseText(text, options = {}) {
+    const simple = options.media ? null : await readSimpleText(text);
+    if (simple) return simple;
     if (await geminiAvailable()) return (await readWithGemini(text, options)).events;
     return (await readOnThisComputer(text, options)).events;
   }

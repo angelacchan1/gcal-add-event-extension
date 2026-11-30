@@ -253,7 +253,33 @@
     return { events, usedAi: true };
   }
 
-  const api = { combine, pairEvents, vote };
+  /** Words that only say when: weekdays, months, "tomorrow", "at", "9am", "4th"… */
+  const WHEN_WORD =
+    /^(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday|jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december|today|tonight|tomorrow|tmrw|tmr|noon|midnight|morning|afternoon|evening|this|next|at|on|from|to|until|till|the|of|am|pm|a|p|\d{1,4}(?:st|nd|rd|th|am|pm|a|p)?)$/;
+  /** Title words that mean the built-in reader may have folded a place or a guest into the name. */
+  const ROOM_WORD = /^(?:at|in|with)$/;
+
+  /**
+   * Whether the built-in reader fully explains the text, so the on-device AI has nothing to add: short,
+   * one line, one timed event with no warnings, and every word is the title or says when. "math lecture
+   * monday 9-10AM" is; "team sync dec 4 2-3pm in room 201" isn't (the AI may find the room).
+   * @param {string} text
+   * @param {any[]} builtin the built-in reader's events
+   */
+  function builtinIsEnough(text, builtin) {
+    const source = String(text ?? "").trim();
+    if (!source || source.length > 120 || /\n/.test(source) || builtin.length !== 1) return false;
+    const [event] = builtin;
+    if (!event.date || !event.startTime || event.allDay || event.repeat || event.checks?.length) return false;
+    const title = comparable(event.title).split(" ").filter(Boolean);
+    if (!title.length || title.length > 6 || title.some((word) => ROOM_WORD.test(word))) return false;
+    const named = new Set(title);
+    return comparable(source)
+      .split(" ")
+      .every((word) => !word || named.has(word) || WHEN_WORD.test(word));
+  }
+
+  const api = { combine, pairEvents, vote, builtinIsEnough };
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).readerVote = api;
 })(globalThis);

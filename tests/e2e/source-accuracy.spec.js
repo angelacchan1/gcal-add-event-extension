@@ -16,7 +16,7 @@ async function source(page, events, syllabus = false) {
       message.type === "AI_EXTRACT" ? { ok: true, plan: { summary: "", questions: [], events } } : original(message);
   }, events);
   await page.locator(syllabus ? "#tab-syllabus" : "#tab-text").click();
-  await page.locator(syllabus ? "#syllabus-text" : "#text-input").fill("Class April 6, 2027 2pm");
+  await page.locator(syllabus ? "#syllabus-text" : "#text-input").fill("Class April 6, 2027 2pm in Room 4");
   await page.getByRole("button", { name: "Extract details", exact: true }).click();
 }
 test("syllabus edits update the list and subsequent export", async ({ page }) => {

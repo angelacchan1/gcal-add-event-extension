@@ -1,0 +1,322 @@
+/*
+ * Home (the Overview tab), in the public website's style (site/home.css): centered headlines in huge, tight
+ * type, one idea per screen, a light gray band behind groups of white tiles, and sections that rise in as you
+ * scroll. The extension's own tokens keep it right in light and dark. Loaded after the product styles it
+ * overrides (home-glass.css, personal.css), so its rules are scoped to #overview-view.
+ */
+#overview-view {
+  --home-width: min(1080px, calc(100% - 32px));
+  --home-band: light-dark(#f5f5f7, #0b0b0c);
+  --home-tile: light-dark(#ffffff, #161617);
+  --home-muted: light-dark(#6e6e73, #86868b);
+  --home-ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --home-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: light-dark(#fbfbfd, #000000);
+}
+
+/* ---------- Hero ---------- */
+#overview-view .product-hero {
+  padding: 96px 16px 0;
+  background: transparent;
+  text-align: center;
+}
+#overview-view .product-heading {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: var(--home-width);
+  max-width: none;
+  margin: 0 auto;
+}
+#overview-view .product-label {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--home-muted);
+}
+#overview-view .home-logo {
+  display: block;
+  margin-bottom: 4px;
+}
+#overview-view .product-heading h1 {
+  margin: 0;
+}
+/* The website's headline, now the tagline under the name. */
+#overview-view .home-tagline {
+  margin: 4px 0 0;
+  font: 750 clamp(26px, 3.4vw, 40px) / 1.1 var(--type-font, var(--font));
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+#overview-view .page-lead {
+  max-width: 34em;
+  margin: 0;
+  color: var(--text-secondary);
+}
+#overview-view .product-free {
+  justify-content: center;
+  margin: 0;
+  font-size: 14px;
+  color: var(--home-muted);
+}
+/* The rules either side of this line belonged to the old layout. */
+#overview-view .product-free::before,
+#overview-view .product-free::after {
+  content: none;
+}
+#overview-view .product-actions {
+  justify-content: center;
+  align-items: center;
+  gap: 14px 20px;
+  margin-top: 6px;
+}
+#overview-view .product-actions .button.primary {
+  transition: transform 220ms var(--home-spring);
+}
+#overview-view .product-actions .button.primary:hover {
+  transform: scale(1.04);
+}
+#overview-view .product-actions .button.primary:active {
+  transform: scale(0.97);
+}
+#overview-view .home-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+#overview-view .home-text-link:hover {
+  text-decoration: underline;
+}
+#overview-view .home-note {
+  max-width: 46em;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--home-muted);
+}
+#overview-view .home-note a {
+  color: var(--brand-text);
+}
+#overview-view .product-scene {
+  width: var(--home-width);
+  max-width: none;
+  margin: 56px auto 0;
+}
+
+/* ---------- One idea per screen ---------- */
+#overview-view .home-display {
+  margin: 0;
+  font: 750 clamp(40px, 6vw, 80px) / 1.02 var(--type-font, var(--font));
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+}
+#overview-view .home-statement {
+  display: grid;
+  place-items: center;
+  min-height: 70vh;
+  padding: 120px 16px;
+  text-align: center;
+}
+#overview-view .home-statement .home-display {
+  max-width: 13em;
+  font-size: clamp(40px, 7.4vw, 96px);
+}
+#overview-view .home-muted {
+  color: var(--home-muted);
+}
+#overview-view .home-head {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-bottom: 48px;
+  text-align: center;
+}
+#overview-view .home-eyebrow {
+  margin: 0;
+  font-weight: 600;
+  color: var(--home-muted);
+}
+
+/* ---------- Bands of tiles ---------- */
+#overview-view .home-band {
+  padding: 96px 16px 120px;
+  background: var(--home-band);
+}
+#overview-view .home-section {
+  width: auto;
+  margin: 0;
+  padding: 120px 16px;
+  background: transparent;
+  text-align: center;
+}
+#overview-view .home-tiles {
+  display: grid;
+  gap: 16px;
+  width: var(--home-width);
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+#overview-view .home-features {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#overview-view .home-steps {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#overview-view .tile {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 28px;
+  border-radius: 28px;
+  background: var(--home-tile);
+  transition:
+    transform 400ms var(--home-spring),
+    box-shadow 400ms;
+}
+#overview-view .home-tiles .tile:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 30px 80px -40px light-dark(#00000059, #000000e6);
+}
+#overview-view .tile h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+#overview-view .tile p {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#overview-view .tile .tile-kicker {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--home-muted);
+}
+
+/* ---------- The demo ---------- */
+#overview-view .capture-showcase h2 {
+  margin: 0;
+}
+
+/* ---------- Get started ---------- */
+#overview-view .step-number {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--text);
+  color: light-dark(#ffffff, #000000);
+  font-weight: 750;
+}
+#overview-view .shortcut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+#overview-view .shortcut kbd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#overview-view .shortcut button {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--brand-text);
+  font: inherit;
+  cursor: pointer;
+}
+#overview-view .home-practice-title {
+  width: var(--home-width);
+  margin: 48px auto 16px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+#overview-view .practice {
+  width: var(--home-width);
+  margin: 0 auto;
+  gap: 16px;
+}
+#overview-view .practice pre {
+  margin: 0;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--home-band);
+  color: var(--text);
+  font: 500 15px / 1.7 var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#overview-view .practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ---------- Motion (home-start.js adds .home-motion unless reduced motion is on) ---------- */
+html.home-motion #overview-view .product-heading {
+  animation: home-hero-in 1100ms var(--home-ease) both;
+}
+@keyframes home-hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+    filter: blur(6px);
+  }
+}
+html.home-motion #overview-view .reveal {
+  opacity: 0;
+  transform: translateY(48px);
+  transition:
+    opacity 900ms var(--home-ease),
+    transform 1000ms var(--home-ease);
+}
+html.home-motion #overview-view .reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 900px) {
+  #overview-view .product-hero {
+    padding-top: 56px;
+  }
+  #overview-view :is(.home-features, .home-steps) {
+    grid-template-columns: 1fr;
+  }
+  #overview-view .home-statement {
+    min-height: 0;
+    padding: 96px 16px;
+  }
+  #overview-view :is(.home-band, .home-section) {
+    padding: 72px 16px 88px;
+  }
+  #overview-view .tile {
+    padding: 22px;
+    border-radius: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #overview-view .tile {
+    transition: none;
+  }
+  #overview-view .home-tiles .tile:hover {
+    transform: none;
+  }
+}

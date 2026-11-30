@@ -93,7 +93,7 @@ test("an AI date the built-in reader disagrees with is flagged on the card", asy
 test("a missing AI end gets the labeled one-hour default", async () => {
   const reading = ai({ title: "Guest lecture", date: "2027-10-19", startTime: "16:30" });
   const { actions } = load({ mode: "standard", plans: [{ events: [reading], questions: [] }] });
-  const [event] = await actions.parseText("Guest lecture Tuesday, October 19, 2027 at 4:30 PM");
+  const [event] = await actions.parseText("Guest lecture Tuesday, October 19, 2027 at 4:30 PM in Hall B");
   assert.equal(event.endTime, "17:30");
   assert.ok(event.checks.some((check) => /one-hour default/.test(check.message)));
 });
@@ -146,4 +146,16 @@ test("a PDF without Gemini asks for its text instead", async () => {
     actions.parseText("", { media: { mimeType: "application/pdf", data: "aGVsbG8=" } }),
     /paste it instead/
   );
+});
+
+test("short text the built-in reader fully explains skips the on-device AI", async () => {
+  const reading = ai({ title: "math lecture monday 9-10AM", date: "2027-10-24", startTime: "09:00" });
+  const { actions, types } = load({ mode: "standard", plans: [{ events: [reading], questions: [] }] });
+  const [event] = await actions.parseText("Math lecture Oct 25 2027 9-10AM");
+  assert.deepEqual(
+    [event.title, event.date, event.startTime, event.endTime],
+    ["Math lecture", "2027-10-25", "09:00", "10:00"]
+  );
+  assert.equal(event.aiExtracted, undefined);
+  assert.equal(types().includes("LOCAL_AI_EXTRACT"), false);
 });

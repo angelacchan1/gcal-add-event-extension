@@ -4,7 +4,6 @@ for (const path of [
   "/src/import/import.html",
   "/src/workspace/workspace.html",
   "/src/settings/settings.html",
-  "/src/welcome/welcome.html",
   "/src/dashboard/dashboard.html",
   "/src/dashboard/operations.html",
 ]) {

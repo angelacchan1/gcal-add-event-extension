@@ -16,6 +16,6 @@ test("the instructions name the capture's date, time zone, and preferences", () 
     dateOrder: "day-first",
     duration: 30,
   });
-  assert.match(text, /Task: extract\. Today: 2026-10-04\. User time zone: America\/New_York\./);
+  assert.match(text, /Task: extract\. Today: 2026-10-04 \(Sunday\)\. User time zone: America\/New_York\./);
   assert.match(text, /Numeric date preference: day-first\. Default event duration: 30 minutes\./);
 });

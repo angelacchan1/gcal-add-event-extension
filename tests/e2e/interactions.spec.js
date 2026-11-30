@@ -1,6 +1,7 @@
 const { test, expect, noOverflow, signIn } = require("./fixtures");
 
-for (const path of ["/src/personal/personal.html#overview", "/site/index.html"]) {
+// Only the website offers the download; Home is seen by people who already have the extension.
+for (const path of ["/site/index.html"]) {
   test(`Download now preserves file download and opens installation guide on ${path}`, async ({ page }) => {
     await page.goto(path);
     const button = page.getByRole("link", { name: "Download now", exact: true });
@@ -111,15 +112,15 @@ test("progress pill updates stages, completes, and shows asynchronous action fai
   await expect(page.locator("#snapcal-progress").getByRole("button", { name: "Retry" })).toBeEnabled();
 });
 
-test("packaged Home offers installation instructions when its own ZIP is absent", async ({ page }) => {
-  await page.route("**/site/downloads/*.zip", (route) => route.fulfill({ status: 404, body: "Missing" }));
+test("Home offers next steps, not a download, since you already have the extension", async ({ page }) => {
   await page.goto("/src/personal/personal.html#overview");
-  const guideLink = page.getByRole("link", { name: "Installation guide", exact: true });
-  await expect(guideLink).toBeVisible();
-  await guideLink.click();
-  await expect(page.locator(".download-guide-status")).toContainText("already using the extension");
-  await expect(page.getByRole("link", { name: "Download again", exact: true })).toBeHidden();
-  await expect(page).toHaveURL(/#overview$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/GCal Add Event/);
+  await expect(page.getByRole("link", { name: /Download/ })).toHaveCount(0);
+  await expect(page.locator("#overview-view").getByRole("link", { name: "Try a practice event" })).toBeVisible();
+  await expect(page.locator(".product-actions").getByRole("link", { name: /Open Settings/ })).toHaveAttribute(
+    "href",
+    /settings\.html$/
+  );
 });
 
 test("detail reveals and calendar placement respect motion preferences", async ({ page }) => {

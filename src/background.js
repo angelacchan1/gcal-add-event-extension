@@ -285,7 +285,7 @@ function openDashboard() {
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     reportUsage(false);
-    chrome.tabs.create({ url: chrome.runtime.getURL("src/welcome/welcome.html") }).catch(() => {});
+    chrome.tabs.create({ url: chrome.runtime.getURL("src/personal/personal.html#overview") }).catch(() => {});
   }
 
   // Older versions kept titles, sites, and times in analytics, and readable words in learned
