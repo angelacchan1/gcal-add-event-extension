@@ -30,7 +30,7 @@
   const HOME = url("src/personal/personal.html#overview");
   const PAGES = Object.freeze([
     { id: "add", label: "Add event", href: url("src/import/import.html") },
-    { id: "dashboard", label: "My dashboard", href: url("src/personal/personal.html#planner") },
+    { id: "dashboard", label: "Dashboard", href: url("src/personal/personal.html#planner") },
     { id: "saved", label: "Drafts & History", href: url("src/workspace/workspace.html") },
     { id: "settings", label: "Settings", href: url("src/settings/settings.html") },
     { id: "support", label: "Support", href: url("src/personal/personal.html#support") },
@@ -252,7 +252,7 @@
       make("div", { className: "app-nav-account" }),
       menuButton,
     ]);
-    nav.append(make("div", { className: "app-nav-inner" }, [brand, links, tools]));
+    nav.append(make("div", { className: "app-nav-inner page-container" }, [brand, links, tools]));
     return nav;
   }
 
@@ -742,6 +742,8 @@
       }
     });
     syncAccount(nav);
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountFooter, { once: true });
+    else mountFooter();
     global.addEventListener("hashchange", () => highlight(nav));
     global.chrome.storage?.onChanged?.addListener((changes, area) => {
       if ((area === "session" && changes[SESSION_KEY]) || (area === "local" && changes.rememberedGoogleSession))
@@ -763,6 +765,73 @@
       if (palette?.dialog.open) palette.dialog.close();
       else openPalette();
     });
+  }
+
+  /**
+   * The footer every page shares (design_handoff "Footer"): the brand, a few links, and the privacy line, in the
+   * same container as the bar. A page that draws its own (marked .page-footer) keeps it.
+   */
+  /**
+   * The footer on every page: Product, Help, and About & privacy, then the copyright and a way back up.
+   * Paths go through url(), so the links work from any page (src/*, and site/privacy.html in the extension).
+   */
+  function buildFooter() {
+    const REPO = "https://github.com/angelacchan1/gcal-add-event-extension";
+    const outside = (href, label) => make("a", { href, target: "_blank", rel: "noopener" }, [label]);
+    const group = (id, title, links) =>
+      make("nav", { className: "page-footer-group", "aria-labelledby": id }, [
+        make("h2", { id }, [title]),
+        make(
+          "ul",
+          {},
+          links.map((link) => make("li", {}, [link]))
+        ),
+      ]);
+    const inside = (path, label) => make("a", { href: url(path) }, [label]);
+    const top = make("a", { className: "page-footer-top", href: "#" }, [
+      "Back to top ",
+      make("span", { "aria-hidden": "true" }, ["↑"]),
+    ]);
+    top.addEventListener("click", (event) => {
+      event.preventDefault();
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      global.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
+    });
+    return make("footer", { className: "page-footer" }, [
+      make("div", { className: "page-footer-inner page-container" }, [
+        make("div", { className: "page-footer-groups" }, [
+          group("footer-product", "Product", [
+            inside("src/personal/personal.html#overview", "Home"),
+            inside("src/import/import.html", "Add event"),
+            inside("src/personal/personal.html#planner", "My dashboard"),
+            outside("https://calendar.google.com/", "Google Calendar"),
+          ]),
+          group("footer-help", "Help", [
+            inside("src/personal/personal.html#support", "Support & FAQs"),
+            inside("src/settings/settings.html", "Settings"),
+            outside(`${REPO}/issues`, "Report an issue"),
+          ]),
+          group("footer-about", "About & privacy", [
+            inside("src/personal/personal.html#about", "About the extension"),
+            inside("site/privacy.html", "Privacy policy"),
+            inside("src/workspace/workspace.html", "Drafts & History"),
+            outside(REPO, "Source code"),
+          ]),
+        ]),
+        make("div", { className: "page-footer-bottom" }, [
+          make("span", {}, [`© ${new Date().getFullYear()} GCal Add Event · Not affiliated with Google`]),
+          top,
+        ]),
+      ]),
+    ]);
+  }
+  function mountFooter() {
+    if (document.querySelector(".page-footer") || !document.querySelector(".page-container")) return;
+    const footer = buildFooter();
+    // Before the page's dialogs and scripts, right after its content.
+    const main = document.querySelector("body > main");
+    if (main) main.after(footer);
+    else document.body.append(footer);
   }
 
   /** Re-marks the current page after a page changes its address itself (history.pushState fires no event). */

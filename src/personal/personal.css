@@ -507,7 +507,7 @@ select {
     padding: 16px;
     gap: 12px;
   }
-  nav {
+  .topbar nav {
     display: flex;
     order: 3;
     width: 100%;
@@ -1805,10 +1805,10 @@ body[data-account="public"] #workspace-view {
   .mobile-menu {
     display: inline-flex;
   }
-  .product-tabs {
+  .topbar .product-tabs {
     display: none;
   }
-  .product-tabs.menu-open {
+  .topbar .product-tabs.menu-open {
     display: flex;
     flex-wrap: wrap;
     width: 100%;

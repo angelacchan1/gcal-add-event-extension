@@ -18,25 +18,30 @@
     <link rel="stylesheet" href="../ui/glass-tabs.css" />
     <link rel="stylesheet" href="../ui/form-controls.css" />
     <link rel="stylesheet" href="../ui/consistency.css" />
+    <link rel="stylesheet" href="../ui/page-shell.css" />
+    <link rel="stylesheet" href="workspace-shell.css" />
   </head>
-  <body class="ui">
+  <body class="ui shell">
     <script src="../ui/app-nav.js"></script>
     <script src="../ui/interaction-motion.js"></script>
     <script src="../ui/experience-refinements.js"></script>
-    <main class="ui-main">
-      <header class="hero">
-        <p class="kicker page-kicker">On this device</p>
-        <h1 class="page-title">
-          Drafts
-          <span class="accent">&amp; History.</span>
-        </h1>
-        <p class="lead page-lead">
-          Drafts you haven't finished, what you've saved, and what this extension keeps on your computer.
-        </p>
-        <div class="hero-actions"><a class="button primary" href="../import/import.html">Add event</a></div>
+    <main class="ui-main page-container">
+      <header class="page-header has-tabs hero">
+        <div class="page-header-copy">
+          <p class="page-eyebrow">On this device</p>
+          <h1 class="page-title">Drafts <span class="accent">&amp; History.</span></h1>
+          <p class="page-lead">
+            Drafts you haven't finished, what you've saved, and what this extension keeps on your computer.
+          </p>
+        </div>
+        <div class="page-header-actions hero-actions">
+          <a class="button primary" href="../import/import.html">Add event</a>
+        </div>
       </header>
-      <nav class="section-nav glass-tabs" aria-label="Drafts &amp; History sections">
-        <a href="#drafts">Drafts</a><a href="#batches">Batches</a><a href="#receipts">Save History</a>
+      <nav class="sh-tabs section-nav" aria-label="Drafts &amp; History sections">
+        <a href="#drafts">Drafts <span class="sh-count" data-count="draft-list"></span></a
+        ><a href="#batches">Batches <span class="sh-count" data-count="batch-list"></span></a
+        ><a href="#receipts">Save history <span class="sh-count" data-count="receipt-list"></span></a>
       </nav>
       <p id="status" class="notice-line" role="status" aria-live="polite">Loading saved work…</p>
       <p id="error" class="notice-line error" role="alert" hidden></p>

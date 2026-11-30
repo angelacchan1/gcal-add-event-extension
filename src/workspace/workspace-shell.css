@@ -1,0 +1,108 @@
+/*
+ * P3 · Drafts & History on the shared page shell (src/ui/page-shell.css): underline tabs with counts, one
+ * filter row, and list cards.
+ */
+body.shell main.ui-main {
+  width: 100%;
+  max-width: var(--sh-max);
+  min-height: 0;
+  margin-inline: auto;
+  padding-block: 0;
+}
+body.shell .page-header.hero {
+  margin: 0;
+  text-align: left;
+}
+body.shell .section-nav.sh-tabs {
+  position: static;
+  width: auto;
+  margin: 0 0 24px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body.shell .saved-work-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: end;
+  gap: 12px;
+  margin: 0 0 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+body.shell .saved-work-tools label {
+  display: grid;
+  gap: 6px;
+  color: var(--sh-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+body.shell .saved-work-tools :is(input, select) {
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--sh-input);
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--sh-text);
+  font: 400 15px / 1 var(--type-font);
+}
+/* Room for the dropdown arrow (src/ui/form-controls.css). */
+body.shell .saved-work-tools select {
+  padding-right: 36px;
+}
+body.shell .saved-work-tools .list-layout-options {
+  height: 44px;
+  box-sizing: border-box;
+  align-items: center;
+  border-radius: 12px;
+}
+body.shell .saved-work-tools .list-layout-options > button {
+  min-height: 34px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+body.shell .saved-work-tools :is(.button, .list-result-summary) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+body.shell .list-result-summary:empty {
+  display: none;
+}
+body.shell .group {
+  margin: 0 0 48px;
+}
+body.shell .group .section-title {
+  margin: 0;
+  color: var(--sh-text);
+  font: 700 22px / 1.25 var(--type-font) !important;
+  letter-spacing: -0.02em !important;
+}
+body.shell .group-note {
+  max-width: 640px;
+  margin: 6px 0 16px;
+  color: var(--sh-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body.shell .group > .card {
+  padding: 8px 24px;
+  border: 1px solid var(--sh-line);
+  border-radius: 16px;
+  background: var(--sh-card);
+  box-shadow: none;
+}
+body.shell .group > .card > * + * {
+  border-top: 1px solid var(--sh-line);
+}
+body.shell .notice-line {
+  margin: 0 0 16px;
+  color: var(--sh-muted);
+  font-size: 13px;
+}
+@media (max-width: 860px) {
+  body.shell .saved-work-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

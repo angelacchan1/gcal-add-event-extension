@@ -1,0 +1,728 @@
+/*
+ * The page shell every full-tab page shares (design_handoff/README.md, "Page shell & margin system"):
+ * Home, Add event, My dashboard, Drafts & History, Settings, Support, and About.
+ *
+ *  - One container (.page-container): max-width 1296px, 48px side padding, so a 1200px column. The top bar,
+ *    the page header, the page content, and the footer all sit in it, so every page starts at the same left edge.
+ *  - One page header (.page-header): eyebrow, 56px title, 18px lead; actions on the right.
+ *  - 8-point spacing: cards have 24px padding and 24px gaps; 72–96px between sections; 96px above the footer.
+ *
+ * Loaded last on each page, after the older layers it replaces. Colors follow the theme (light-dark()), so the
+ * Appearance setting keeps working; the dark values are the design's.
+ */
+:root {
+  --sh-page: light-dark(#f7f8fa, #0e1015);
+  --sh-canvas: light-dark(#eef0f3, #07080b);
+  --sh-card: light-dark(#ffffff, #161a21);
+  --sh-raised: light-dark(#f1f3f6, #1c2129);
+  --sh-selected: light-dark(#e8eef9, #232a35);
+  --sh-selected-strong: light-dark(#dde6f6, #2a3140);
+  --sh-line: light-dark(#e3e6eb, #232831);
+  --sh-input: light-dark(#d6dae0, #2a303b);
+  --sh-strong: light-dark(#c5cad2, #2f3643);
+  --sh-dashed: light-dark(#c5cad2, #343b47);
+  --sh-text: light-dark(#1f2328, #e8eaed);
+  --sh-text-2: light-dark(#3c4043, #bdc1c6);
+  --sh-muted: light-dark(#5f6368, #9aa0a6);
+  --sh-placeholder: light-dark(#80868b, #7d838a);
+  --sh-accent: light-dark(#1a73e8, #8ab4f8);
+  --sh-accent-hover: light-dark(#1765cc, #aecbfa);
+  --sh-accent-ink: light-dark(#ffffff, #0b1a33);
+  --sh-accent-soft: light-dark(rgba(26, 115, 232, 0.08), rgba(138, 180, 248, 0.08));
+  --sh-accent-soft-2: light-dark(rgba(26, 115, 232, 0.12), rgba(138, 180, 248, 0.12));
+  /* The page or tab you're on: a light tint of the accent behind it. */
+  --sh-current: light-dark(#d3e3fd, #24304a);
+  --sh-current-ink: light-dark(#0b57d0, #c2d7fb);
+  --sh-green: light-dark(#188038, #81c995);
+  /* The theme's bundled mono (src/ui/theme.js); the design's JetBrains Mono isn't shipped. */
+  --sh-mono: "GCal Add Event Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --sh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sh-max: 1296px;
+  --sh-gutter: 48px;
+  --app-nav-height: 64px;
+}
+
+/* ---------- Page ---------- */
+/* One flat page color; the older layers' blue washes are replaced, so the !important is deliberate. */
+html,
+html body {
+  background: var(--sh-page) !important;
+  color: var(--sh-text);
+}
+body {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+body > main {
+  flex: 1 0 auto;
+}
+
+/* The one container. */
+.page-container {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--sh-max);
+  margin-inline: auto;
+  padding-inline: var(--sh-gutter);
+}
+@media (max-width: 720px) {
+  :root {
+    --sh-gutter: 20px;
+  }
+}
+
+a.sh-link,
+.sh-link {
+  color: var(--sh-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.sh-link:hover {
+  color: var(--sh-accent-hover);
+}
+
+/* ---------- Top bar ---------- */
+.app-nav,
+.app-palette {
+  --app-nav-ink: var(--sh-text);
+  --app-nav-muted: var(--sh-muted);
+  --app-nav-surface: var(--sh-page);
+  --app-nav-hover: var(--sh-selected);
+  --app-nav-line: var(--sh-line);
+}
+.app-nav {
+  height: var(--app-nav-height);
+  border-bottom: 1px solid var(--sh-line);
+  background: var(--sh-page);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+/* The four-color stripe under the bar. */
+.app-nav::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #8ab4f8 0 25%, #f28b82 25% 50%, #fdd663 50% 75%, #81c995 75% 100%);
+  pointer-events: none;
+}
+.app-nav-inner {
+  max-width: var(--sh-max);
+  margin-inline: auto;
+  padding-inline: var(--sh-gutter);
+  gap: 32px;
+}
+.app-nav-brand {
+  gap: 10px;
+  color: var(--sh-text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.app-nav-brand span {
+  letter-spacing: -0.01em;
+}
+.app-nav-brand img {
+  width: 28px;
+  height: 28px;
+}
+/* The places sit beside the logo; search and the account at the right edge. */
+.app-nav-links {
+  align-self: center;
+  align-items: center;
+  gap: 4px;
+  margin-left: 0;
+}
+.app-nav-links a {
+  height: 34px;
+  min-height: 0;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.app-nav-links a:hover {
+  background: var(--sh-selected);
+  color: var(--sh-text);
+}
+.app-nav-links a[aria-current="page"] {
+  background: var(--sh-current);
+  color: var(--sh-current-ink);
+  box-shadow: none;
+}
+.app-nav-tools {
+  margin-left: auto;
+  gap: 12px;
+  padding-left: 0;
+  border-left: 0;
+}
+.app-nav-search {
+  width: 200px;
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--sh-input);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sh-muted);
+  font-size: 14px;
+}
+.app-nav-search:hover {
+  background: var(--sh-selected);
+}
+.app-nav-search-pill kbd {
+  border-color: var(--sh-input);
+  border-radius: 5px;
+  background: transparent;
+  font-family: var(--sh-mono);
+}
+.app-nav-signin,
+.app-nav-signup {
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.app-nav-signin {
+  font-weight: 600;
+}
+.app-nav-signup {
+  background: var(--sh-accent);
+  color: var(--sh-accent-ink);
+}
+.app-nav-signup:hover {
+  background: var(--sh-accent-hover);
+}
+.app-nav-avatar {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--sh-accent);
+  background: light-dark(#d2e3fc, #1f3a66);
+}
+.app-nav-avatar > span[aria-hidden] {
+  background: transparent;
+  color: var(--sh-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+/* Between the menu fold (900px, app-nav.css) and full width, the bar tightens so nothing spills over:
+   search becomes its icon (it keeps its name and ⌘K), and the places sit closer. */
+@media (max-width: 1180px) {
+  .app-nav-inner {
+    gap: 16px;
+  }
+  .app-nav-links a {
+    padding: 0 8px;
+  }
+  .app-nav-search,
+  .app-nav-search-pill .app-nav-search {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .app-nav-search-label,
+  .app-nav-search-pill kbd {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  /* The places fold into the menu sheet (app-nav.css); in the sheet they read as a list again. */
+  .app-nav-links a {
+    height: auto;
+    min-height: 44px;
+  }
+  .app-nav-links a[aria-current="page"] {
+    box-shadow: inset 2px 0 0 var(--sh-accent);
+  }
+}
+
+/* ---------- Page header (every sub-page) ---------- */
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 32px;
+  padding-top: 72px;
+  padding-bottom: 48px;
+}
+.page-header-copy {
+  min-width: 0;
+}
+.page-header .page-eyebrow,
+.page-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--sh-muted);
+  font: 600 13px / 1.3 var(--type-font) !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+}
+.page-header .page-title {
+  margin: 16px 0 0;
+  color: var(--sh-text);
+  font: 700 56px / 1.05 var(--type-font) !important;
+  letter-spacing: -0.035em !important;
+  text-wrap: balance;
+}
+.page-header .page-title :is(span, em, strong, b, i) {
+  font: inherit !important;
+  letter-spacing: inherit !important;
+}
+.page-header .page-title .accent {
+  color: var(--sh-accent);
+}
+.page-header .page-lead {
+  max-width: 640px;
+  margin: 16px 0 0;
+  color: var(--sh-text-2);
+  font: 400 18px / 1.55 var(--type-font) !important;
+}
+.page-header .page-lead strong {
+  color: var(--sh-text);
+  font-weight: 700;
+}
+.page-header-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.page-header-actions.under {
+  margin-top: 32px;
+}
+/* A page whose in-page tabs sit right under the header: 24px instead of 48px. */
+.page-header.has-tabs {
+  padding-bottom: 24px;
+}
+@media (max-width: 860px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-top: 48px;
+    padding-bottom: 32px;
+  }
+  .page-header .page-title {
+    font-size: 40px !important;
+  }
+}
+
+/* Spacing between a page's content blocks. */
+.sh-section {
+  margin-top: 72px;
+}
+.sh-section-lg {
+  margin-top: 96px;
+}
+.sh-stack {
+  display: grid;
+  gap: 24px;
+}
+.sh-grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+}
+@media (max-width: 960px) {
+  .sh-grid-12 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sh-grid-12 > * {
+    grid-column: auto !important;
+  }
+}
+.sh-eyebrow {
+  margin: 0;
+  color: var(--sh-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sh-h2 {
+  margin: 10px 0 0;
+  color: var(--sh-text);
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.sh-h3 {
+  margin: 0;
+  color: var(--sh-text);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ---------- Cards ---------- */
+.sh-card {
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid var(--sh-line);
+  border-radius: 16px;
+  background: var(--sh-card);
+  color: var(--sh-text);
+}
+.sh-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sh-card-title {
+  margin: 0;
+  color: var(--sh-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+.sh-card-note {
+  margin: 2px 0 0;
+  color: var(--sh-muted);
+  font-size: 13px;
+}
+.sh-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dot, var(--sh-accent));
+}
+
+/* ---------- Buttons (primary: blue pill; secondary: outline) ---------- */
+.button.primary,
+.sh-button.primary {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sh-accent);
+  color: var(--sh-accent-ink);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: none;
+}
+.button.primary:hover,
+.sh-button.primary:hover {
+  background: var(--sh-accent-hover);
+  color: var(--sh-accent-ink);
+}
+.button.ghost,
+.sh-button.secondary {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--sh-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-text);
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.button.ghost:hover,
+.sh-button.secondary:hover {
+  background: var(--sh-selected);
+}
+.sh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sh-button.small {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* ---------- Controls ---------- */
+/* Section tabs (Dashboard, Drafts & History): the one you're on sits on a light tint, like the bar's places. */
+.sh-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--sh-line);
+  background: none;
+}
+.sh-tabs > :is(a, button) {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 0;
+  margin: 0 0 12px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--sh-muted);
+  font: 600 15px / 1.3 var(--type-font);
+  text-decoration: none;
+  box-shadow: none;
+  cursor: pointer;
+}
+body .sh-tabs > :is(a, button):hover {
+  background: var(--sh-selected);
+  color: var(--sh-text);
+}
+body .sh-tabs > :is(a, button):is([aria-selected="true"], [aria-current="true"], [aria-current="page"]),
+body .sh-tabs.sliding-tabs > [role="tab"][aria-selected="true"] {
+  background: var(--sh-current);
+  color: var(--sh-current-ink);
+  font-weight: 700;
+  box-shadow: none;
+}
+body .sh-tabs > :is([aria-selected="true"], [aria-current="true"], [aria-current="page"]) .sh-count {
+  color: inherit;
+}
+.sh-tabs .sh-count {
+  color: var(--sh-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+/* Segmented controls: a 12px-radius track, the chosen one raised. */
+.sh-segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--sh-input);
+  border-radius: 10px;
+  background: transparent;
+}
+.sh-segmented > button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sh-muted);
+  font: 600 13px / 1 var(--type-font);
+  cursor: pointer;
+}
+.sh-segmented > button:is([aria-pressed="true"], [aria-selected="true"]) {
+  background: var(--sh-selected-strong);
+  color: var(--sh-text);
+}
+/* Chips (category filters, sources). */
+.sh-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--sh-input);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-text-2);
+  font: 600 13px / 1 var(--type-font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sh-chip:hover {
+  border-color: var(--sh-strong);
+  color: var(--sh-text);
+}
+.sh-chip[aria-pressed="true"] {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft-2);
+  color: var(--sh-text);
+}
+.sh-square {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--sh-input);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sh-text-2);
+  font-size: 16px;
+  cursor: pointer;
+}
+.sh-square:hover {
+  background: var(--sh-selected);
+}
+.sh-field {
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--sh-input);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sh-text);
+  font: 400 14px / 1 var(--type-font);
+}
+.sh-field::placeholder {
+  color: var(--sh-placeholder);
+}
+.sh-kbd,
+kbd.sh-kbd {
+  padding: 3px 7px;
+  border: 1px solid var(--sh-input);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sh-muted);
+  font: 500 12px / 1 var(--sh-mono);
+}
+
+/* ---------- Narrow pages (Settings, Support): an 800px column on the shared left edge ---------- */
+.sh-narrow-settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 800px);
+  gap: 48px;
+  align-items: start;
+}
+.sh-narrow-support {
+  display: grid;
+  grid-template-columns: minmax(0, 800px) minmax(0, 1fr);
+  gap: 48px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .sh-narrow-settings,
+  .sh-narrow-support {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Close buttons ---------- */
+/* Every × close is a 36px circle with the × centered, never a stretched pill. */
+:is(.button.ghost.dialog-close, #ai-corner-panel > header button) {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* ---------- Footer ---------- */
+.page-footer {
+  flex: none;
+  margin-top: 96px;
+  border-top: 1px solid var(--sh-line);
+  background: var(--sh-page);
+}
+.page-footer-inner {
+  padding-block: 48px 28px;
+  color: var(--sh-muted);
+  font-size: 14px;
+}
+.page-footer-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 800px;
+}
+.page-footer-group h2 {
+  margin: 0 0 14px;
+  color: var(--sh-text);
+  font: 600 13px / 1.4 var(--type-font);
+}
+.page-footer-group ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.page-footer a {
+  border-radius: 4px;
+  color: var(--sh-muted);
+  text-decoration: none;
+  transition: color 150ms var(--sh-ease);
+}
+.page-footer a:hover {
+  color: var(--sh-text);
+}
+.page-footer a:focus-visible {
+  outline: 2px solid var(--sh-accent);
+  outline-offset: 2px;
+}
+.page-footer-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--sh-line);
+  font-size: 13px;
+}
+@media (max-width: 720px) {
+  .page-footer-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 420px) {
+  .page-footer-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .sh-card,
+  .sh-chip,
+  .sh-tabs > *,
+  .sh-segmented > * {
+    transition: none !important;
+  }
+}
+
+/* Where the shared sliding indicator still runs (Add event's sources, Activity's ranges), it's the light tint
+   alone: no underline. */
+body.shell .sliding-tab-indicator {
+  background: var(--sh-current);
+  box-shadow: none;
+}
+/* Shell tabs mark the chosen one themselves (tinted or raised), so the shared sliding pill
+   (src/ui/interaction-motion.js) stays out of them. */
+:is(.sh-tabs, .sh-segmented) > .sliding-tab-indicator {
+  display: none !important;
+}
+/* Older page styles (src/personal/personal.css) style every nav and its links; the footer's groups are plain lists. */
+.page-footer .page-footer-group {
+  display: block;
+}
+.page-footer :is(a, span, h2, li) {
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Older pages style their section links as a glass pill row; as .sh-tabs they're the plain tabs above. */
+body .sh-tabs {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--sh-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+body .sh-tabs > :is(a, button)::before,
+body .sh-tabs > :is(a, button)::after,
+body .sh-tabs::before,
+body .sh-tabs::after {
+  display: none;
+}

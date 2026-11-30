@@ -17,8 +17,12 @@ for (const scheme of ["light", "dark"]) {
             return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
           })
           .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+      // Underline tabs are see-through: measure against what's behind them.
+      let behind = node;
+      while (behind && /rgba\(\d+, \d+, \d+, 0\)|transparent/.test(getComputedStyle(behind).backgroundColor))
+        behind = behind.parentElement;
       const ink = luminance(style.color),
-        surface = luminance(style.backgroundColor);
+        surface = luminance(getComputedStyle(behind ?? document.body).backgroundColor);
       return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
     });
     expect(tabContrast).toBeGreaterThanOrEqual(4.5);
@@ -43,7 +47,9 @@ test("Planner keeps Add event primary and the recap secondary", async ({ page })
   await signIn(page);
   const actions = page.locator(".intro-actions");
   await expect(actions.getByRole("link", { name: "Add event", exact: true })).toHaveClass(/primary/);
-  await expect(page.locator("#wrapped-button")).toHaveClass(/ghost/);
+  // The recap is a link in its own card beside the week (design 2b), never a second primary button.
+  await expect(page.locator("#wrapped-button")).not.toHaveClass(/primary/);
+  await expect(page.locator("#wrapped-button")).toHaveClass(/sh-link/);
   await page.locator("#wrapped-button").click();
   await expect(page.locator(".wrapped")).toBeVisible();
 });

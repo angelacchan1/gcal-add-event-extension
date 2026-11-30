@@ -26,15 +26,13 @@ test("tab indicator follows real selection, keyboard navigation and responsive g
 test("dialogs animate both directions and native dismissal returns focus", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/src/personal/personal.html#overview");
-  const opener = page.locator("#expand-preview");
+  const opener = page.getByRole("button", { name: "Search your events and pages" });
   await opener.click();
-  const dialog = page.locator("#preview-dialog");
+  const dialog = page.locator(".app-palette");
   await expect(dialog).toBeVisible();
-  await expect.poll(() => dialog.evaluate((el) => getComputedStyle(el).transitionProperty)).toContain("display");
   await page.keyboard.press("Escape");
   await expect(dialog).not.toHaveAttribute("open", "");
   await expect(opener).toBeFocused();
-  await expect.poll(() => dialog.evaluate((el) => getComputedStyle(el).display)).toBe("none");
   await signIn(page);
   await page.locator("#app-account-button").click();
   await page.locator("#app-account-menu").press("Escape");

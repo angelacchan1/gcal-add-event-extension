@@ -11,28 +11,8 @@
     main.scrollIntoView({ block: "start" });
   });
   const nav = document.querySelector(".product-tabs");
-  const menu = el(
-    "button",
-    {
-      className: "button ghost mobile-menu",
-      type: "button",
-      "aria-expanded": "false",
-      "aria-label": "Menu",
-    },
-    ["Menu"]
-  );
-  nav.id = "product-navigation";
-  menu.setAttribute("aria-controls", nav.id);
-  document.querySelector(".topbar").insertBefore(menu, nav);
-  function closeMenu() {
-    nav.classList.remove("menu-open");
-    menu.setAttribute("aria-expanded", "false");
-  }
-  menu.addEventListener("click", () => {
-    const open = nav.classList.toggle("menu-open");
-    menu.setAttribute("aria-expanded", String(open));
-  });
-  nav.addEventListener("click", closeMenu);
+  // The top bar (src/ui/app-nav.js) has its own menu on narrow screens, so this page adds none.
+  const closeMenu = () => {};
   // This page's sections join the search in the top bar (⌘K, src/ui/app-nav.js): every page of both
   // sections (the header shows only the current section's tabs). Signed out, the dashboard pages explain
   // how to sign in.
@@ -56,44 +36,6 @@
       },
     },
   ]);
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && nav.classList.contains("menu-open")) {
-      closeMenu();
-      menu.focus();
-    }
-  });
-
-  const scene = /** @type {HTMLElement} */ (document.querySelector(".product-scene"));
-  const pointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const motionAllowed = () => !systemMotion.matches;
-  let tiltFrame = 0;
-  let tiltX = 0;
-  let tiltY = 0;
-  function resetTilt() {
-    cancelAnimationFrame(tiltFrame);
-    tiltFrame = 0;
-    scene.style.transform = "";
-  }
-  scene.addEventListener("pointermove", (event) => {
-    if (!pointer.matches || !motionAllowed() || event.pointerType !== "mouse") return;
-    const rect = scene.getBoundingClientRect();
-    tiltX = -((event.clientY - rect.top) / rect.height - 0.5) * 5;
-    tiltY = ((event.clientX - rect.left) / rect.width - 0.5) * 7;
-    if (tiltFrame) return;
-    tiltFrame = requestAnimationFrame(() => {
-      scene.style.transform = `perspective(2000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-      tiltFrame = 0;
-    });
-  });
-  scene.addEventListener("pointerleave", resetTilt);
-  systemMotion.addEventListener("change", resetTilt);
-  pointer.addEventListener("change", resetTilt);
-  document.addEventListener("visibilitychange", resetTilt);
-
-  const wordmark = el("p", { className: "footer-wordmark", "aria-hidden": "true" }, ["GCal Add Event"]);
-  document.querySelector(".product-footer").prepend(wordmark);
-
   const search = el("input", {
     type: "search",
     placeholder: "Search category, date or capture method",
@@ -113,7 +55,7 @@
   let historyLimit = 20;
   const rangeStatus = el("p", { role: "alert", className: "history-filter-error", hidden: true });
   const history = el("section", { className: "account-history" }, [
-    el("h2", { className: "section-title" }, ["Your history"]),
+    el("h2", { className: "history-title" }, ["History"]),
     el("div", { className: "history-controls filter-toolbar", role: "group", "aria-label": "Filter event history" }, [
       el("label", { className: "toolbar-field" }, [el("span", {}, ["Search history"]), search]),
       el("label", { className: "toolbar-field" }, [el("span", {}, ["From"]), from]),

@@ -20,41 +20,32 @@ for (const path of ["/site/index.html"]) {
   });
 }
 
-test("four-color demo stages reveal fields and place a sample event without saving", async ({ page }) => {
+test("Home's demo switches between Highlight and Screenshot, and its steps choose the frame", async ({ page }) => {
   await page.goto("/src/personal/personal.html#overview");
-  await page.locator("#play-previews").click();
-  await expect(page.locator('.demo-journey [aria-current="step"]')).toHaveText("Capture");
-  const next = page.getByRole("button", { name: "Next demonstration step" });
-  await next.click();
-  await expect(page.locator('.demo-journey [aria-current="step"]')).toHaveText("Extract");
-  await next.click();
-  await expect(page.locator('.demo-journey [aria-current="step"]')).toHaveText("Review");
-  await expect(page.locator(".demo-form input")).toHaveCount(4);
-  await next.click();
-  await expect(page.locator('.demo-journey [aria-current="step"]')).toHaveText("Calendar");
-  await page.getByRole("button", { name: "Place sample event", exact: true }).click();
-  await expect(page.locator(".demo-placed-event")).toHaveCount(1);
-  await expect(page.locator(".demo-placement-status")).toContainText("No event has been saved");
-  await expect(page.locator(".demo-calendar-link")).toHaveAttribute("href", /^https:\/\/calendar.google.com\//);
-  expect(
-    await page.evaluate(() => window.__mock.messages.some((m) => ["ADD_EVENTS", "OPEN_CALENDAR"].includes(m.type)))
-  ).toBe(false);
+  const stage = page.locator("#demo-stage .demo-stage");
+  await expect(page.getByRole("tab", { name: "Highlight text" })).toHaveAttribute("aria-selected", "true");
+  await expect(stage).toHaveAttribute("data-mode", "hl");
+  await page.getByRole("tab", { name: "Screenshot" }).click();
+  await expect(page.getByRole("tab", { name: "Screenshot" })).toHaveAttribute("aria-selected", "true");
+  await expect(stage).toHaveAttribute("data-mode", "ss");
+  await expect(stage.locator(".demo-card-chips")).toContainText("Read with OCR");
+  // With reduced motion each step is a still frame, chosen from the steps under the stage.
+  const steps = page.locator(".demo-steps button");
+  await expect(steps).toHaveCount(4);
+  await steps.nth(2).click();
+  await expect(steps.nth(2)).toHaveAttribute("aria-current", "step");
+  await expect(stage.locator('[data-part="box"]')).toHaveClass(/\bon\b/);
+  await steps.nth(3).click();
+  await expect(stage.locator('[data-part="calendar"]')).toHaveClass(/\bon\b/);
   await noOverflow(page);
 });
 
-test("preview expansion and Escape restore focus to the invoking control", async ({ page }) => {
+test("Home's input hands typed event text to Add event", async ({ page }) => {
   await page.goto("/src/personal/personal.html#overview");
-  const opener = page.locator("#expand-preview");
-  await opener.click();
-  await expect(page.locator("#preview-dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.locator("#preview-dialog")).toBeHidden();
-  await expect(opener).toBeFocused();
-  await page.locator(".capture-demo").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator("#preview-dialog")).toBeVisible();
-  await page.locator("#close-preview").click();
-  await expect(page.locator(".capture-demo")).toBeFocused();
+  await page.getByRole("textbox", { name: "Event details" }).fill("Fall Mixer Fri Oct 16 7-9pm Willard Straight Hall");
+  await page.getByRole("button", { name: "Read event", exact: true }).click();
+  await expect(page).toHaveURL(/\/src\/import\/import\.html$/);
+  await expect(page.locator("#text-input")).toHaveValue(/Fall Mixer/);
 });
 
 test("glass search retains keyboard navigation and dismissal", async ({ page }) => {
@@ -80,8 +71,8 @@ test("calendar day selection retains focus and opens glass day details", async (
   await expect(day).toBeFocused();
   await expect(page.locator("#agenda-title")).toContainText("Events on");
   await expect(page.locator("#agenda")).toContainText("Work");
-  await page.keyboard.press("Escape");
-  await expect(day).toHaveAttribute("data-preview-dismissed", "true");
+  // The day's column lists what's on it, in its category's color.
+  await expect(day.locator(".day-event")).toContainText("Work");
   await noOverflow(page);
 });
 
@@ -114,40 +105,22 @@ test("progress pill updates stages, completes, and shows asynchronous action fai
 
 test("Home offers next steps, not a download, since you already have the extension", async ({ page }) => {
   await page.goto("/src/personal/personal.html#overview");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/GCal Add Event/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/What’s coming up\?/);
   await expect(page.getByRole("link", { name: /Download/ })).toHaveCount(0);
-  await expect(page.locator("#overview-view").getByRole("link", { name: "Try a practice event" })).toBeVisible();
-  await expect(page.locator(".product-actions").getByRole("link", { name: /Open Settings/ })).toHaveAttribute(
-    "href",
-    /settings\.html$/
-  );
+  const setup = page.locator(".home-setup");
+  await expect(setup.getByRole("link", { name: "Start", exact: true })).toHaveAttribute("href", /practice=1$/);
+  await expect(setup.getByRole("link", { name: "Connect", exact: true })).toHaveAttribute("href", /settings\.html$/);
 });
 
-test("detail reveals and calendar placement respect motion preferences", async ({ page }) => {
+test("Home's demo plays only with motion allowed, and stills otherwise", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/src/personal/personal.html#overview");
-  await page.locator("#play-previews").click();
-  await page.getByRole("button", { name: "Next demonstration step" }).click();
-  await page.getByRole("button", { name: "Next demonstration step" }).click();
-  expect(
-    await page
-      .locator(".demo-form label")
-      .first()
-      .evaluate((node) => getComputedStyle(node).animationName)
-  ).toBe("demo-detail-enter");
+  await page.locator("#demo-stage").scrollIntoViewIfNeeded();
+  const cursor = page.locator('#demo-stage [data-part="cursor"]');
+  const start = await cursor.evaluate((node) => node.style.left);
+  await expect.poll(() => cursor.evaluate((node) => node.style.left), { timeout: 5000 }).not.toBe(start);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  expect(
-    await page
-      .locator(".demo-form label")
-      .first()
-      .evaluate((node) => getComputedStyle(node).animationName)
-  ).toBe("none");
-  await page.getByRole("button", { name: "Next demonstration step" }).click();
-  await page.getByRole("button", { name: "Place sample event", exact: true }).click();
-  expect(await page.locator(".demo-placed-event").evaluate((node) => getComputedStyle(node).animationName)).toBe(
-    "none"
-  );
-  await expect(page.getByRole("button", { name: "Replay", exact: true })).toBeVisible();
+  expect(await cursor.evaluate((node) => getComputedStyle(node).transitionDuration)).toMatch(/^0s/);
 });
 
 test("progress wrapper returns task results and keeps failure feedback visible", async ({ page }) => {

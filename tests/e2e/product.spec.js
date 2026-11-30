@@ -12,65 +12,8 @@ test.describe("1. Public navigation and responsive layout", () => {
     await expect(page.locator("#tab-planner")).toBeHidden();
   });
 });
-test.describe("2. Capture selector and inline carousel", () => {
-  test("all sources and arrows update the selected preview", async ({ page }) => {
-    await page.goto(HOME);
-    for (const mode of ["highlight", "click", "image"]) {
-      const button = page.locator(`[data-demo="${mode}"]`);
-      await button.click();
-      await expect(button).toHaveAttribute("aria-pressed", "true");
-    }
-    await page.locator("#inline-preview-next").click();
-    await expect(page.locator('[data-demo="highlight"]')).toHaveAttribute("aria-pressed", "true");
-    await page.locator("#inline-preview-previous").click();
-    await expect(page.locator('[data-demo="image"]')).toHaveAttribute("aria-pressed", "true");
-    await noOverflow(page);
-  });
-});
-test.describe("3. User-perspective demonstrations", () => {
-  test("capture, draft and real Calendar destination in every demo", async ({ page }) => {
-    await page.goto(HOME);
-    for (const [mode, stage] of [
-      ["image", "file"],
-      ["highlight", "menu"],
-      ["click", "region"],
-    ]) {
-      await page.locator(`[data-demo="${mode}"]`).click();
-      await page.locator("#play-previews").click();
-      await page.evaluate(() => globalThis.SnapCal.featureDemo.pause());
-      await page.getByRole("button", { name: "Next demonstration step" }).click();
-      await expect(page.locator(".feature-demo-stage")).toHaveAttribute("data-capture", stage);
-      await page.getByRole("button", { name: "Next demonstration step" }).click();
-      await expect(page.locator(".demo-form input")).toHaveCount(4);
-      await page.getByRole("button", { name: "Next demonstration step" }).click();
-      await expect(page.locator(".demo-calendar-link")).toHaveAttribute("href", /^https:\/\/calendar.google.com\//);
-      await page.getByRole("button", { name: "Close demonstration" }).click();
-    }
-  });
-  test("Skipping the card skips the editable draft and Pause freezes animation", async ({ page }) => {
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.goto(HOME);
-    await page.evaluate(() => {
-      globalThis.SnapCal.featureDemo.open("click");
-      globalThis.SnapCal.featureDemo.pause();
-    });
-    expect(
-      await page.locator(".feature-demo-stage").evaluate((stage) => stage.getAnimations({ subtree: true }).length)
-    ).toBeGreaterThan(0);
-    await page.getByLabel("Skip the card (Settings → After a capture)", { exact: true }).check();
-    await page.evaluate(() => globalThis.SnapCal.featureDemo.pause());
-    expect(
-      await page
-        .locator(".feature-demo-stage")
-        .evaluate((stage) =>
-          stage.getAnimations({ subtree: true }).every((animation) => animation.playState === "paused")
-        )
-    ).toBe(true);
-    await page.getByRole("button", { name: "Next demonstration step" }).click();
-    await page.getByRole("button", { name: "Next demonstration step" }).click();
-    await expect(page.locator(".feature-demo-stage")).toHaveAttribute("data-capture", "calendar");
-  });
-});
+// 2–3: Home's capture demo is covered in interactions.spec.js (the redesign replaced the image carousel and the
+// step-through demonstration with one animated stage).
 test.describe("4. Google sign-in, sign-up and sign-out", () => {
   test("new-user setup is distinct from returning sign-in", async ({ page }) => {
     // New people sign up from My dashboard (the bar offers Sign in only); signing up opens setup.
@@ -113,12 +56,10 @@ test.describe("7. Planner, activity and record details", () => {
     await signIn(page);
     await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(page.locator("#week-grid")).toBeHidden();
-    await page.getByRole("button", { name: "Calendar", exact: true }).click();
+    await page.getByRole("button", { name: "Week", exact: true }).click();
     await expect(page.locator("#week-grid")).toBeVisible();
     await page.locator("#week-grid .day.today").click();
-    expect(await page.locator("#week-grid .day.today .day-date").evaluate((node) => getComputedStyle(node).color)).toBe(
-      "rgb(255, 255, 255)"
-    );
+    await expect(page.locator("#week-grid .day.today")).toHaveAttribute("aria-pressed", "true");
     await clickTab(page, "activity");
     await page.locator(".history-row .peek-button").first().click();
     await expect(page.locator(".record-peek")).toBeVisible();

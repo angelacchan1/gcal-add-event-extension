@@ -569,3 +569,57 @@
     render();
   })().catch((error) => showError(error.message));
 })();
+
+// The section list beside Settings (design P4) marks the section you're reading.
+(function () {
+  "use strict";
+  const links = /** @type {HTMLAnchorElement[]} */ ([...document.querySelectorAll(".settings-nav a")]);
+  if (!links.length) return;
+  const sections = links.map((link) => document.getElementById(link.hash.slice(1))).filter(Boolean);
+  const mark = (id) => links.forEach((link) => link.setAttribute("aria-current", String(link.hash === `#${id}`)));
+  // The section you're in is the last one whose heading has passed the line just under the bar (the same
+  // line a jump lands it on: scroll-margin-top in settings-shell.css). At the very bottom, the last one.
+  function current() {
+    const line = (parseFloat(getComputedStyle(sections[0]).scrollMarginTop) || 0) + 8;
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return sections.at(-1).id;
+    let id = sections[0].id;
+    for (const section of sections) if (section.getBoundingClientRect().top <= line) id = section.id;
+    return id;
+  }
+  // Choosing a section marks it at once and holds it while the page scrolls there, so the marker doesn't
+  // flicker through every section on the way, or settle on the one above when the last few can't reach the top.
+  let held = "";
+  let release = 0;
+  function hold(id) {
+    held = id;
+    mark(id);
+    clearTimeout(release);
+    release = window.setTimeout(() => (held = ""), 1200);
+  }
+  for (const link of links) link.addEventListener("click", () => hold(link.hash.slice(1)));
+  addEventListener("scrollend", () => {
+    if (!held) return;
+    clearTimeout(release);
+    held = "";
+  });
+  let frame = 0;
+  addEventListener(
+    "scroll",
+    () => {
+      // Without scrollend (older browsers), let go shortly after the scrolling stops.
+      if (held) {
+        clearTimeout(release);
+        release = window.setTimeout(() => (held = ""), 250);
+      }
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!held) mark(current());
+      });
+    },
+    { passive: true }
+  );
+  const start = location.hash.slice(1);
+  if (sections.some((section) => section.id === start)) hold(start);
+  else mark(current());
+})();

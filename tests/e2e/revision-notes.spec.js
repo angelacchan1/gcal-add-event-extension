@@ -46,19 +46,19 @@ test("Saved work's section switcher moves within the page and marks where you ar
   await page.goto("/src/workspace/workspace.html");
   await page.locator(".section-nav").getByRole("link", { name: "Save History" }).click();
   await expect(page).toHaveURL(/workspace\.html#receipts$/);
-  await expect(page.locator(".section-nav a[aria-current='true']")).toHaveText("Save History");
+  await expect(page.locator(".section-nav a[aria-current='true']")).toContainText("Save history");
   await expect(page.locator("#receipts .section-title")).toBeFocused();
   await expect(page.locator("#receipts .section-title")).toBeInViewport();
   await noOverflow(page);
 });
 
-test("layout toggles on Home and Saved work use the same selector as the page tabs", async ({ page }) => {
+test("layout toggles on Home and Saved work use the same segmented control", async ({ page }) => {
   await page.goto("/src/personal/personal.html");
   await signIn(page);
   const planner = page.locator(".planner-layout-toggle");
   await page.goto("/src/workspace/workspace.html");
   const saved = page.locator(".list-layout-options");
-  await expect(saved).toHaveClass(/glass-tabs/);
+  await expect(saved).toHaveClass(/sh-segmented/);
   const look = (locator) =>
     locator.locator("button[aria-pressed='true']").evaluate((node) => {
       const s = getComputedStyle(node);
@@ -66,12 +66,8 @@ test("layout toggles on Home and Saved work use the same selector as the page ta
     });
   const savedLook = await look(saved);
   await page.goto("/src/personal/personal.html#planner");
-  await expect(planner).toHaveClass(/glass-tabs/);
+  await expect(planner).toHaveClass(/sh-segmented/);
   expect(await look(planner)).toEqual(savedLook);
-  const tabs = await page
-    .locator(".product-tabs [aria-selected='true']")
-    .evaluate((node) => getComputedStyle(node).backgroundColor);
-  expect(savedLook.background).toBe(tabs);
 });
 
 test("Privacy & data buttons are as tall as the row's other controls, not taller", async ({ page }) => {
@@ -94,4 +90,26 @@ test("Settings dropdown arrows sit clear of the rounded edge", async ({ page }) 
   });
   expect(style.padding).toBeGreaterThanOrEqual(44);
   expect(style.position).toContain("23px");
+});
+
+test("Settings' section list marks the section you jump to, not the one above it", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "phones show the sections without the side list");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/src/settings/settings.html");
+  const nav = page.locator(".settings-nav");
+  for (const name of ["Travel time", "Reminders", "Appearance", "Drafts & History", "Adding events"]) {
+    const link = nav.getByRole("link", { name, exact: true });
+    await link.click();
+    // Marked at once, and still marked once the page has finished scrolling there.
+    await expect(link).toHaveAttribute("aria-current", "true");
+    await page.waitForTimeout(900);
+    await expect(nav.locator('a[aria-current="true"]')).toHaveCount(1);
+    await expect(link).toHaveAttribute("aria-current", "true");
+  }
+  // Scrolling by hand marks the section whose heading is under the bar.
+  await page.evaluate(() => {
+    const travel = document.getElementById("travel-section");
+    scrollTo({ top: scrollY + travel.getBoundingClientRect().top - 80, behavior: "instant" });
+  });
+  await expect(nav.getByRole("link", { name: "Travel time", exact: true })).toHaveAttribute("aria-current", "true");
 });

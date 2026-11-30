@@ -19,122 +19,66 @@
     <link rel="stylesheet" href="../ui/navigation.css" />
     <link rel="stylesheet" href="../ui/app-nav.css" />
     <link rel="stylesheet" href="../ui/typography.css" />
-    <link rel="stylesheet" href="home-glass.css" />
     <link rel="stylesheet" href="product-interactions.css" />
     <link rel="stylesheet" href="../ui/modern-surfaces.css" />
-    <link rel="stylesheet" href="../../site/download-flow.css" />
     <link rel="stylesheet" href="../ui/form-controls.css" />
     <link rel="stylesheet" href="../ui/consistency.css" />
     <link rel="stylesheet" href="../ui/glass-tabs.css" />
-    <link rel="stylesheet" href="home.css" />
+    <link rel="stylesheet" href="../ui/page-shell.css" />
+    <link rel="stylesheet" href="pages.css" />
   </head>
-  <body>
+  <body class="shell">
     <script src="../ui/app-nav.js"></script>
     <script src="../ui/interaction-motion.js"></script>
     <script src="../ui/experience-refinements.js"></script>
-    <div id="reading-progress" aria-hidden="true"></div>
-    <header class="topbar">
-      <a id="section-title" class="brand" href="personal.html#overview"><strong>Home</strong></a>
-      <nav class="product-tabs glass-tabs" role="tablist" aria-label="Product and account pages">
-        <span id="nav-indicator" aria-hidden="true"></span>
-        <button
-          id="tab-overview"
-          role="tab"
-          aria-selected="true"
-          aria-controls="overview-view"
-          data-view="overview"
-          type="button"
-        >
-          Overview
-        </button>
-        <button
-          id="tab-about"
-          role="tab"
-          aria-selected="false"
-          aria-controls="about-view"
-          data-view="about"
-          tabindex="-1"
-          type="button"
-        >
-          About
-        </button>
-        <button
-          id="tab-support"
-          role="tab"
-          aria-selected="false"
-          aria-controls="support-view"
-          data-view="support"
-          tabindex="-1"
-          type="button"
-        >
-          Support
-        </button>
-        <button
-          id="tab-planner"
-          role="tab"
-          aria-selected="false"
-          aria-controls="planner-view"
-          data-view="planner"
-          tabindex="-1"
-          type="button"
-          hidden
-        >
-          Planner
-        </button>
-        <button
-          id="tab-activity"
-          role="tab"
-          aria-selected="false"
-          aria-controls="activity-view"
-          data-view="activity"
-          tabindex="-1"
-          type="button"
-          hidden
-        >
-          Activity
-        </button>
-      </nav>
-      <!-- Moved into the top bar by src/ui/app-nav.js, so the account is in the same place on every page. -->
-      <div class="account-actions" data-app-nav-account>
-        <button id="account-button" class="account-button" type="button" title="Your account" hidden>
-          <span class="avatar" id="account-avatar" aria-hidden="true"></span>
-          <span class="visually-hidden">Your account</span>
-        </button>
-        <div id="account-panel" class="nav-panel" role="group" aria-label="Your account" hidden>
-          <div class="panel-who">
-            <strong id="account-name"></strong>
-            <span id="account-email" class="muted"></span>
-          </div>
-          <button id="profile-button" class="menu-item" type="button" hidden>Personalize dashboard</button>
-          <a class="menu-item" href="../settings/settings.html">Settings</a>
-          <a class="menu-item admin-link" href="../dashboard/dashboard.html" hidden>Admin dashboard</a>
-          <button id="sign-out" class="menu-item danger" type="button" hidden>Sign out</button>
+    <!-- Kept for the page's own sign-in code; src/ui/app-nav.js draws the same controls in the top bar. -->
+    <div class="account-actions" data-app-nav-account hidden>
+      <button id="account-button" class="account-button" type="button" title="Your account" hidden>
+        <span class="avatar" id="account-avatar" aria-hidden="true"></span>
+        <span class="visually-hidden">Your account</span>
+      </button>
+      <div id="account-panel" class="nav-panel" role="group" aria-label="Your account" hidden>
+        <div class="panel-who">
+          <strong id="account-name"></strong>
+          <span id="account-email" class="muted"></span>
         </div>
-        <button id="sign-in" class="button ghost" type="button">Sign in</button>
-        <button id="sign-up" class="button primary" type="button">Sign up</button>
+        <button id="profile-button" class="menu-item" type="button" hidden>Personalize dashboard</button>
+        <a class="menu-item" href="../settings/settings.html">Settings</a>
+        <a class="menu-item admin-link" href="../dashboard/dashboard.html" hidden>Admin dashboard</a>
+        <button id="sign-out" class="menu-item danger" type="button" hidden>Sign out</button>
       </div>
-    </header>
+      <button id="sign-in" class="button ghost" type="button">Sign in</button>
+      <button id="sign-up" class="button primary" type="button">Sign up</button>
+    </div>
     <main data-view="overview">
-      <!-- My dashboard while signed out: its own page about what signing in gives you, not the home page. -->
-      <section id="dashboard-signin" class="dashboard-signin" aria-labelledby="dashboard-signin-title" hidden>
-        <div class="signin-hero">
-          <h1 id="dashboard-signin-title" class="page-title">
-            Your week,<br /><span class="accent">all in one place.</span>
-          </h1>
-          <p class="signin-lead page-lead">
-            See everything you've added, plan the week ahead, and get your Semester Wrapped. Sign in with the Google
-            account you use for Calendar.
-          </p>
-          <div class="signin-actions">
-            <button id="dashboard-signin-button" class="button primary" type="button">Sign in with Google</button
-            ><button id="dashboard-signup-button" class="button ghost" type="button">New here? Sign up</button>
+      <!-- P2 · My dashboard while signed out: its own page about what signing in gives you. -->
+      <section
+        id="dashboard-signin"
+        class="dashboard-signin page-container"
+        aria-labelledby="dashboard-signin-title"
+        hidden
+      >
+        <header class="page-header">
+          <div class="page-header-copy">
+            <p class="page-eyebrow">My dashboard</p>
+            <h1 id="dashboard-signin-title" class="page-title">
+              Your week, <span class="accent">all in one place.</span>
+            </h1>
+            <p class="page-lead">
+              See everything you've added, plan the week ahead, and get your Semester Wrapped. Sign in with the Google
+              account you use for Calendar.
+            </p>
+            <div class="page-header-actions under signin-actions">
+              <button id="dashboard-signin-button" class="button primary" type="button">Sign in with Google</button>
+              <button id="dashboard-signup-button" class="button ghost" type="button">New here? Sign up</button>
+              <a class="sh-link signin-skip" href="../import/import.html">Or add an event without signing in →</a>
+            </div>
+            <p id="dashboard-signin-status" class="signin-status" role="status"></p>
           </div>
-          <a class="signin-skip" href="../import/import.html">Or add an event without signing in →</a>
-          <p id="dashboard-signin-status" class="signin-status" role="status"></p>
-        </div>
+        </header>
         <ul class="signin-features">
-          <li>
-            <span class="signin-icon" aria-hidden="true"
+          <li class="sh-card">
+            <span class="signin-icon" style="--tint: #8ab4f8" aria-hidden="true"
               ><svg viewBox="0 0 24 24">
                 <rect x="3" y="4" width="18" height="17" rx="4" />
                 <path d="M16 2v4M8 2v4M3 10h18M8 14h3M8 17h6" /></svg
@@ -142,15 +86,15 @@
             <strong>This week at a glance</strong>
             <span>Every event you've added, day by day, and what's coming up next.</span>
           </li>
-          <li>
-            <span class="signin-icon" aria-hidden="true"
+          <li class="sh-card">
+            <span class="signin-icon" style="--tint: #81c995" aria-hidden="true"
               ><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg
             ></span>
             <strong>Your activity</strong>
             <span>Search and filter everything you've captured, and export it whenever you like.</span>
           </li>
-          <li>
-            <span class="signin-icon" aria-hidden="true"
+          <li class="sh-card">
+            <span class="signin-icon" style="--tint: #fdd663" aria-hidden="true"
               ><svg viewBox="0 0 24 24">
                 <path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.3 9.2l6.1-.6z" /></svg
             ></span>
@@ -160,192 +104,343 @@
         </ul>
         <p class="signin-privacy">
           Only each event's date, category, and how you captured it are stored, never titles, text, or images.
-          <a href="../../site/privacy.html">How your data is handled</a>
+          <a class="sh-link" href="../../site/privacy.html">How your data is handled</a>
         </p>
       </section>
+
+      <!-- 2a · Home -->
       <section id="overview-view" class="home" role="tabpanel" aria-labelledby="tab-overview">
-        <section class="product-hero">
-          <div class="product-heading">
-            <img class="home-logo" src="../../icons/logo.svg" alt="" width="72" height="72" />
-            <p class="product-label page-kicker">Chrome extension · Installed</p>
-            <h1 class="page-title">Welcome to<br /><span class="accent">GCal Add Event.</span></h1>
-            <p class="home-tagline">Highlight it. <span class="home-muted">It's on your calendar.</span></p>
-            <p class="page-lead">
-              Click, highlight, or screenshot any event, or drop a whole syllabus. It lands in Google Calendar, already
-              filled in.
-            </p>
-            <p class="product-free">Free · No subscription required</p>
-            <div class="product-actions">
-              <a class="button primary" href="../import/import.html?practice=1">Try a practice event</a>
-              <a class="home-text-link" href="../settings/settings.html"
-                >Open Settings <span aria-hidden="true">›</span></a
-              >
+        <section class="home-hero page-container" aria-labelledby="home-title">
+          <p id="home-date" class="page-eyebrow home-date"></p>
+          <h1 id="home-title" class="home-title">What’s <span class="accent">coming up?</span></h1>
+          <p class="home-lead">
+            Paste it, drop it, or screenshot it. You check every detail before it reaches Google Calendar.
+          </p>
+          <form id="home-read-form" class="home-input" novalidate>
+            <label class="visually-hidden" for="home-input">Event details</label>
+            <input
+              id="home-input"
+              type="text"
+              autocomplete="off"
+              placeholder="Paste event details, or drop a flyer, PDF, or .ics file"
+            />
+            <input id="home-file" type="file" accept="image/*,.pdf,application/pdf,.ics,text/calendar" hidden />
+            <kbd id="home-paste-key" class="sh-kbd" aria-hidden="true">⌘V</kbd>
+            <button class="home-read-button" type="submit">Read event</button>
+          </form>
+          <p id="home-input-status" class="home-input-status" role="status"></p>
+          <nav class="home-sources" aria-label="Other ways to add an event">
+            <button class="sh-chip" type="button" data-demo-pick="hl">Highlight on a page</button>
+            <button class="sh-chip" type="button" data-demo-pick="ss">
+              Screenshot <span id="home-shortcut-chip">⌃⇧4</span>
+            </button>
+            <a class="sh-chip" href="../import/import.html#image">Image</a>
+            <a class="sh-chip" href="../import/import.html#syllabus">Syllabus or PDF</a>
+            <a class="sh-chip" href="../import/import.html#ics">Calendar file (.ics)</a>
+          </nav>
+        </section>
+
+        <section class="home-demo page-container" aria-labelledby="capture-title">
+          <div class="home-demo-head">
+            <div>
+              <p class="sh-eyebrow">See it in action</p>
+              <h2 id="capture-title" class="sh-h2" tabindex="-1">Two ways to grab an event.</h2>
             </div>
-            <p class="home-note">
+            <div class="sh-segmented home-demo-tabs" role="tablist" aria-label="Capture demo">
+              <button
+                id="demo-tab-hl"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="demo-stage"
+                data-demo="hl"
+              >
+                Highlight text
+              </button>
+              <button
+                id="demo-tab-ss"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="demo-stage"
+                data-demo="ss"
+                tabindex="-1"
+              >
+                Screenshot
+              </button>
+            </div>
+          </div>
+          <div id="demo-stage" class="demo-frame" role="tabpanel" aria-labelledby="demo-tab-hl">
+            <div class="demo-stage" data-mode="hl" aria-hidden="true">
+              <div class="demo-chrome">
+                <span class="demo-lights"><i></i><i></i><i></i></span>
+                <span class="demo-url">instagram.com/p/DfOdxchN6HK</span>
+                <span class="demo-ext"><img src="../../icons/logo.svg" alt="" width="20" height="20" /></span>
+              </div>
+              <div class="demo-post-bg"></div>
+              <div class="demo-flyer">
+                <div class="demo-flyer-top">CORNELL WEBDEV 2026</div>
+                <div class="demo-flyer-title">WEBDEV<br />SHOWCASE</div>
+                <div class="demo-flyer-food">FREE BOBA<br />&amp; CHICKEN</div>
+                <div class="demo-flyer-foot">
+                  <span>Websites created by six teams<br />throughout the semester</span>
+                  <b>DEC 1ST, 5:00 PM – 7:00 PM</b>
+                  <b>CIS 142</b>
+                </div>
+              </div>
+              <div class="demo-post">
+                <div class="demo-post-head">
+                  <span class="demo-avatar"></span><b>cornellwebdevclub</b><span class="demo-follow">· Follow</span
+                  ><span class="demo-more">•••</span>
+                </div>
+                <div class="demo-post-body">
+                  <span class="demo-avatar"></span>
+                  <div>
+                    <b>cornellwebdevclub</b> Mark your calendars for <span class="demo-words"></span>
+                    <p>If you review three websites, you can grab a plate of FREE chicken or boba.</p>
+                    <p>Looking forward to seeing everyone there!</p>
+                    <p class="demo-age">1w</p>
+                  </div>
+                </div>
+                <div class="demo-post-foot">
+                  <div class="demo-icons">
+                    <svg viewBox="0 0 24 24">
+                      <path
+                        d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z"
+                      />
+                    </svg>
+                    <svg viewBox="0 0 24 24"><path d="M20.5 19.5l-1.3-3.6A8.5 8.5 0 1 0 16 19.4z" /></svg>
+                    <svg viewBox="0 0 24 24"><path d="M21.5 3.5L2.5 9.8l7.4 3.1 3.2 7.6zM9.9 12.9l11.6-9.4" /></svg>
+                    <svg class="demo-save" viewBox="0 0 24 24"><path d="M5.5 3.5h13v17l-6.5-6.2-6.5 6.2z" /></svg>
+                  </div>
+                  <b>67 likes</b>
+                  <span class="demo-age">November 16</span>
+                </div>
+                <div class="demo-comment">Add a comment…</div>
+              </div>
+              <div class="demo-dim" data-part="dim"></div>
+              <div class="demo-box" data-part="box"></div>
+              <div class="demo-toolbar" data-part="toolbar">
+                <span class="demo-box-size">0 × 0</span><span>Cancel</span
+                ><span class="demo-toolbar-add">Add event <i>↵</i></span>
+              </div>
+              <div class="demo-hint" data-part="hint">
+                <i></i>Click an event · or drag around it · <kbd>ESC</kbd> to cancel
+              </div>
+              <div class="demo-popup" data-part="popup">
+                <div class="demo-popup-brand">
+                  <img src="../../icons/logo.svg" alt="" width="22" height="22" />GCal Add Event
+                </div>
+                <div class="demo-popup-grid">
+                  <div class="demo-pick"><kbd>⌃⇧4</kbd><b>Pick on this page</b></div>
+                  <div class="demo-import"><b>Import events</b><span>Image, text, PDF, .ics</span></div>
+                </div>
+                <div class="demo-popup-label">RECENT</div>
+                <div class="demo-popup-recent">
+                  <span class="demo-cal"><i>NOV</i><b>30</b></span>
+                  <div><b>Practice event</b><span>Mon, Nov 30 · 2:00 PM</span></div>
+                </div>
+              </div>
+              <div class="demo-menu" data-part="menu">
+                <div>Copy</div>
+                <div>Search Google for “Webdev’s website…”</div>
+                <div>Print…</div>
+                <hr />
+                <div class="demo-menu-gcal">
+                  <img src="../../icons/logo.svg" alt="" width="16" height="16" /><span>GCal Add Event</span><i>›</i>
+                </div>
+                <div>Inspect</div>
+              </div>
+              <div class="demo-submenu" data-part="submenu">
+                <div class="demo-submenu-add">Add highlighted text to Google Calendar</div>
+                <div>Add highlighted text straight to Calendar</div>
+              </div>
+              <div class="demo-card" data-part="card">
+                <div class="demo-card-head">
+                  <img src="../../icons/logo.svg" alt="" width="30" height="30" />
+                  <div>
+                    <b>Add to Google Calendar</b>
+                    <div class="demo-card-chips"></div>
+                  </div>
+                  <span class="demo-x">✕</span>
+                </div>
+                <div class="demo-card-body">
+                  <div class="demo-crop">
+                    <b>WEBDEV SHOWCASE</b><span>FREE BOBA &amp; CHICKEN</span
+                    ><strong>DEC 1ST, 5:00 PM – 7:00 PM · CIS 142</strong>
+                  </div>
+                  <div class="demo-notice">Read from the image. Double-check the details.</div>
+                  <div>
+                    <div class="demo-label">Title</div>
+                    <div class="demo-title-box"><span class="demo-card-title"></span><i></i></div>
+                  </div>
+                  <div class="demo-when"><span>Tue, Dec 1, 5:00 – 7:00 PM</span><em>IN 2 DAYS</em></div>
+                  <div class="demo-times">
+                    <span>Starts</span><span>12/01/2026</span><span>05:00 PM</span><span>Ends</span
+                    ><span>12/01/2026</span><span>07:00 PM</span>
+                  </div>
+                  <div class="demo-location">
+                    <div class="demo-label">Location</div>
+                    <div class="demo-field">CIS 142</div>
+                  </div>
+                </div>
+                <div class="demo-card-foot">
+                  <span class="demo-shortcut">⌘ Enter to add</span><span>Cancel</span
+                  ><b class="demo-add" data-part="add">Add to Calendar</b>
+                </div>
+              </div>
+              <div class="demo-calendar" data-part="calendar">
+                <div class="demo-cal-head">
+                  <span>✕</span>
+                  <div class="demo-cal-title"></div>
+                  <b class="demo-cal-save" data-part="save">Save</b>
+                </div>
+                <div class="demo-cal-row">
+                  <span>Dec 1, 2026</span><span>5:00pm</span>to<span>7:00pm</span><span>Dec 1, 2026</span
+                  ><em>(GMT-05:00) Eastern Time – New York</em>
+                </div>
+                <div class="demo-cal-row"><i class="demo-check"></i>All day<span>Does not repeat ▾</span></div>
+                <div class="demo-cal-grid">
+                  <div class="demo-cal-panel">
+                    <div class="demo-cal-tabs"><b>Event details</b><span>Find a time</span></div>
+                    <div class="demo-cal-line"><i class="demo-ring"></i><span class="grow">CIS 142</span></div>
+                    <div class="demo-cal-line">
+                      <i class="demo-sq"></i><span>Notification ▾</span><span>10</span><span>minutes ▾</span>
+                    </div>
+                    <div class="demo-cal-desc">
+                      <div>Source: https://www.instagram.com/p/DfOdxchN6HK/</div>
+                      <div>Webdev’s website showcase on Tuesday, December 1st at 5:00 – 7:00 PM in CIS 142!</div>
+                    </div>
+                  </div>
+                  <div class="demo-cal-guests"><b>Guests</b><span>Add guests</span></div>
+                </div>
+              </div>
+              <svg class="demo-cursor" data-part="cursor" width="22" height="26" viewBox="0 0 22 26">
+                <path
+                  d="M1.5 1.5L1.5 23.5L8.2 16.5L17.7 16.4z"
+                  fill="#000"
+                  stroke="#fff"
+                  stroke-width="1.6"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </div>
+          </div>
+          <ol class="demo-steps" aria-label="Steps"></ol>
+        </section>
+
+        <section class="home-panels page-container sh-grid-12" aria-label="Your events and setup">
+          <section class="sh-card home-recent" aria-labelledby="recent-title">
+            <div class="sh-card-head">
+              <h2 id="recent-title" class="sh-card-title">Recently added</h2>
+              <a class="sh-link" href="#planner">Your week on the dashboard →</a>
+            </div>
+            <ul id="home-recent-list" class="home-recent-list"></ul>
+            <p id="home-recent-empty" class="home-recent-empty" hidden>
+              Nothing added yet. Events you add from this computer show up here.
+              <a class="sh-link" href="../import/import.html?practice=1">Try a practice event</a>
+            </p>
+          </section>
+          <section class="sh-card home-setup" aria-labelledby="setup-title">
+            <div class="sh-card-head">
+              <h2 id="setup-title" class="sh-card-title">Get set up</h2>
+              <span id="setup-progress-label" class="sh-card-note">0 of 4</span>
+            </div>
+            <div class="setup-bar" aria-hidden="true"><span id="setup-progress"></span></div>
+            <ul class="setup-list">
+              <li data-step="pin">
+                <span class="setup-check" aria-hidden="true"></span>
+                <span class="setup-label"
+                  ><span class="setup-text">Pin the extension</span>
+                  <small>Extensions menu (the puzzle piece by the address bar), then the pin.</small></span
+                >
+              </li>
+              <li data-step="shortcut">
+                <span class="setup-check" aria-hidden="true"></span>
+                <span class="setup-label"
+                  ><span class="setup-text">Capture shortcut</span>
+                  <kbd id="capture-shortcut" class="sh-kbd">Not set</kbd></span
+                >
+                <button id="configure-shortcut" class="sh-link setup-cta" type="button" hidden>Set shortcut</button>
+              </li>
+              <li data-step="calendar">
+                <span class="setup-check" aria-hidden="true"></span>
+                <span class="setup-label"><span class="setup-text">Connect Google Calendar</span></span>
+                <a class="sh-link setup-cta" href="../settings/settings.html">Connect</a>
+              </li>
+              <li data-step="practice">
+                <span class="setup-check" aria-hidden="true"></span>
+                <span class="setup-label"><span class="setup-text">Try a practice event</span></span>
+                <button id="copy-practice" class="sh-link setup-cta subtle" type="button">Copy text</button>
+                <a class="sh-link setup-cta" href="../import/import.html?practice=1">Start</a>
+              </li>
+            </ul>
+            <pre id="practice-text" hidden></pre>
+            <p id="copy-status" class="setup-note" role="status"></p>
+            <p class="setup-note">
               Events are read on this computer. Its on-device AI (2.3 GB) is downloading in the background, if this
               computer can run it; until then the built-in reader reads captures. Turn it off in
-              <a href="../settings/settings.html">Settings</a>. Review before saving.
+              <a class="sh-link" href="../settings/settings.html">Settings</a>.
             </p>
-          </div>
-          <div class="product-scene">
-            <img
-              src="../../site/assets/hero.webp"
-              alt="GCal Add Event captures a campus event and prepares its date, time, location, and category for Google Calendar."
-              fetchpriority="high"
-            />
-          </div>
+          </section>
         </section>
-        <section class="home-statement" aria-labelledby="statement-title">
-          <h2 id="statement-title" class="home-display reveal">
-            Plans are everywhere. <span class="home-muted">Your calendar should keep up.</span>
-          </h2>
-        </section>
-        <section class="home-band" aria-labelledby="features-title">
-          <div class="home-head reveal">
-            <p class="home-eyebrow">What it does</p>
-            <h2 id="features-title" class="home-display">Every way in.<br />One filled-in event.</h2>
-          </div>
-          <ul class="home-tiles home-features reveal">
-            <li class="tile">
-              <p class="tile-kicker">Capture</p>
+
+        <section class="home-ways page-container" aria-labelledby="features-title">
+          <h2 id="features-title" class="sh-h3">Every way in. One filled-in event.</h2>
+          <ol class="home-ways-list">
+            <li>
+              <span>01 · Capture</span>
               <h3>From anywhere.</h3>
-              <p>
-                Highlight event text, drag a box around a flyer, or import an image, PDF, text, or calendar (.ics) file.
-              </p>
+              <p>Highlight event text, drag a box around a flyer, or import an image, PDF, text, or .ics file.</p>
             </li>
-            <li class="tile">
-              <p class="tile-kicker">Read</p>
+            <li>
+              <span>02 · Read</span>
               <h3>The details, found.</h3>
-              <p>The title, date, time, and place, even when one post lists several events.</p>
+              <p>Title, date, time, and place, even when one post lists several events.</p>
             </li>
-            <li class="tile">
-              <p class="tile-kicker">Review</p>
+            <li>
+              <span>03 · Review</span>
               <h3>You check first.</h3>
               <p>Every detail opens in an editable card. Nothing goes on your calendar until you add it.</p>
             </li>
-            <li class="tile">
-              <p class="tile-kicker">Save</p>
+            <li>
+              <span>04 · Save</span>
               <h3>Straight to Google Calendar.</h3>
-              <p>Open a filled-in event to save, or connect Calendar to add it in one click, with Undo.</p>
-            </li>
-          </ul>
-        </section>
-        <section class="capture-showcase home-section" aria-labelledby="capture-title">
-          <div class="home-head reveal">
-            <p class="home-eyebrow">See it in action</p>
-            <h2 id="capture-title" class="home-display" tabindex="-1">Watch it<br />fill itself in.</h2>
-          </div>
-          <div class="capture-modes" role="group" aria-label="Capture examples">
-            <button type="button" data-demo="image" aria-pressed="true">Image</button>
-            <button type="button" data-demo="highlight" aria-pressed="false">Highlight</button>
-            <button type="button" data-demo="click" aria-pressed="false">Screenshot</button>
-          </div>
-          <figure
-            class="capture-demo"
-            tabindex="0"
-            role="group"
-            aria-label="Capture examples"
-            aria-roledescription="carousel"
-          >
-            <img
-              id="capture-demo-image"
-              src="../../site/assets/demo-image.webp"
-              alt="An event flyer converted into editable Google Calendar event details."
-              loading="lazy"
-            />
-            <div class="inline-carousel-controls" aria-label="Preview navigation">
-              <button
-                id="inline-preview-previous"
-                class="button ghost carousel-arrow"
-                type="button"
-                aria-label="Previous capture preview"
-                title="Previous preview"
-              >
-                &#8592;
-              </button>
-              <span id="inline-preview-position" class="carousel-position" aria-live="polite" aria-atomic="true"
-                >Image · 1 / 3</span
-              >
-              <button
-                id="inline-preview-next"
-                class="button ghost carousel-arrow"
-                type="button"
-                aria-label="Next capture preview"
-                title="Next preview"
-              >
-                &#8594;
-              </button>
-            </div>
-            <figcaption id="capture-demo-caption">
-              From flyer to calendar. Review the details before you save.
-            </figcaption>
-          </figure>
-          <div class="preview-actions">
-            <button id="expand-preview" class="button ghost" type="button">View full size</button
-            ><button id="play-previews" class="button ghost" type="button">Watch demo</button
-            ><span id="demo-position">01 / 03</span>
-          </div>
-        </section>
-        <section class="home-band" aria-labelledby="setup-title">
-          <div class="home-head reveal">
-            <p class="home-eyebrow">Get started</p>
-            <h2 id="setup-title" class="home-display">You're in.<br />Here's how to start.</h2>
-          </div>
-          <ol class="home-tiles home-steps reveal">
-            <li class="tile">
-              <span class="step-number" aria-hidden="true">1</span>
-              <h3>Pin the extension</h3>
-              <p>
-                Open Chrome's Extensions menu (the puzzle piece beside the address bar), then click the pin next to GCal
-                Add Event.
-              </p>
-            </li>
-            <li class="tile">
-              <span class="step-number" aria-hidden="true">2</span>
-              <h3>Choose a capture</h3>
-              <p>
-                Highlight event text and right-click it, or right-click a page and choose Screenshot. You can also
-                import an image or text from the toolbar.
-              </p>
-              <div class="shortcut">
-                <p>Shortcut: <kbd id="capture-shortcut">Not set</kbd></p>
-                <button id="configure-shortcut" class="text-link" type="button" hidden>Set shortcut</button>
-              </div>
-            </li>
-            <li class="tile">
-              <span class="step-number" aria-hidden="true">3</span>
-              <h3>Review and add</h3>
-              <p>
-                Check the title, date, and time in the card. By default, Add opens Google Calendar; press Save there. In
-                Settings you can connect Calendar to save straight away, or skip the card (After a capture).
-              </p>
+              <p>Open a filled-in event, or connect Calendar to add it in one click, with Undo.</p>
             </li>
           </ol>
-          <h3 id="practice-title" class="home-practice-title reveal">Your practice event</h3>
-          <div class="tile practice reveal" role="group" aria-labelledby="practice-title">
-            <pre id="practice-text"></pre>
-            <div class="practice-actions">
-              <a class="button primary" href="../import/import.html?practice=1">Open practice text</a>
-              <button id="copy-practice" class="button ghost" type="button">Copy event text</button>
-            </div>
-            <p id="copy-status" class="muted" role="status"></p>
-          </div>
         </section>
       </section>
-      <section id="about-view" class="public-page" role="tabpanel" aria-labelledby="tab-about" hidden>
-        <div class="page-intro">
-          <img src="../../icons/logo.svg" alt="" width="72" height="72" />
-          <p class="product-kicker page-kicker">About GCal Add Event</p>
-          <h1 class="page-title">GCal Add Event</h1>
-          <p class="page-lead">
-            Plans are everywhere. In messages, on flyers, and on the pages you already browse. Getting them into your
-            calendar should feel natural.
+
+      <!-- About -->
+      <section id="about-view" class="public-page page-container" role="tabpanel" aria-labelledby="tab-about" hidden>
+        <header class="page-header">
+          <div class="page-header-copy">
+            <p class="page-eyebrow">About GCal Add Event</p>
+            <h1 class="page-title">Plans are everywhere. <span class="accent">Your calendar keeps up.</span></h1>
+            <p class="page-lead">
+              In messages, on flyers, and on the pages you already browse. Getting them into your calendar should feel
+              natural.
+            </p>
+          </div>
+        </header>
+        <!-- TODO: polish this story (first draft, November 2026). -->
+        <section class="about-story sh-card" aria-labelledby="about-story-title">
+          <p class="sh-eyebrow">Why we built it</p>
+          <h2 id="about-story-title" class="about-story-title">Copying events by hand got old.</h2>
+          <p>
+            I was sick of going back and forth between a page and Google Calendar, copying down every event one field at
+            a time. And sometimes I read the details wrong: a post said 6–8, and I put down 7–8.
           </p>
-        </div>
+          <p>
+            So we built this Chrome extension to make it easy to add events from emails, social media posts, and any
+            other website, and to check every detail before it goes on your calendar.
+          </p>
+        </section>
         <div class="about-principles">
           <section>
             <span class="principle-number">01</span>
-            <h2 class="section-title">Built around your day.</h2>
+            <h2 class="principle-title">Built around your day.</h2>
             <p>
               GCal Add Event turns event text and images into details you can review before opening Google Calendar. You
               keep the final say: review before opening Google Calendar, or explicitly save to your connected Calendar
@@ -354,129 +449,213 @@
           </section>
           <section>
             <span class="principle-number">02</span>
-            <h2 class="section-title">Personal means personal.</h2>
+            <h2 class="principle-title">Personal means personal.</h2>
             <p>
               Your dashboard belongs to your verified Google account. Selected images and PDFs are sent to Gemini for
               extraction. Dashboard history contains event dates, categories, and capture methods, not event titles,
               images, or locations.
             </p>
-            <a class="product-link" href="../../site/privacy.html"
-              >Read our privacy policy <span aria-hidden="true">&#8599;</span></a
+            <a class="sh-link" href="../../site/privacy.html"
+              >Read our privacy policy <span aria-hidden="true">↗</span></a
             >
           </section>
           <section>
             <span class="principle-number">03</span>
-            <h2 class="section-title">A companion. Not another calendar.</h2>
+            <h2 class="principle-title">A companion. Not another calendar.</h2>
             <p>
               Google Calendar stays your calendar. Your dashboard tracks events sent through this extension; it does not
               read or synchronize your complete Google Calendar.
             </p>
           </section>
         </div>
-        <div class="public-page-end">
+        <div class="public-page-end sh-card">
           <strong>Your Google account</strong
           ><button class="button primary" type="button" data-account-entry>Sign in with Google</button>
         </div>
       </section>
-      <section id="support-view" class="public-page" role="tabpanel" aria-labelledby="tab-support" hidden>
-        <div class="page-intro">
-          <p class="product-kicker page-kicker">GCal Add Event Support</p>
-          <h1 class="page-title">Support</h1>
-          <p class="page-lead">Answers about your account, your events, and your privacy.</p>
-        </div>
-        <div class="support-questions">
-          <label class="support-search"
-            >Search support<input
-              id="support-search"
-              type="search"
-              placeholder="Search accounts, events, privacy..."
-              autocomplete="off"
-          /></label>
-          <p id="support-search-status" class="muted small" role="status" hidden></p>
-          <details>
-            <summary>How do I access my dashboard?</summary>
-            <p>
-              Choose Sign in with Google and use your own Google account. During testing, the extension owner must add
-              your email to the Google OAuth test-user list. Your account opens your personal dashboard, not the admin
-              dashboard.
-            </p>
-          </details>
-          <details>
-            <summary>Why is Google sign-in not working?</summary>
-            <p>
-              Reload the extension at chrome://extensions, check your internet connection, and confirm your email is an
-              authorized test user. If the Google sign-in window is cancelled, try again. A newly deployed server can
-              take a few minutes to become available.
-            </p>
-          </details>
-          <details>
-            <summary>Where do my events go?</summary>
-            <p>
-              The extension opens a prepared event in Google Calendar. Review its date, time, and location, then select
-              Save in Google Calendar. The dashboard records sent events, not confirmation that you saved them.
-            </p>
-          </details>
-          <details>
-            <summary>Can I skip the card?</summary>
-            <p>
-              Yes. In Settings, After a capture decides what happens when you right-click an event, use the keyboard
-              shortcut, or Pick on this page: Show the card (to check it first), Open Google Calendar (a filled-in
-              Calendar tab; you press Save there), or Save straight away (with Google Calendar connected, with Undo).
-              Without an event name and a valid date, nothing opens and a short note says so.
-            </p>
-          </details>
-          <details>
-            <summary>Why don't all my calendar events appear?</summary>
-            <p>
-              The dashboard only tracks events sent through this extension while signed in. It does not import existing
-              Google Calendar events or synchronize changes made in Calendar.
-            </p>
-          </details>
-          <details>
-            <summary>How can I delete my dashboard history?</summary>
-            <p>
-              After signing in, open Personalize and choose Clear my dashboard history. This removes your account's
-              dashboard records; it does not delete events from Google Calendar.
-            </p>
-          </details>
-          <details>
-            <summary>Who can access Admin?</summary>
-            <p>
-              Admin access is restricted to accounts authorized by the extension owner. Google sign-in does not grant an
-              ordinary user admin access.
-            </p>
-          </details>
-        </div>
-        <div class="public-page-end">
-          <div>
-            <strong>Still need a hand?</strong>
-            <p>Do not include access tokens or private event details in a report.</p>
+
+      <!-- P5 · Support -->
+      <section
+        id="support-view"
+        class="public-page page-container"
+        role="tabpanel"
+        aria-labelledby="tab-support"
+        hidden
+      >
+        <header class="page-header">
+          <div class="page-header-copy">
+            <p class="page-eyebrow">Support</p>
+            <h1 class="page-title">How can we help?</h1>
+            <p class="page-lead">Answers about your account, your events, and your privacy.</p>
           </div>
-          <a
-            class="button ghost"
-            href="https://github.com/angelacchan1/gcal-add-event-extension/issues"
-            target="_blank"
-            rel="noopener"
-            >Report an issue</a
-          >
+        </header>
+        <div class="sh-narrow-support">
+          <div class="support-questions">
+            <label class="support-search"
+              ><span class="visually-hidden">Search support</span
+              ><input
+                id="support-search"
+                class="sh-field"
+                type="search"
+                placeholder="Search accounts, events, privacy..."
+                autocomplete="off"
+            /></label>
+            <p id="support-search-status" class="muted small" role="status" hidden></p>
+            <details>
+              <summary>How do I access my dashboard?</summary>
+              <p>
+                Choose Sign in with Google and use your own Google account. During testing, the extension owner must add
+                your email to the Google OAuth test-user list. Your account opens your personal dashboard, not the admin
+                dashboard.
+              </p>
+            </details>
+            <details>
+              <summary>Why is Google sign-in not working?</summary>
+              <p>
+                Reload the extension at chrome://extensions, check your internet connection, and confirm your email is
+                an authorized test user. If the Google sign-in window is cancelled, try again. A newly deployed server
+                can take a few minutes to become available.
+              </p>
+            </details>
+            <details>
+              <summary>Where do my events go?</summary>
+              <p>
+                The extension opens a prepared event in Google Calendar. Review its date, time, and location, then
+                select Save in Google Calendar. The dashboard records sent events, not confirmation that you saved them.
+              </p>
+            </details>
+            <details>
+              <summary>Can I skip the card?</summary>
+              <p>
+                Yes. In Settings, After a capture decides what happens when you right-click an event, use the keyboard
+                shortcut, or Pick on this page: Show the card (to check it first), Open Google Calendar (a filled-in
+                Calendar tab; you press Save there), or Save straight away (with Google Calendar connected, with Undo).
+                Without an event name and a valid date, nothing opens and a short note says so.
+              </p>
+            </details>
+            <details>
+              <summary>What does the on-device reader download?</summary>
+              <p>
+                Events are read on this computer. If this computer can run it, an on-device AI (about 2.3 GB) downloads
+                in the background; until it's ready, the built-in reader reads captures. You can turn it off or remove
+                it in Settings, under Reading events.
+              </p>
+            </details>
+            <details>
+              <summary>Why don't all my calendar events appear?</summary>
+              <p>
+                The dashboard only tracks events sent through this extension while signed in. It does not import
+                existing Google Calendar events or synchronize changes made in Calendar.
+              </p>
+            </details>
+            <details>
+              <summary>How can I delete my dashboard history?</summary>
+              <p>
+                After signing in, open Personalize and choose Clear my dashboard history. This removes your account's
+                dashboard records; it does not delete events from Google Calendar.
+              </p>
+            </details>
+            <details>
+              <summary>Who can access Admin?</summary>
+              <p>
+                Admin access is restricted to accounts authorized by the extension owner. Google sign-in does not grant
+                an ordinary user admin access.
+              </p>
+            </details>
+          </div>
+          <aside class="public-page-end support-stuck sh-card" aria-labelledby="support-stuck-title">
+            <h2 id="support-stuck-title" class="sh-card-title">Still stuck?</h2>
+            <p>Send us what happened. Do not include access tokens or private event details in a report.</p>
+            <a
+              class="button primary"
+              href="https://github.com/angelacchan1/gcal-add-event-extension/issues"
+              target="_blank"
+              rel="noopener"
+              >Report an issue</a
+            >
+          </aside>
         </div>
       </section>
-      <div id="workspace-view" hidden>
-        <section class="intro">
-          <div>
-            <p class="eyebrow page-kicker">
-              <span class="workspace-dot"></span><span id="workspace-state">Public workspace</span>
+
+      <!-- 2b / 2c · My dashboard (signed in) -->
+      <div id="workspace-view" class="page-container" hidden>
+        <header class="page-header has-tabs intro">
+          <div class="page-header-copy">
+            <p class="page-eyebrow">
+              <span class="workspace-dot" aria-hidden="true"></span><span>My dashboard</span>
+              <span aria-hidden="true">·</span><span id="workspace-state">Public workspace</span>
             </p>
-            <h1 id="greeting" class="page-title">Here’s what’s<br /><span class="accent">ahead.</span></h1>
-            <p class="muted page-lead" id="workspace-description">A clear space for what's next.</p>
+            <h1 id="greeting" class="page-title">Here’s what’s <span class="accent">ahead.</span></h1>
+            <p class="page-lead" id="workspace-description">A clear space for what's next.</p>
           </div>
-          <div class="intro-actions">
-            <button id="wrapped-button" class="button ghost wrapped-cta" type="button">Your semester, wrapped</button
-            ><a class="button ghost" href="https://calendar.google.com/" target="_blank" rel="noopener">Open Calendar</a
+          <div class="page-header-actions intro-actions">
+            <a class="button ghost" href="https://calendar.google.com/" target="_blank" rel="noopener"
+              >Open Calendar <span aria-hidden="true">↗</span></a
             ><a class="button primary" href="../import/import.html">Add event</a>
           </div>
-        </section>
-        <div id="public-notice" class="public-notice">
+        </header>
+        <nav class="sh-tabs product-tabs" role="tablist" aria-label="My dashboard">
+          <button
+            id="tab-overview"
+            role="tab"
+            aria-selected="true"
+            aria-controls="overview-view"
+            data-view="overview"
+            type="button"
+            hidden
+          >
+            Home
+          </button>
+          <button
+            id="tab-about"
+            role="tab"
+            aria-selected="false"
+            aria-controls="about-view"
+            data-view="about"
+            tabindex="-1"
+            type="button"
+            hidden
+          >
+            About
+          </button>
+          <button
+            id="tab-support"
+            role="tab"
+            aria-selected="false"
+            aria-controls="support-view"
+            data-view="support"
+            tabindex="-1"
+            type="button"
+            hidden
+          >
+            Support
+          </button>
+          <button
+            id="tab-planner"
+            role="tab"
+            aria-selected="false"
+            aria-controls="planner-view"
+            data-view="planner"
+            tabindex="-1"
+            type="button"
+            hidden
+          >
+            Planner
+          </button>
+          <button
+            id="tab-activity"
+            role="tab"
+            aria-selected="false"
+            aria-controls="activity-view"
+            data-view="activity"
+            tabindex="-1"
+            type="button"
+            hidden
+          >
+            Activity
+          </button>
+        </nav>
+        <div id="public-notice" class="public-notice sh-card">
           <img src="../../icons/logo.svg" width="36" height="36" alt="" />
           <div>
             <strong>Your space. Your schedule.</strong>
@@ -484,138 +663,111 @@
           </div>
           <button id="connect-account" class="button ghost" type="button">Connect Google account</button>
         </div>
-        <section class="metrics" aria-label="Your activity">
-          <div>
-            <p class="metric-label">Sent this week</p>
-            <strong id="week-count">0</strong><span id="week-change"></span>
-          </div>
-          <div>
-            <p class="metric-label">Coming up</p>
-            <strong id="upcoming-count">0</strong><span>Next 7 days</span>
-          </div>
-          <div>
-            <p class="metric-label">Your top category</p>
-            <strong id="top-category">—</strong><span>Last 30 days</span>
-          </div>
-        </section>
+
         <section id="planner-view" class="planner" role="tabpanel" aria-labelledby="tab-planner" hidden>
-          <div class="section-head">
-            <div>
-              <h2 id="planner-title" class="section-title">Your week</h2>
-              <p class="muted small" id="week-label"></p>
-            </div>
-            <div class="week-controls">
+          <div class="planner-toolbar section-head">
+            <div class="planner-toolbar-start">
+              <h2 id="planner-title" class="planner-week" aria-describedby="week-label">
+                <span id="week-label"></span>
+              </h2>
               <button
                 id="previous-week"
-                class="icon-button"
+                class="sh-square"
                 type="button"
                 title="Previous week"
                 aria-label="Previous week"
               >
-                &#8592;</button
-              ><button id="this-week" class="button ghost" type="button">This week</button
-              ><button id="next-week" class="icon-button" type="button" title="Next week" aria-label="Next week">
-                &#8594;
+                ←
               </button>
+              <button id="next-week" class="sh-square" type="button" title="Next week" aria-label="Next week">→</button>
+              <button id="this-week" class="sh-button secondary small this-week" type="button">This week</button>
+            </div>
+            <div class="planner-toolbar-end">
+              <div id="category-filter" class="categories" role="group" aria-label="Filter by category"></div>
             </div>
           </div>
-          <div id="category-filter" class="categories" role="group" aria-label="Filter by category"></div>
-          <div id="week-grid" class="week-grid" role="group" aria-label="Choose a day"></div>
-          <div class="agenda-head">
-            <h3 id="agenda-title" class="subsection-title">This week's events</h3>
-            <button id="show-week" class="link-button" type="button" hidden>Show full week</button>
+          <div class="planner-layout">
+            <div class="planner-main">
+              <div id="week-grid" class="week-grid" role="group" aria-label="Choose a day"></div>
+              <div class="sh-card planner-agenda">
+                <div class="agenda-head sh-card-head">
+                  <h3 id="agenda-title" class="sh-card-title">This week's events</h3>
+                  <span id="agenda-count" class="agenda-count"></span>
+                  <button id="show-week" class="sh-link link-button" type="button" hidden>Show full week</button>
+                </div>
+                <ul id="agenda" class="agenda" aria-labelledby="agenda-title" aria-live="polite"></ul>
+                <p class="source-note">
+                  Events you've added, by date and category. To see an event's details or move it, use Saved calendar
+                  events.
+                </p>
+              </div>
+            </div>
+            <aside id="planner-tray" class="planner-tray" aria-label="Saved events and recap">
+              <section class="sh-card wrapped-card" aria-labelledby="wrapped-title">
+                <p class="wrapped-kicker">Semester Wrapped</p>
+                <h3 id="wrapped-title" class="sh-card-title">Your term in numbers.</h3>
+                <button id="wrapped-button" class="sh-link wrapped-cta" type="button">
+                  See your Wrapped <span aria-hidden="true">→</span>
+                </button>
+              </section>
+            </aside>
           </div>
-          <div id="agenda" class="agenda" aria-live="polite"></div>
-          <p class="source-note">
-            Capture activity above records sent events. Use Saved calendar events below to view current details or move
-            confirmed saves.
-          </p>
         </section>
+
         <section id="activity-view" class="activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
-          <div class="section-head">
-            <h2 id="activity-title" class="section-title">Your activity</h2>
-            <div class="range-control" role="group" aria-label="Activity period">
-              <button type="button" data-range="7">7 days</button
-              ><button type="button" data-range="30" aria-pressed="true">30 days</button>
+          <section class="metrics sh-card" aria-label="Your activity">
+            <div>
+              <p class="metric-label">Sent this week</p>
+              <strong id="week-count" class="metric-blue">0</strong><span id="week-change"></span>
             </div>
-          </div>
-          <div class="activity-layout">
-            <div><div id="activity-chart" class="chart"></div></div>
-            <div class="insights">
-              <h3 class="subsection-title">Your patterns</h3>
+            <div>
+              <p class="metric-label">Coming up</p>
+              <strong id="upcoming-count" class="metric-green">0</strong><span>Next 7 days</span>
+            </div>
+            <div>
+              <p class="metric-label">Top category</p>
+              <strong id="top-category">—</strong><span id="top-category-note">Last 30 days</span>
+            </div>
+            <div>
+              <p class="metric-label">Favorite capture</p>
+              <strong id="top-capture">—</strong><span id="top-capture-note">Last 30 days</span>
+            </div>
+          </section>
+          <div class="activity-layout sh-grid-12">
+            <section class="sh-card activity-chart-card" aria-labelledby="activity-title">
+              <div class="sh-card-head">
+                <div>
+                  <h2 id="activity-title" class="sh-card-title">Events added</h2>
+                  <p id="activity-total" class="sh-card-note"></p>
+                </div>
+                <div class="range-control sh-segmented" role="group" aria-label="Activity period">
+                  <button type="button" data-range="7">7 days</button
+                  ><button type="button" data-range="30" aria-pressed="true">30 days</button>
+                </div>
+              </div>
+              <div id="activity-chart" class="chart"></div>
+            </section>
+            <section class="sh-card insights" aria-labelledby="patterns-title">
+              <h3 id="patterns-title" class="sh-card-title">Your patterns</h3>
+              <ul id="category-bars" class="category-bars"></ul>
               <p id="capture-insight"></p>
               <p id="category-insight"></p>
               <p id="rhythm-insight"></p>
-            </div>
+            </section>
           </div>
-          <section class="year" aria-labelledby="year-title">
-            <div class="section-head">
+          <section class="year sh-card" aria-labelledby="year-title">
+            <div class="sh-card-head">
               <div>
-                <h3 id="year-title" class="subsection-title">Your year in events</h3>
-                <p id="year-summary" class="muted small"></p>
+                <h3 id="year-title" class="sh-card-title">Your year in events</h3>
+                <p id="year-summary" class="sh-card-note"></p>
               </div>
             </div>
             <div id="year-heatmap"></div>
           </section>
         </section>
       </div>
-      <p id="status" class="message error" role="alert" hidden></p>
+      <div class="page-container"><p id="status" class="message error" role="alert" hidden></p></div>
     </main>
-    <footer class="product-footer">
-      <nav class="footer-group" aria-labelledby="footer-product-title">
-        <h2 id="footer-product-title">Product</h2>
-        <a href="#overview">Home</a>
-        <a href="../import/import.html">Add event</a>
-        <a href="#planner">My dashboard</a>
-        <a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a>
-      </nav>
-      <nav class="footer-group" aria-labelledby="footer-help-title">
-        <h2 id="footer-help-title">Help</h2>
-        <a href="#support">Support &amp; FAQs</a>
-        <a href="../settings/settings.html">Settings</a>
-        <a href="https://github.com/angelacchan1/gcal-add-event-extension/issues" target="_blank" rel="noopener"
-          >Report an issue</a
-        >
-        <a class="admin-link" href="../dashboard/dashboard.html" hidden>Admin</a>
-      </nav>
-      <nav class="footer-group" aria-labelledby="footer-about-title">
-        <h2 id="footer-about-title">About &amp; privacy</h2>
-        <a href="#about">About the extension</a>
-        <a href="../../site/privacy.html">Privacy policy</a>
-        <a href="../workspace/workspace.html">Drafts &amp; History</a>
-        <a href="https://github.com/angelacchan1/gcal-add-event-extension" target="_blank" rel="noopener"
-          >Source code</a
-        >
-      </nav>
-      <div class="footer-bottom">
-        <span id="product-version"></span
-        ><a id="back-to-top" href="#" class="footer-top-link"> Back to top <span aria-hidden="true">&#8593;</span> </a>
-      </div>
-    </footer>
-    <dialog id="preview-dialog" class="preview-dialog" aria-labelledby="preview-dialog-title">
-      <div class="preview-dialog-head">
-        <h2 id="preview-dialog-title">Capture example</h2>
-        <button id="close-preview" class="icon-button" type="button" title="Close preview" aria-label="Close preview">
-          ×
-        </button>
-      </div>
-      <img id="full-preview" alt="" />
-      <p id="full-preview-caption"></p>
-      <div class="viewer-controls">
-        <button
-          id="preview-previous"
-          class="icon-button"
-          type="button"
-          title="Previous example"
-          aria-label="Previous example"
-        >
-          &#8592;</button
-        ><span id="viewer-position" role="status"></span
-        ><button id="preview-next" class="icon-button" type="button" title="Next example" aria-label="Next example">
-          &#8594;
-        </button>
-      </div>
-    </dialog>
     <dialog id="profile-dialog" aria-labelledby="profile-title">
       <form id="profile-form">
         <h2 id="profile-title">Make it yours</h2>
@@ -648,12 +800,11 @@
     <script src="../lib/time-zones.js"></script>
     <script src="../lib/recurrence.js"></script>
     <script src="../lib/calendar-url.js"></script>
-    <script src="feature-demo.js"></script>
-    <script src="../../site/download-flow.js"></script>
     <script src="../lib/practice-event.js"></script>
     <script src="home-start.js"></script>
+    <script src="home-demo.js"></script>
+    <script src="home-recent.js"></script>
     <script src="personal.js"></script>
-    <script src="home-cta.js"></script>
     <script src="recap.js"></script>
     <script src="interface-polish.js"></script>
     <script src="../ui/record-peek.js"></script>

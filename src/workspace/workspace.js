@@ -91,6 +91,15 @@
 
   async function render() {
     const state = await ask({ type: "RECOVERY_LIST" });
+    // Each tab shows how many it holds (design P3).
+    for (const [id, items] of [
+      ["draft-list", state.drafts],
+      ["batch-list", state.jobs],
+      ["receipt-list", state.receipts],
+    ]) {
+      const count = document.querySelector(`[data-count="${id}"]`);
+      if (count) count.textContent = String(items?.length ?? 0);
+    }
     $("draft-list").replaceChildren(
       ...(state.drafts.length
         ? state.drafts
