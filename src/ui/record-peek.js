@@ -44,7 +44,7 @@
               .map((text) => el("p", {}, [text])),
           ]),
           el("p", { className: "muted" }, [
-            "Dates, categories, and capture methods only. Calendar changes are not synced.",
+            "The title is kept on this computer only. Changes made in Google Calendar aren't synced here.",
           ])
         );
         dialog.showModal();

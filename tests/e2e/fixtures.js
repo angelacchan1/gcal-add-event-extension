@@ -144,6 +144,8 @@ const test = base.extend({
               }
               if (message.type === "SUGGEST_CATEGORIES") return { ok: true, categories: [] };
               if (message.type === "GET_RECENT") return { ok: true, events: [] };
+              if (message.type === "HISTORY_DETAILS") return { ok: true, details: window.__historyDetails ?? {} };
+              if (message.type === "HISTORY_DELETE") (window.__historyDeleted ??= []).push(message.id);
               return { ok: true };
             },
           },

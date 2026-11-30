@@ -436,6 +436,7 @@ be used to get around the passcode.
 | Data                                      | Contents                                                                                                                                                 |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images.                                |
+| History details (`historyDetails`)        | per added event, keyed by its record: the title, and whether it was only opened in a Calendar tab. Never sent to the server.                             |
 | "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                                                     |
 | Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                                            |
 | Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                                               |

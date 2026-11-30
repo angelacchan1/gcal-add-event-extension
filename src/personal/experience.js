@@ -96,7 +96,7 @@
 
   const search = el("input", {
     type: "search",
-    placeholder: "Search category, date or capture method",
+    placeholder: "Search title, category, date or capture method",
     "aria-label": "Search your event history",
   });
   const from = el("input", { type: "date", "aria-label": "History from date" });
@@ -129,6 +129,38 @@
   ]);
   document.getElementById("activity-view").append(history);
   let records = [];
+  // Titles, and which events were only opened in a Calendar tab, from this computer (src/lib/history-details.js).
+  let details = {};
+  const titleOf = (r) => details[r.id]?.title || "";
+  const methodOf = (r) =>
+    `${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}${details[r.id]?.opened ? " · Opened in Calendar, not confirmed" : ""}`;
+
+  /** A Delete button that asks once more before deleting the record everywhere (the Calendar event stays). */
+  function deleteButton(r) {
+    const button = el("button", { type: "button", className: "button ghost history-delete" }, ["Delete"]);
+    let armed = false;
+    button.addEventListener("click", async () => {
+      if (!armed) {
+        armed = true;
+        button.textContent = "Confirm delete";
+        button.setAttribute("aria-label", `Confirm deleting ${titleOf(r) || "this event"} from your history`);
+        return;
+      }
+      button.disabled = true;
+      try {
+        const response = await chrome.runtime.sendMessage({ type: "HISTORY_DELETE", id: r.id, eventDate: r.eventDate });
+        if (!response?.ok) throw new Error(response?.error || "Couldn't delete this entry.");
+        document.dispatchEvent(new CustomEvent("historydeleted", { detail: r.id }));
+      } catch (error) {
+        button.disabled = false;
+        armed = false;
+        button.textContent = "Delete";
+        historyCount.textContent = error.message;
+      }
+    });
+    return button;
+  }
+
   function renderHistory() {
     resetFilters.hidden = !search.value && !from.value && !until.value;
     const invalidRange = Boolean(from.value && until.value && from.value > until.value);
@@ -148,7 +180,7 @@
       (r) =>
         (!from.value || r.eventDate >= from.value) &&
         (!until.value || r.eventDate <= until.value) &&
-        `${r.eventDate} ${globalThis.SnapCal.categories.categoryLabel(r.category)} ${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}`
+        `${r.eventDate} ${titleOf(r)} ${globalThis.SnapCal.categories.categoryLabel(r.category)} ${methodOf(r)}`
           .toLowerCase()
           .includes(query)
     );
@@ -165,8 +197,10 @@
             .map((r) =>
               el("div", { className: "history-row", role: "listitem", tabIndex: -1 }, [
                 el("time", { dateTime: r.eventDate }, [r.eventDate]),
+                el("strong", { className: "history-title" }, [titleOf(r) || "Untitled event"]),
                 el("span", {}, [globalThis.SnapCal.categories.categoryLabel(r.category)]),
-                el("span", { className: "muted" }, [globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]]),
+                el("span", { className: "muted" }, [methodOf(r)]),
+                deleteButton(r),
               ])
             )
         : [
@@ -201,9 +235,16 @@
     resetHistoryPage();
     search.focus();
   });
-  document.addEventListener("accountrecords", (event) => {
+  document.addEventListener("accountrecords", async (event) => {
     records = /** @type {CustomEvent} */ (event).detail;
     resetHistoryPage();
+    const shown = records;
+    const response = await chrome.runtime
+      .sendMessage({ type: "HISTORY_DETAILS", ids: records.map((r) => r.id) })
+      .catch(() => null);
+    if (records !== shown) return;
+    details = (response?.ok && response.details) || {};
+    renderHistory();
   });
   exportButton.addEventListener("click", () => {
     if (!records.length) return;

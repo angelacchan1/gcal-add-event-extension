@@ -1782,7 +1782,8 @@ body[data-account="public"] #workspace-view {
 }
 .history-row {
   display: grid;
-  grid-template-columns: 120px 1fr 1fr;
+  grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 0.7fr) minmax(0, 1.2fr) auto;
+  align-items: center;
   gap: 20px;
   padding: 18px 0;
   border-bottom: 1px solid var(--hairline);
@@ -1823,11 +1824,14 @@ body[data-account="public"] #workspace-view {
     font-size: 40px;
   }
   .history-row {
-    grid-template-columns: 100px 1fr;
-    gap: 12px;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 4px 12px;
   }
-  .history-row .muted {
+  .history-row > :not(time) {
     grid-column: 2;
+  }
+  .history-row .history-delete {
+    justify-self: start;
   }
 }
 

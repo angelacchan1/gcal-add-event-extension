@@ -22,6 +22,7 @@ importScripts(
   "lib/fingerprints.js",
   "lib/category-memory.js",
   "lib/event-history.js",
+  "lib/history-details.js",
   "lib/analytics.js",
   "lib/analytics-store.js",
   "lib/calendar-url.js",
@@ -71,6 +72,8 @@ const store = analyticsStore.createAnalyticsStore(chrome.storage.local);
 const fingerprinter = fingerprints.createFingerprinter(chrome.storage.local);
 const memoryStore = categoryMemory.createCategoryMemoryStore(chrome.storage.local, fingerprinter);
 const addedEvents = eventHistory.createEventHistory(chrome.storage.local, fingerprinter);
+// History's titles, and whether each event was only opened in a Calendar tab. On this computer only.
+const historyDetails = globalThis.SnapCal.historyDetails.createHistoryDetails(chrome.storage.local);
 const usage = createUsage();
 const calendarPrefs = calendarPreferences.createPreferencesStore(chrome.storage.local);
 const calendarAccess = calendarAuth.createCalendarAuth(/** @type {any} */ (chrome.identity));
@@ -498,6 +501,11 @@ async function logAdded(event, source, suggestedCategory, link, { oneClick = fal
   // Only the date, event date, category, and capture type are kept (see analytics.js).
   const record = analytics.createRecord(event, { inputType: INPUT_TYPE_BY_SOURCE[source] });
   if (recordId) record.id = recordId;
+  // The title stays on this computer, for History. Without one-click add the event was only opened in a
+  // Calendar tab, and whether it was saved there can't be seen, so History says it isn't confirmed.
+  await historyDetails
+    .remember(record.id, { title: event.title, opened: !oneClick })
+    .catch((error) => console.warn("Couldn't save History's details:", error));
   try {
     await store.addRecords([record]);
     await addedEvents.remember(event, record.addedOn);
@@ -1263,6 +1271,31 @@ const MESSAGE_HANDLERS = {
   },
   OPEN_CALENDAR: async (message, sender) => {
     await handleOpenCalendar(message, sender);
+    return {};
+  },
+  // History (My dashboard): the titles and "not confirmed" marks of the records it shows, dropping those of
+  // records that no longer exist.
+  HISTORY_DETAILS: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Open History in the extension.");
+    const ids = Array.isArray(message.ids) ? message.ids.filter((id) => typeof id === "string") : [];
+    return { details: await historyDetails.keepOnly(ids) };
+  },
+  // Deletes one History record everywhere: this computer, the dashboard server, "already added", and Recent.
+  // The event itself stays in Google Calendar.
+  HISTORY_DELETE: async (message, sender) => {
+    if (!isExtensionPage(sender)) throw new Error("Open History in the extension.");
+    const id = typeof message.id === "string" ? message.id : "";
+    if (!/^[a-zA-Z0-9-]{1,64}$/.test(id)) throw new Error("That history entry can't be deleted.");
+    const { title = "" } = (await historyDetails.all())[id] ?? {};
+    const event = { title, date: typeof message.eventDate === "string" ? message.eventDate : "" };
+    if (globalThis.SnapCal.googleAuth.configured() && (await globalThis.SnapCal.googleAuth.session()))
+      await globalThis.SnapCal.googleAuth.api(`/v1/me/events?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    await store.removeWhere((record) => record.id === id);
+    await historyDetails.forget(id);
+    if (title) {
+      await addedEvents.forget(event);
+      await recent.forget(event);
+    }
     return {};
   },
   REPORT_FEATURE: async (message) => {
