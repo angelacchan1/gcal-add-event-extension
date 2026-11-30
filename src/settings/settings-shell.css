@@ -1,0 +1,132 @@
+/*
+ * P4 · Settings on the shared page shell (src/ui/page-shell.css): a section list on the left (200px) and an
+ * 800px reading column, both on the shared left edge rather than re-centered.
+ */
+body.shell main.page {
+  width: 100%;
+  max-width: var(--sh-max);
+  margin-inline: auto;
+  padding-block: 0;
+}
+body.shell .page-header.hero {
+  margin: 0;
+  text-align: left;
+}
+body.shell .settings-nav {
+  position: sticky;
+  top: calc(var(--app-nav-height) + 24px);
+  display: grid;
+  gap: 2px;
+}
+body.shell .settings-nav a {
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--sh-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+body.shell .settings-nav a:hover {
+  color: var(--sh-text);
+}
+body.shell .settings-nav a[aria-current="true"] {
+  background: var(--sh-current);
+  color: var(--sh-current-ink);
+}
+body.shell .settings-column {
+  min-width: 0;
+}
+body.shell .settings-column .group {
+  width: auto;
+  max-width: none;
+  margin: 0 0 48px;
+  scroll-margin-top: calc(var(--app-nav-height) + 24px);
+}
+body.shell .settings-column .group:first-child .section-title {
+  margin-top: 0;
+}
+body.shell .settings-column .section-title {
+  margin: 0 0 16px;
+  color: var(--sh-text);
+  font: 700 22px / 1.25 var(--type-font) !important;
+  letter-spacing: -0.02em !important;
+}
+body.shell .settings-column .card {
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--sh-line);
+  border-radius: 16px;
+  background: var(--sh-card);
+  box-shadow: none;
+}
+body.shell .settings-column .row {
+  padding: 20px 24px;
+  border-color: var(--sh-line);
+}
+body.shell .settings-column .row strong {
+  color: var(--sh-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+body.shell .settings-column .row-note {
+  color: var(--sh-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* Radio cards: the chosen one gets a blue border and a soft blue fill. */
+body.shell .choice-list {
+  display: grid;
+  gap: 12px;
+}
+body.shell .choice-list > [role="radio"] {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 16px 16px 16px 48px;
+  border: 1px solid var(--sh-input);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--sh-text);
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+}
+body.shell .choice-list > [role="radio"]::before {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 16px;
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid light-dark(#9aa0a6, #5f6670);
+  border-radius: 50%;
+}
+body.shell .choice-list > [role="radio"][aria-checked="true"] {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+}
+body.shell .choice-list > [role="radio"][aria-checked="true"]::before {
+  border-color: var(--sh-accent);
+  background: radial-gradient(circle, var(--sh-accent) 0 4px, transparent 4.5px);
+}
+body.shell .choice-list > [role="radio"] strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+body.shell .choice-list > [role="radio"] span {
+  color: var(--sh-text-2);
+  font-size: 14px;
+}
+body.shell .settings-column > .saved,
+body.shell .settings-column > p {
+  color: var(--sh-muted);
+  font-size: 13px;
+}
+@media (max-width: 960px) {
+  body.shell .settings-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

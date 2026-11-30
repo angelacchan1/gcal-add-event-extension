@@ -34,7 +34,7 @@
     el(
       "div",
       {
-        className: "list-layout-options segmented glass-tabs compact",
+        className: "list-layout-options sh-segmented",
         role: "group",
         "aria-label": "Drafts & History layout",
       },

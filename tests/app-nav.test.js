@@ -11,7 +11,6 @@ const EXTENSION_PAGES = [
   "src/import/import.html",
   "src/settings/settings.html",
   "src/dashboard/dashboard.html",
-  "src/welcome/welcome.html",
   "src/workspace/workspace.html",
 ];
 
@@ -34,7 +33,7 @@ describe("app navigation", () => {
     assert.ok(!PAGES.some((page) => page.id === "home" || page.label === "Home"), "Home isn't repeated as a link");
     assert.deepEqual(
       PAGES.map((page) => page.label),
-      ["Add event", "My dashboard", "Drafts & History", "Settings", "Support"]
+      ["Add event", "Dashboard", "Drafts & History", "Settings", "Support"]
     );
     for (const page of PAGES) {
       const file = page.href.replace(/^\//, "").replace(/#.*$/, "");

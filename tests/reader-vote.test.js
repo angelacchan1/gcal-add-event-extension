@@ -1,6 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { combine } = require("../src/lib/reader-vote.js");
+const { combine, builtinConfidence } = require("../src/lib/reader-vote.js");
+const alternatives = require("../src/lib/alternatives.js");
 const { parseEvents } = require("../src/lib/event-parser.js");
 
 const NOW = new Date(2026, 9, 4, 12, 0); // Sunday, October 4, 2026
@@ -133,4 +134,34 @@ test("a repeat the built-in reader found is kept, since the AI can't say an even
     [ai({ title: "Yoga", date: found[0].date, startTime: "18:00", location: "Rec Center" })],
   ]);
   assert.deepEqual(events[0].repeat, found[0].repeat);
+});
+
+test("the built-in reader is sure of short text it fully explains, so the AI isn't needed", () => {
+  const sure = (text) => builtinConfidence(text, builtin(text), { alternatives, now: NOW });
+  for (const text of [
+    "math lecture monday 9-10AM",
+    "Dentist tomorrow at 3pm",
+    // Several lines, a place it found, a date with no time, filler words.
+    "#GaeP\nNov 28 2026 at 8:16 PM",
+    "Study group\nThursday 7pm\nOlin Library",
+    "Concert April 2 2027",
+    "Reminder: office hours are Friday 3-4pm",
+  ])
+    assert.deepEqual(sure(text), { sure: true, reasons: [] }, text);
+});
+
+test("the built-in reader escalates to the AI with its reasons", () => {
+  const reasons = (text) => builtinConfidence(text, builtin(text), { alternatives, now: NOW }).reasons;
+  assert.deepEqual(reasons("team sync dec 4 2-3pm in room 201"), ["leftover"]);
+  assert.deepEqual(reasons("Meeting Monday or Tuesday 3pm"), ["conflict", "title"]);
+  assert.deepEqual(reasons("yo we're doing maya's bday dinner at Lucali on Oct 24 2027, 8pm"), ["title", "place"]);
+  assert.deepEqual(reasons("math lecture"), ["date"]);
+  assert.deepEqual(reasons("Party Feb 30 2027 8pm"), ["date"]);
+  assert.deepEqual(reasons("Lunch Monday noon\nDinner Tuesday 7pm"), ["size"]);
+  assert.deepEqual(reasons("x".repeat(301)), ["size"]);
+  // Without the alternatives module it can't rule out a competing date, so it never keeps its reading.
+  assert.deepEqual(
+    builtinConfidence("Dentist tomorrow at 3pm", builtin("Dentist tomorrow at 3pm"), { now: NOW }).reasons,
+    ["conflict"]
+  );
 });

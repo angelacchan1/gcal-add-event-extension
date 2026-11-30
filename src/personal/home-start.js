@@ -1,3 +1,6 @@
+/**
+ * Home's Get set up card: the capture shortcut, and copying the practice text.
+ */
 (function () {
   "use strict";
   const text = globalThis.SnapCal.practiceEvent.practiceText();
@@ -6,9 +9,9 @@
     const status = document.getElementById("copy-status");
     try {
       await navigator.clipboard.writeText(text);
-      status.textContent = "Copied. Paste it into text import, or highlight it here and right-click.";
+      status.textContent = "Copied. Paste it into the box above, or into Add event.";
     } catch {
-      status.textContent = "Copy wasn't available. Select the event text above and copy it manually.";
+      status.textContent = "Copy wasn't available. Open the practice event instead.";
     }
   });
   document.getElementById("configure-shortcut").addEventListener("click", () => {

@@ -275,7 +275,9 @@
       if (title.length >= 3 && !isOnlyDateOrTime(title)) return clipTitle(title);
     }
 
-    const usable = lines.filter((line) => !BOILERPLATE_LINE.test(line) && !FIELD_LABEL.test(line));
+    const usable = lines.filter(
+      (line) => !BOILERPLATE_LINE.test(line) && !FIELD_LABEL.test(line) && !isColumnHeading(line)
+    );
     const preferred = usable.filter((line) => !isSideLine(line));
     for (const line of preferred.length > 0 ? preferred : usable) {
       if (location && tidyTitle(line) === tidyTitle(location)) continue;
@@ -283,6 +285,27 @@
       if (title.length >= 2) return clipTitle(title);
     }
     return "";
+  }
+
+  // A table's column headings ("Event   Date/Time   Location"). OCR often adds stray marks or clips words
+  // ("% Location", "y oa ime % Location"), so short leftovers don't count against it.
+  const HEADING_WORD =
+    /^(?:event|events|name|title|what|date|dates|time|times|day|when|where|location|venue|room|place|details|description)$/i;
+
+  /**
+   * True for a line of column headings, with no digits ("Room 101" is a place, not a heading).
+   * @param {string} line
+   */
+  function isColumnHeading(line) {
+    if (/\d/.test(line)) return false;
+    const words = line
+      .split(/[\s/|]+/)
+      .map((word) => word.replace(/[^\p{L}]/gu, ""))
+      .filter(Boolean);
+    return (
+      words.some((word) => HEADING_WORD.test(word)) &&
+      words.every((word) => HEADING_WORD.test(word) || word.length <= 3)
+    );
   }
 
   /** @param {string} title */
@@ -306,9 +329,9 @@
     `^(?:${dateParser.MONTH_PATTERN}|${dateParser.WEEKDAY_PATTERN}|noon|midnight|exam|lab|report|lecture|chapter|section|week|day|version|pset|homework|quiz|unit|module|part|page|class|course|spring|summer|fall|winter|cs|math|tickets?|seats?|over|under|about|around|nearly|almost|top|than|up)$`,
     "i"
   );
-  // "Gates 122", "Barnes Hall 110" (but not "Over 100 employers").
+  // "Gates 122", "Barnes Hall 110", "Schwartz SB10" (but not "Over 100 employers").
   const BUILDING_AND_ROOM =
-    /\b((?:[A-Z][a-z]+\s+){0,2}[A-Z][a-z]+\s+(?:Hall\s+)?[A-Z]?(\d{2,4})[A-Z]?)\b(?![/:.\d])(?!\s+[a-z])/g;
+    /\b((?:[A-Z][a-z]+\s+){0,2}[A-Z][a-z]+\s+(?:Hall\s+)?[A-Z]{0,2}(\d{2,4})[A-Z]?)\b(?![/:.\d])(?!\s+[a-z])/g;
   // "at Moosewood", "in the Statler Ballroom". The last group records whether the name ends a sentence or clause.
   const VENUE_PHRASE =
     /(?:^|\s)(at|in|@)\s+(?:the\s+)?((?:[A-Z][\w'’&.-]*)(?:\s+(?:[A-Z0-9][\w'’&.-]*|of|and|&|on|the)){0,5})(?=\s*([.!?,;)]|$|\s+(?:on|at|from|this|next|tomorrow|tonight|for|with|to)\b)|)/gm;
@@ -417,8 +440,12 @@
         if (NOT_A_PLACE_NAME.test(words[0])) continue;
         const named = words.join(" ");
         const endsWithPlaceWord = PLACE_WORD_PATTERN.test(words[words.length - 1]);
+        // "in CIS 142!", "in Gates G01.": a building and room number that ends the clause.
+        const endsWithRoom =
+          words.length > 1 && ending !== undefined && /^[A-Z]{0,2}\d{1,4}[A-Z]?$/.test(words[words.length - 1]);
         // "in Barton Hall" names a place; "in Tech Panel" doesn't, but "at Moosewood?" does.
-        if (endsWithPlaceWord || (preposition.toLowerCase() !== "in" && ending !== undefined)) return tidyPlace(named);
+        if (endsWithPlaceWord || endsWithRoom || (preposition.toLowerCase() !== "in" && ending !== undefined))
+          return tidyPlace(named);
       }
     }
     // Asides like "(rain location: Mann Library)" aren't the place. (Each line is cleaned once, not once per part.)

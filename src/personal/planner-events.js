@@ -8,17 +8,21 @@
   const status = el("p", { role: "status", "aria-live": "polite", className: "feedback-status" });
   const undo = el("button", { type: "button", className: "button ghost", hidden: true }, ["Undo move"]);
   const refresh = el("button", { type: "button", className: "button ghost" }, ["Refresh saved events"]);
+  section.classList.add("sh-card");
   section.append(
-    el("h2", { id: "saved-calendar-title", className: "section-title" }, ["Saved calendar events"]),
-    el("p", { className: "muted" }, [
-      "Drag an event onto a day above, or choose a date below. These are confirmed saves from this device’s recent history.",
+    el("h2", { id: "saved-calendar-title", className: "sh-card-title" }, ["Saved calendar events"]),
+    el("p", { className: "sh-card-note" }, [
+      "Drag one onto a day to move it, or choose a date. Confirmed saves from this device’s recent history.",
     ]),
     refresh,
     list,
     status,
     undo
   );
-  document.getElementById("planner-view").append(section);
+  // The tray beside the week (design 2b), above the Semester Wrapped card.
+  const tray = document.getElementById("planner-tray");
+  if (tray) tray.prepend(section);
+  else document.getElementById("planner-view").append(section);
   let revision = 0,
     entries = [],
     dragged = null,

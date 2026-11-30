@@ -7,7 +7,6 @@
     const value = raw && typeof raw === "object" ? raw : {};
     return {
       name: typeof value.name === "string" ? value.name.trim().slice(0, 40) : "",
-      goal: Number.isInteger(value.goal) && value.goal >= 1 && value.goal <= 100 ? value.goal : 5,
       category: value.category === "all" || categories.isValidCategory(value.category) ? value.category : "all",
     };
   }

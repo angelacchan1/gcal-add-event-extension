@@ -296,6 +296,17 @@ html.motion .stage {
   line-height: 1.05;
   letter-spacing: 0;
 }
+.hero-logo {
+  display: block;
+  margin-bottom: 4px;
+}
+/* The headline under the name. */
+.hero-tagline {
+  font-size: clamp(26px, 3.4vw, 40px);
+  font-weight: 750;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
 .hero-sub {
   max-width: 34em;
   font-size: clamp(17px, 1.6vw, 21px);

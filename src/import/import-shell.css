@@ -1,0 +1,161 @@
+/*
+ * P1 · Add event on the shared page shell (src/ui/page-shell.css): source tabs and the drop zone (7/12)
+ * beside the draft (5/12).
+ */
+body.shell main.page {
+  width: 100%;
+  max-width: var(--sh-max);
+  margin-inline: auto;
+  padding-block: 0;
+}
+body.shell .page-header.hero {
+  margin: 0;
+  text-align: left;
+}
+body.shell .workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px;
+  align-items: start;
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+body.shell :is(.input-panel, .result-panel) {
+  box-sizing: border-box;
+  min-height: 390px;
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--sh-line);
+  border-radius: 16px;
+  background: var(--sh-card);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+/* Source tabs: a segmented track that fills the card. */
+body.shell .input-panel > .segmented {
+  display: flex;
+  gap: 4px;
+  width: auto;
+  margin: 0 0 16px;
+  padding: 4px;
+  border: 1px solid var(--sh-line);
+  border-radius: 12px;
+  background: var(--sh-page);
+  box-shadow: none;
+}
+body.shell .input-panel > .segmented > button {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--sh-muted);
+  font: 600 14px / 1 var(--type-font);
+  box-shadow: none;
+}
+body.shell .input-panel > .segmented > button[aria-selected="true"] {
+  color: var(--sh-current-ink);
+}
+/* The chosen source sits on the light tint every "you're here" cue uses; the shared sliding indicator (src/ui/interaction-motion.js) draws it. */
+body.shell .input-panel > .segmented {
+  position: relative;
+}
+body.shell .input-panel > .segmented > button {
+  position: relative;
+  z-index: 1;
+}
+body.shell .input-panel > .segmented > .sliding-tab-indicator {
+  border: 0;
+  border-radius: 9px;
+  background: var(--sh-current);
+  box-shadow: none;
+}
+body.shell .drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 280px;
+  margin: 0;
+  padding: 32px 24px;
+  border: 1px dashed var(--sh-dashed);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--sh-text);
+  text-align: center;
+}
+body.shell .drop-zone:is(:hover, :focus-visible, .dragging, .over) {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+}
+body.shell .drop-zone svg,
+body.shell .placeholder svg {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 8px;
+  padding: 11px;
+  border: 1px solid var(--sh-line);
+  border-radius: 12px;
+  background: var(--sh-raised);
+  fill: none;
+  stroke: var(--sh-muted);
+  stroke-width: 1.8;
+}
+body.shell .drop-zone strong {
+  font-size: 17px;
+  font-weight: 700;
+}
+body.shell .drop-zone .muted {
+  color: var(--sh-muted);
+  font-size: 14px;
+}
+body.shell .drop-zone u {
+  color: var(--sh-accent);
+  text-underline-offset: 2px;
+}
+body.shell .drop-zone kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--sh-input);
+  border-radius: 5px;
+  background: transparent;
+  font: 500 12px / 1 var(--sh-mono);
+}
+body.shell :is(.input-panel, .result-panel) textarea {
+  border: 1px solid var(--sh-input);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--sh-text);
+}
+body.shell .placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 340px;
+  padding: 24px;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+body.shell .placeholder strong {
+  color: var(--sh-text);
+  font-size: 17px;
+  font-weight: 700;
+}
+body.shell .placeholder p {
+  max-width: 300px;
+  margin: 0;
+  color: var(--sh-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 960px) {
+  body.shell .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -39,19 +39,10 @@
     { threshold: 0.12 }
   );
   document
-    .querySelectorAll(
-      ".capture-showcase > *, .account-overview > *, .about-principles section, .support-questions details, .public-page-end"
-    )
+    .querySelectorAll(".about-principles section, .support-questions details, .public-page-end")
     .forEach((node) => revealObserver.observe(node));
-  function positionIndicator() {
-    const nav = document.querySelector(".product-tabs");
-    const selected = nav.querySelector('[aria-selected="true"]');
-    if (!selected) return;
-    const outer = nav.getBoundingClientRect();
-    const rect = selected.getBoundingClientRect();
-    $("nav-indicator").style.width = `${rect.width}px`;
-    $("nav-indicator").style.transform = `translate(${rect.left - outer.left}px, ${rect.bottom - outer.top - 2}px)`;
-  }
+  // The dashboard tabs are underline tabs (src/ui/page-shell.css), so there is no sliding indicator to place.
+  function positionIndicator() {}
   // While the page is still arriving (its own entrance, or the move from another page), views switch
   // without a second animation; after that, a view change moves like a page change (src/ui/app-nav.css).
   let arrived = false;
@@ -78,7 +69,7 @@
   function setGreeting(first, second) {
     const title = $("greeting");
     if (!second) return title.replaceChildren(first.replace(/,$/, "."));
-    title.replaceChildren(`${first} `, document.createElement("br"), el("span", { className: "accent" }, [second]));
+    title.replaceChildren(`${first} `, el("span", { className: "accent" }, [second]));
   }
   let signInChecked = false; // true once the saved Google sign-in has been checked
   function selectView(view, addHistory = true) {
@@ -94,6 +85,7 @@
     activeView = view;
     quietUntil = performance.now() + 700;
     if (view !== "overview") stopPlayback();
+    else globalThis.SnapCal.homeDemo?.resume();
     // Home has no header of its own under the top bar (like apple.com); My dashboard has a title and its tabs.
     document.body.dataset.section = workspace ? "dashboard" : "home";
     document.querySelector("main").dataset.view = needsSignIn ? "signin" : view;
@@ -114,8 +106,6 @@
       // The header shows My dashboard's two tabs, once signed in.
       /** @type {HTMLElement} */ (tab).hidden = !WORKSPACE_VIEWS.includes(tab.getAttribute("data-view")) || !account;
     });
-    $("section-title").querySelector("strong").textContent = "My dashboard";
-    $("section-title").setAttribute("href", "#planner");
     if (workspace && account) render();
     const url = new URL(location.href);
     url.hash = view;
@@ -157,232 +147,12 @@
   document
     .querySelectorAll("[data-open-page]")
     .forEach((button) => button.addEventListener("click", () => selectView(button.getAttribute("data-open-page"))));
-  const demos = {
-    image: {
-      alt: "An event flyer converted into editable Google Calendar event details.",
-      caption: "From flyer to calendar. Review the details before you save.",
-    },
-    highlight: {
-      alt: "Highlighted event text prepared as a Google Calendar event.",
-      caption: "A few selected words. An event ready to review.",
-    },
-    click: {
-      alt: "An event captured directly from a webpage.",
-      caption: "Find it on a page. Bring it into your calendar.",
-    },
-  };
-  let demoMode = "image";
+  // The capture demo on Home (src/personal/home-demo.js) pauses whenever Home isn't showing.
   function stopPlayback() {
-    globalThis.SnapCal.featureDemo.pause();
+    globalThis.SnapCal.homeDemo?.pause();
   }
-  $("play-previews").addEventListener("click", () => {
-    globalThis.SnapCal.featureDemo.open(demoMode);
-  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopPlayback();
-  });
-  function updatePreview(mode) {
-    const previous = Object.keys(demos).indexOf(demoMode);
-    const index = Object.keys(demos).indexOf(mode);
-    demoMode = mode;
-    const frame = document.querySelector(".capture-demo");
-    frame.classList.remove("google-accent-pulse");
-    if (previous !== index && activeView === "overview" && !motionOff()) {
-      void (/** @type {HTMLElement} */ (frame).offsetWidth);
-      frame.classList.add("google-accent-pulse");
-    }
-    const image = $("capture-demo-image");
-    image.src = `../../site/assets/demo-${mode}.webp`;
-    image.alt = demos[mode].alt;
-    $("capture-demo-caption").textContent = demos[mode].caption;
-    $("demo-position").textContent = `0${index + 1} / 03`;
-    $("inline-preview-position").textContent =
-      `${{ image: "Image", highlight: "Selected text", click: "Screenshot" }[mode]} · ${index + 1} / 3`;
-    document
-      .querySelectorAll("[data-demo]")
-      .forEach((item) => item.setAttribute("aria-pressed", String(item.getAttribute("data-demo") === mode)));
-    const target = $("preview-dialog").open ? $("full-preview") : image;
-    if ($("preview-dialog").open) {
-      target.src = image.src;
-      target.alt = image.alt;
-      $("full-preview-caption").textContent = demos[mode].caption;
-      $("viewer-position").textContent = `${index + 1} / 3`;
-    }
-    target.getAnimations().forEach((animation) => animation.cancel());
-    if (!motionOff())
-      target.animate(
-        [
-          { opacity: 0.35, transform: `translateX(${index >= previous ? 20 : -20}px)` },
-          { opacity: 1, transform: "translateX(0)" },
-        ],
-        { duration: 400, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-      );
-  }
-  const captureButtons = [...document.querySelectorAll(".capture-modes [data-demo]")];
-  captureButtons.forEach((button) =>
-    button.addEventListener("click", () => {
-      stopPlayback();
-      const mode = button.getAttribute("data-demo");
-      const changed = mode !== demoMode;
-      updatePreview(mode);
-      document.querySelectorAll(".capture-method-details article").forEach((item) => {
-        item.querySelector("details").open = item.getAttribute("data-method") === mode;
-      });
-      if (changed && !motionOff()) {
-        button.getAnimations().forEach((animation) => animation.cancel());
-        button.animate([{ transform: "scale(0.97)" }, { transform: "scale(1.02)" }, { transform: "scale(1)" }], {
-          duration: 280,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-        });
-      }
-    })
-  );
-  captureButtons.forEach((button, index) => {
-    button.setAttribute("aria-controls", "capture-demo-image");
-    button.addEventListener("keydown", (event) => {
-      const key = /** @type {KeyboardEvent} */ (event).key;
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
-      event.preventDefault();
-      const next =
-        key === "Home"
-          ? 0
-          : key === "End"
-            ? captureButtons.length - 1
-            : (index + (key === "ArrowRight" ? 1 : -1) + captureButtons.length) % captureButtons.length;
-      const target = /** @type {HTMLButtonElement} */ (captureButtons[next]);
-      target.focus();
-      target.click();
-    });
-  });
-  $("back-to-top").addEventListener("click", (event) => {
-    event.preventDefault();
-    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "instant" : "smooth" });
-    $("tab-overview").focus({ preventScroll: true });
-  });
-  let previewOpener = null;
-  function openPreview(event) {
-    if ($("preview-dialog").open) return;
-    previewOpener =
-      event?.currentTarget instanceof HTMLButtonElement ? event.currentTarget : document.querySelector(".capture-demo");
-    stopPlayback();
-    const source = $("capture-demo-image").getBoundingClientRect();
-    $("full-preview").src = $("capture-demo-image").src;
-    $("full-preview").alt = demos[demoMode].alt;
-    $("full-preview-caption").textContent = demos[demoMode].caption;
-    $("preview-dialog").showModal();
-    $("viewer-position").textContent = `${Object.keys(demos).indexOf(demoMode) + 1} / 3`;
-    const target = $("full-preview").getBoundingClientRect();
-    if (!motionOff() && source.width && target.width && target.height) {
-      $("full-preview").animate(
-        [
-          {
-            opacity: 0.4,
-            transformOrigin: "top left",
-            transform: `translate(${source.left - target.left}px, ${source.top - target.top}px) scale(${source.width / target.width}, ${source.height / target.height})`,
-          },
-          { opacity: 1, transformOrigin: "top left", transform: "translate(0, 0) scale(1)" },
-        ],
-        { duration: 400, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
-      );
-    }
-  }
-  $("expand-preview").addEventListener("click", openPreview);
-  function stepPreview(direction) {
-    const modes = Object.keys(demos);
-    updatePreview(modes[(modes.indexOf(demoMode) + direction + modes.length) % modes.length]);
-  }
-  $("inline-preview-previous").addEventListener("click", () => {
-    stopPlayback();
-    stepPreview(-1);
-  });
-  $("inline-preview-next").addEventListener("click", () => {
-    stopPlayback();
-    stepPreview(1);
-  });
-  const gallery = document.querySelector(".capture-demo");
-  let drag = null;
-  let draggedImage = false;
-  $("capture-demo-image").addEventListener("click", () => {
-    if (!draggedImage) openPreview();
-    draggedImage = false;
-  });
-  gallery.addEventListener("pointerdown", (event) => {
-    if (/** @type {Element} */ (event.target).closest("button")) return;
-    const pointer = /** @type {PointerEvent} */ (event);
-    if (pointer.button !== 0) return;
-    draggedImage = false;
-    stopPlayback();
-    drag = { x: pointer.clientX, y: pointer.clientY, id: pointer.pointerId };
-    $("capture-demo-image")
-      .getAnimations()
-      .forEach((animation) => animation.cancel());
-  });
-  gallery.addEventListener("pointermove", (event) => {
-    const pointer = /** @type {PointerEvent} */ (event);
-    if (!drag || pointer.pointerId !== drag.id || motionOff()) return;
-    const delta = pointer.clientX - drag.x;
-    if (Math.abs(delta) > 8 || Math.abs(pointer.clientY - drag.y) > 8) draggedImage = true;
-    if (Math.abs(delta) <= Math.abs(pointer.clientY - drag.y)) return;
-    /** @type {HTMLElement} */ (gallery).setPointerCapture(pointer.pointerId);
-    gallery.classList.add("is-dragging");
-    $("capture-demo-image").style.transform = `translateX(${Math.max(-60, Math.min(60, delta * 0.4))}px)`;
-  });
-  function finishDrag(event) {
-    if (!drag) return;
-    const delta = event.clientX - drag.x;
-    const vertical = event.clientY - drag.y;
-    drag = null;
-    gallery.classList.remove("is-dragging");
-    $("capture-demo-image").style.transform = "";
-    if (event.type === "pointerup" && Math.abs(delta) > 50 && Math.abs(delta) > Math.abs(vertical))
-      stepPreview(delta < 0 ? 1 : -1);
-  }
-  gallery.addEventListener("pointerup", finishDrag);
-  gallery.addEventListener("pointercancel", finishDrag);
-  gallery.addEventListener("lostpointercapture", finishDrag);
-  gallery.addEventListener("mouseenter", stopPlayback);
-  gallery.addEventListener("focusin", stopPlayback);
-  gallery.addEventListener("keydown", (event) => {
-    const key = /** @type {KeyboardEvent} */ (event).key;
-    if (event.target === gallery && (key === "Enter" || key === " ")) {
-      event.preventDefault();
-      openPreview();
-      return;
-    }
-    if (key !== "ArrowLeft" && key !== "ArrowRight") return;
-    event.preventDefault();
-    stepPreview(key === "ArrowRight" ? 1 : -1);
-  });
-  $("preview-previous").addEventListener("click", () => stepPreview(-1));
-  $("preview-next").addEventListener("click", () => stepPreview(1));
-  $("preview-dialog").addEventListener("keydown", (event) => {
-    const key = /** @type {KeyboardEvent} */ (event).key;
-    if (key !== "ArrowLeft" && key !== "ArrowRight") return;
-    event.preventDefault();
-    stepPreview(key === "ArrowRight" ? 1 : -1);
-  });
-  function closePreview() {
-    $("preview-dialog").close();
-  }
-  $("close-preview").addEventListener("click", closePreview);
-  $("preview-dialog").addEventListener("cancel", (event) => {
-    event.preventDefault();
-    closePreview();
-  });
-  $("preview-dialog").addEventListener("close", () => {
-    if (previewOpener?.isConnected) previewOpener.focus({ preventScroll: true });
-  });
-  $("preview-dialog").addEventListener("click", (event) => {
-    if (event.target !== $("preview-dialog")) return;
-    const rect = $("preview-dialog").getBoundingClientRect();
-    const click = /** @type {MouseEvent} */ (event);
-    if (
-      click.clientX < rect.left ||
-      click.clientX > rect.right ||
-      click.clientY < rect.top ||
-      click.clientY > rect.bottom
-    )
-      closePreview();
   });
   $("support-search").addEventListener("input", () => {
     const query = $("support-search").value.trim().toLowerCase();
@@ -398,47 +168,13 @@
       ? `${count} ${count === 1 ? "answer" : "answers"} found`
       : "No matching answers. Try another search or report an issue below.";
   });
-  $("product-version").textContent = `Chrome extension · v${chrome.runtime.getManifest().version ?? "0.6.0"}`;
-  let scrollFrame = 0;
-  function updateScroll() {
-    scrollFrame = 0;
-    const height = document.documentElement.scrollHeight - innerHeight;
-    $("reading-progress").style.setProperty(
-      "--reading-progress",
-      `${height > 0 ? Math.max(0, Math.min(1, scrollY / height)) * 100 : 0}%`
-    );
-    const image = document.querySelector(".product-scene img");
-    if (activeView === "overview" && !motionOff()) {
-      const progress = Math.min(
-        1,
-        Math.max(0, scrollY / Math.max(1, document.querySelector(".product-hero").clientHeight))
-      );
-      /** @type {HTMLElement} */ (image).style.transform =
-        `translateY(${progress * 12}px) scale(${1 + progress * 0.035})`;
-    }
-  }
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (!scrollFrame) scrollFrame = requestAnimationFrame(updateScroll);
-    },
-    { passive: true }
-  );
-  window.addEventListener("resize", updateScroll);
   window.addEventListener("resize", positionIndicator);
-  // The tabs also move when the header's other parts change size (signing in swaps Sign in for the avatar).
-  const headerParts = new ResizeObserver(() => positionIndicator());
-  headerParts.observe($("section-title"));
-  headerParts.observe(document.querySelector(".account-actions"));
-  document.fonts.ready.then(positionIndicator);
   reducedMotion.addEventListener("change", () => {
     if (motionOff()) {
       stopPlayback();
       document.getAnimations().forEach((animation) => animation.cancel());
-      /** @type {HTMLElement} */ (document.querySelector(".product-scene img")).style.transform = "none";
     }
   });
-  new ResizeObserver(updateScroll).observe(document.querySelector("main"));
   const parse = (day) => {
     const [y, m, d] = day.split("-").map(Number);
     return new Date(y, m - 1, d);
@@ -449,6 +185,14 @@
     return `https://calendar.google.com/calendar/u/0/r/day/${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
   };
 
+  /** "today", "tomorrow", or "on Thu, Dec 3", for the dashboard's lead line. */
+  function relativeDay(day, today) {
+    const diff = Math.round((parse(day).getTime() - parse(today).getTime()) / 86400000);
+    if (diff === 0) return "today";
+    if (diff === 1) return "tomorrow";
+    return `on ${new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(parse(day))}`;
+  }
+
   function render() {
     tooltip.hide();
     const now = new Date();
@@ -456,21 +200,24 @@
     const real = state.records.filter((r) => !r.sample);
     const chosen = real.filter((r) => state.category === "all" || r.category === state.category);
     const summary = analytics.summarize(real, { now, days: 30 });
+    const hour = now.getHours();
+    const partOfDay = hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening";
     setGreeting(
-      state.profile.name ? `${state.profile.name},` : "Here’s what’s",
-      state.profile.name ? "here’s what’s ahead." : "ahead."
+      state.profile.name ? `Good ${partOfDay},` : "Here’s what’s",
+      state.profile.name ? `${state.profile.name}.` : "ahead."
     );
     $("week-count").textContent = String(summary.thisWeek);
     $("week-change").textContent = `${summary.lastWeek} sent last week`;
     $("upcoming-count").textContent = String(analytics.upcoming(real, { now, days: 7 }).length);
     $("top-category").textContent = summary.topCategory?.label ?? "—";
-    $("goal-value").textContent = `${summary.thisWeek} / ${state.profile.goal}`;
-    $("goal-progress").max = state.profile.goal;
-    $("goal-progress").value = Math.min(summary.thisWeek, state.profile.goal);
-    $("goal-note").textContent =
-      summary.thisWeek >= state.profile.goal
-        ? "Weekly goal reached"
-        : `${state.profile.goal - summary.thisWeek} more to your goal`;
+    $("top-category-note").textContent = summary.topCategory
+      ? `${Math.round((summary.topCategory.count / summary.total) * 100)}% of the last 30 days`
+      : "Last 30 days";
+    const favorite = [...summary.byInputType].sort((a, b) => b.count - a.count)[0];
+    $("top-capture").textContent = favorite?.count ? favorite.label : "—";
+    $("top-capture-note").textContent = favorite?.count
+      ? `${favorite.count} of ${summary.total} events`
+      : "Last 30 days";
     document.body.dataset.account = account ? "signed-in" : "public";
     $("sign-in").hidden = Boolean(account);
     $("sign-up").hidden = Boolean(account);
@@ -490,23 +237,44 @@
     });
     $("public-notice").hidden = Boolean(account);
     $("workspace-state").textContent = account ? "Personal workspace" : "Public workspace";
-    $("workspace-description").textContent = account
-      ? "Your event activity, connected to your Google account."
-      : "A clear space for what's next.";
-    if (activeView === "activity") setGreeting("Your activity,", account ? "in focus." : "");
+    // The lead sums up the week ahead, like the design's "8 events in the next 7 days. Next up: …".
+    const ahead = analytics
+      .upcoming(real, { now, days: 7 })
+      .slice()
+      .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+    const lead = [];
+    if (account) {
+      lead.push(`${ahead.length} ${ahead.length === 1 ? "event" : "events"} in the next 7 days.`);
+      if (ahead[0]) {
+        lead.push(" Next up: ");
+        lead.push(el("strong", {}, [recordName(ahead[0])]));
+        lead.push(`, ${relativeDay(ahead[0].eventDate, today)}.`);
+      }
+    } else lead.push("A clear space for what's next.");
+    $("workspace-description").replaceChildren(...lead);
     if (!account) {
-      ["week-count", "upcoming-count", "top-category", "goal-value"].forEach((id) => ($(id).textContent = "—"));
+      ["week-count", "upcoming-count", "top-category", "top-capture"].forEach((id) => ($(id).textContent = "—"));
       $("week-change").textContent = "Account activity";
-      $("goal-note").textContent = "Personal goals";
     }
 
     const days = personal.weekDays(now, state.offset);
-    $("week-label").textContent = `${dateLabel(days[0])} – ${dateLabel(days[6])}, ${parse(days[6]).getFullYear()}`;
+    $("week-label").textContent = `${dateLabel(days[0])} – ${dateLabel(days[6])}`;
+    $("week-label").title = String(parse(days[6]).getFullYear());
     $("category-filter").replaceChildren(
       ...[{ id: "all", label: "All categories" }, ...categories.CATEGORIES].map((category) => {
-        const button = el("button", { type: "button", "aria-pressed": String(state.category === category.id) }, [
-          category.label,
-        ]);
+        const button = el(
+          "button",
+          { type: "button", className: "sh-chip", "aria-pressed": String(state.category === category.id) },
+          [
+            category.id !== "all" &&
+              el("span", {
+                className: "sh-dot",
+                style: { "--dot": `var(--cat-${category.id})` },
+                "aria-hidden": "true",
+              }),
+            category.id === "all" ? "All" : category.label,
+          ]
+        );
         button.addEventListener("click", () => {
           state.category = category.id;
           state.day = null;
@@ -517,12 +285,15 @@
     );
     $("week-grid").replaceChildren(
       ...days.map((day) => {
-        const count = chosen.filter((r) => r.eventDate === day).length;
+        const onDay = chosen.filter((r) => r.eventDate === day);
+        const count = onDay.length;
+        const tomorrow = personal.isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+        const tag = today === day ? "Today" : tomorrow === day ? "Tomorrow" : "";
         const button = el(
           "button",
           {
             type: "button",
-            className: `day${today === day ? " today" : ""}`,
+            className: `day${today === day ? " today" : ""}${count ? "" : " free"}`,
             "data-day": day,
             "aria-controls": "agenda",
             "aria-pressed": String(state.day === day),
@@ -530,27 +301,43 @@
           // The button's name is its own text, with the month added for screen readers only
           // (so it always contains what's on screen, which voice control relies on).
           [
-            el("span", { className: "day-label" }, [
-              new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parse(day)),
+            el("span", { className: "day-head" }, [
+              el("span", { className: "day-label" }, [
+                new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(parse(day)),
+              ]),
+              el("span", { className: "visually-hidden" }, [
+                ` ${new Intl.DateTimeFormat(undefined, { month: "long" }).format(parse(day))} `,
+              ]),
+              el("span", { className: "day-date" }, [String(parse(day).getDate())]),
             ]),
-            el("span", { className: "visually-hidden" }, [
-              ` ${new Intl.DateTimeFormat(undefined, { month: "long" }).format(parse(day))} `,
-            ]),
-            el("span", { className: "day-date" }, [String(parse(day).getDate())]),
+            tag && el("span", { className: "day-today" }, [tag]),
             el("span", { className: "visually-hidden" }, [", "]),
-            el("span", { className: "day-count" }, [`${count} ${count === 1 ? "event" : "events"}`]),
-            today === day && el("span", { className: "day-today" }, ["Today"]),
-            el("span", { className: "day-preview", "aria-hidden": "true" }, [
-              count
-                ? [
-                    ...new Set(
-                      chosen
-                        .filter((record) => record.eventDate === day)
-                        .map((record) => categories.categoryLabel(record.category))
-                    ),
-                  ].join(" · ")
-                : "No captured events on this day.",
-            ]),
+            el("span", { className: "day-count visually-hidden" }, [`${count} ${count === 1 ? "event" : "events"}`]),
+            count
+              ? el(
+                  "span",
+                  { className: "day-events", "aria-hidden": "true" },
+                  onDay.map((record) =>
+                    el(
+                      "span",
+                      {
+                        className: `day-event${record.saved === "missing" ? " not-saved" : ""}`,
+                        style: { "--cat": `var(--cat-${record.category})` },
+                      },
+                      [
+                        el("b", {}, [recordName(record)]),
+                        el("span", {}, [
+                          record.saved === "missing"
+                            ? "Not saved?"
+                            : record.title
+                              ? categories.categoryLabel(record.category)
+                              : (analytics.INPUT_TYPE_LABELS[record.inputType] ?? "Added"),
+                        ]),
+                      ]
+                    )
+                  )
+                )
+              : el("span", { className: "day-free", "aria-hidden": "true" }, ["Free"]),
           ]
         );
         button.addEventListener("click", () => {
@@ -568,11 +355,6 @@
               { duration: 220, easing: "ease-out" }
             );
         });
-        button.addEventListener("keydown", (event) => {
-          if (event.key === "Escape") button.dataset.previewDismissed = "true";
-        });
-        for (const name of ["mouseleave", "blur"])
-          button.addEventListener(name, () => delete button.dataset.previewDismissed);
         return button;
       })
     );
@@ -580,45 +362,72 @@
       .filter((r) => (state.day ? r.eventDate === state.day : days.includes(r.eventDate)))
       .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
     $("agenda-title").textContent = state.day ? `Events on ${dateLabel(state.day)}` : "This week's events";
+    $("agenda-count").textContent = agenda.length ? `${agenda.length} ${agenda.length === 1 ? "event" : "events"}` : "";
     $("show-week").hidden = !state.day;
+    const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+    const month = new Intl.DateTimeFormat(undefined, { month: "short" });
     $("agenda").replaceChildren(
       ...(agenda.length
-        ? agenda.map((record) =>
-            el("div", { className: "agenda-row" }, [
-              el("span", { className: "muted small" }, [dateLabel(record.eventDate)]),
-              el("div", {}, [
-                el("p", { className: "agenda-category" }, [
-                  el("span", { className: "dot", style: { background: `var(--cat-${record.category})` } }),
-                  categories.categoryLabel(record.category),
+        ? agenda.map((record) => {
+            const day = parse(record.eventDate);
+            return el(
+              "li",
+              {
+                className: `agenda-row${record.saved === "missing" ? " not-saved" : ""}`,
+                style: { "--cat": `var(--cat-${record.category})` },
+              },
+              [
+                el("span", { className: "agenda-date", "aria-label": dateLabel(record.eventDate) }, [
+                  el("span", { className: "agenda-weekday", "aria-hidden": "true" }, [weekday.format(day)]),
+                  el("span", { className: "agenda-day", "aria-hidden": "true" }, [String(day.getDate())]),
+                  el("span", { className: "agenda-month", "aria-hidden": "true" }, [month.format(day)]),
                 ]),
-                el("p", { className: "agenda-source" }, [
-                  `${analytics.INPUT_TYPE_LABELS[record.inputType]} · sent ${dateLabel(record.addedOn)}`,
+                el("span", { className: "agenda-main" }, [
+                  el("span", { className: "agenda-category" }, [
+                    el("span", { className: "sh-dot", style: { "--dot": `var(--cat-${record.category})` } }),
+                    recordName(record),
+                  ]),
+                  el("span", { className: "agenda-source" }, [
+                    [
+                      record.title && categories.categoryLabel(record.category),
+                      analytics.INPUT_TYPE_LABELS[record.inputType],
+                      `added ${dateLabel(record.addedOn)}`,
+                      SAVED_NOTE[record.saved],
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
+                  ]),
                 ]),
-              ]),
-              el(
-                "a",
-                {
-                  className: "link-button",
-                  href: calendarLink(record.eventDate),
-                  target: "_blank",
-                  rel: "noopener",
-                  "aria-label": `Open Google Calendar on ${dateLabel(record.eventDate)}`,
-                },
-                ["Open day"]
-              ),
-            ])
-          )
+                el(
+                  "a",
+                  {
+                    className: "sh-link agenda-open",
+                    href: calendarLink(record.eventDate),
+                    target: "_blank",
+                    rel: "noopener",
+                    "aria-label": `Open Google Calendar on ${dateLabel(record.eventDate)}`,
+                  },
+                  ["Open day ", el("span", { "aria-hidden": "true" }, ["↗"])]
+                ),
+              ]
+            );
+          })
         : [
-            dom.emptyState({
-              title: real.length ? "No matching events" : "Your week starts here",
-              text: real.length
-                ? "No sent events match this view. Try another day or category."
-                : account
-                  ? "Add your first event to begin your week."
-                  : "Sign in to see your personal events.",
-              href: "../import/import.html",
-              label: "Add event",
-            }),
+            el("li", { className: "agenda-empty" }, [
+              el("p", {}, [
+                real.length
+                  ? state.day
+                    ? "Nothing on this day in this view."
+                    : "Nothing this week in this view. Try another week or category."
+                  : account
+                    ? "Nothing yet this week."
+                    : "Sign in to see your personal events.",
+              ]),
+              el("a", { className: "sh-link", href: "../import/import.html" }, [
+                "Add event ",
+                el("span", { "aria-hidden": "true" }, ["→"]),
+              ]),
+            ]),
           ])
     );
 
@@ -633,6 +442,25 @@
         value: count,
       })),
       { tooltip, unit: ["event", "events"] }
+    );
+    $("activity-total").textContent = `${activity.total} in the last ${state.range} days`;
+    $("category-bars").replaceChildren(
+      ...activity.byCategory
+        .filter((category) => category.count > 0)
+        .sort((a, b) => b.count - a.count)
+        .map((category) => {
+          const share = Math.round((category.count / activity.total) * 100);
+          return el("li", { style: { "--cat": `var(--cat-${category.id})` } }, [
+            el("span", { className: "category-bar-label" }, [
+              el("span", { className: "sh-dot", style: { "--dot": "var(--cat)" }, "aria-hidden": "true" }),
+              category.label,
+            ]),
+            el("span", { className: "category-bar-value" }, [`${share}%`]),
+            el("span", { className: "category-bar-track", "aria-hidden": "true" }, [
+              el("span", { style: { width: `${share}%` } }),
+            ]),
+          ]);
+        })
     );
     const source = [...activity.byInputType].sort((a, b) => b.count - a.count)[0];
     $("capture-insight").textContent = activity.total
@@ -683,6 +511,12 @@
     retry.hidden = dismiss.hidden = false;
     $("status").scrollIntoView({ block: "nearest" });
   }
+  // A record deleted in History (src/personal/experience.js) leaves every view.
+  document.addEventListener("historydeleted", (event) => {
+    state.records = state.records.filter((record) => record.id !== /** @type {CustomEvent} */ (event).detail);
+    document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
+    render();
+  });
   async function load() {
     const revision = ++loadRevision;
     const owner = account;
@@ -695,9 +529,44 @@
     }
     if (!owner || owner !== account || revision !== loadRevision) return;
     state.records = (Array.isArray(records) ? records : []).map(analytics.sanitizeRecord).filter(Boolean);
+    await addHistoryDetails(state.records);
+    if (revision !== loadRevision) return;
     document.dispatchEvent(new CustomEvent("accountrecords", { detail: state.records }));
     render();
+    checkOpenedEvents(revision);
   }
+  /**
+   * Adds what this computer knows about each record (src/lib/history-details.js): its title, and `saved`:
+   * "unsure" when it was only opened in a Calendar tab. Never sent back to the server.
+   */
+  async function addHistoryDetails(records) {
+    const response = await chrome.runtime
+      .sendMessage({ type: "HISTORY_DETAILS", ids: records.map((r) => r.id) })
+      .catch(() => null);
+    const details = (response?.ok && response.details) || {};
+    for (const record of records)
+      Object.assign(record, {
+        title: details[record.id]?.title || "",
+        saved: details[record.id]?.opened ? "unsure" : "",
+      });
+  }
+  /** Then, with Calendar connected, whether those opened events were saved there ("saved" or "missing"). */
+  async function checkOpenedEvents(revision) {
+    const unsure = state.records.filter((r) => r.saved === "unsure");
+    if (!unsure.length) return;
+    const response = await chrome.runtime
+      .sendMessage({ type: "HISTORY_CHECK", records: unsure.map(({ id, eventDate }) => ({ id, eventDate })) })
+      .catch(() => null);
+    const checked = (response?.ok && response.checked) || {};
+    if (revision !== loadRevision || !Object.keys(checked).length) return;
+    for (const record of state.records)
+      if (checked[record.id]) record.saved = checked[record.id] === "saved" ? "" : "missing";
+    document.dispatchEvent(new CustomEvent("historydetails"));
+    render();
+  }
+  /** What a record is called: its title, or its category for records added before titles were kept. */
+  const recordName = (record) => record.title || categories.categoryLabel(record.category);
+  const SAVED_NOTE = { unsure: "Opened in Calendar, not confirmed", missing: "Not found in Google Calendar" };
   $("previous-week").addEventListener("click", () => {
     state.offset--;
     state.day = null;
@@ -730,7 +599,6 @@
   );
   $("profile-button").addEventListener("click", () => {
     $("profile-name").value = state.profile.name;
-    $("profile-goal").value = state.profile.goal;
     $("profile-category").value = state.profile.category;
     $("profile-dialog").showModal();
   });
@@ -832,7 +700,6 @@
     event.preventDefault();
     const profile = personal.sanitize({
       name: $("profile-name").value,
-      goal: Number($("profile-goal").value),
       category: $("profile-category").value,
     });
     try {
@@ -971,7 +838,8 @@
     // opens that page, and with no page named, a signed-in person lands on their dashboard.
     if (user && (user.id !== account?.id || user.role !== account?.role || user.name !== account?.name))
       await openAccount(user);
-    else if (user) account = user;
+    // Same person: keep the same object, so the records load that's already running isn't thrown away.
+    else if (user) Object.assign(account, user);
     // Signed up from the top bar on another page: finish with the Personalize step, like Sign up here.
     const params = new URLSearchParams(location.search);
     if (params.has("signup")) {

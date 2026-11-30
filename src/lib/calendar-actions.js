@@ -607,8 +607,25 @@
   }
 
   /**
+   * The built-in reader's events for short text it's sure of ("math lecture monday 9-10AM"), or null
+   * (readerVote.builtinConfidence). Such text skips the AI: it's slower there and can only add mistakes.
+   * @param {string} text
+   */
+  async function readSimpleText(text) {
+    const { readerVote, alternatives } = global.SnapCal;
+    if (!readerVote || String(text ?? "").length > 300) return null;
+    const { locale } = await calendarStatus();
+    const builtin = readBuiltIn(String(text), locale);
+    return readerVote.builtinConfidence(text, builtin, { alternatives }).sure
+      ? withDefaultLength(builtin, locale)
+      : null;
+  }
+
+  /**
    * The events in selected text or media, read by the best reader available:
-   *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit.
+   *  0. The built-in reader alone, for short text it's sure of (readSimpleText).
+   *  1. Gemini, for accounts with AI access (the server decides). Its failures stay explicit, except a
+   *     reached daily or per-minute limit: then it's read on this computer, with a note to check it.
    *  2. Otherwise on this computer: the on-device AI checked by the built-in reader, when it's turned on
    *     and downloaded in Settings, or else the built-in reader alone. Images are read with OCR first.
    * Events read by an AI are marked `aiExtracted`.
@@ -616,7 +633,20 @@
    * @param {{ media?: { mimeType: string, data: string } }} [options] Selected image or PDF data.
    */
   async function parseText(text, options = {}) {
-    if (await geminiAvailable()) return (await readWithGemini(text, options)).events;
+    const simple = options.media ? null : await readSimpleText(text);
+    if (simple) return simple;
+    if (await geminiAvailable()) {
+      try {
+        return (await readWithGemini(text, options)).events;
+      } catch (error) {
+        if (error.code !== "ai-limit") throw error;
+        const { events } = await readOnThisComputer(text, options);
+        return withNote(
+          events,
+          "You've reached the Gemini limit for now, so this was read on this computer. Check the details."
+        );
+      }
+    }
     return (await readOnThisComputer(text, options)).events;
   }
 

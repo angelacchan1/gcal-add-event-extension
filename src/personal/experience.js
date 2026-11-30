@@ -11,28 +11,8 @@
     main.scrollIntoView({ block: "start" });
   });
   const nav = document.querySelector(".product-tabs");
-  const menu = el(
-    "button",
-    {
-      className: "button ghost mobile-menu",
-      type: "button",
-      "aria-expanded": "false",
-      "aria-label": "Menu",
-    },
-    ["Menu"]
-  );
-  nav.id = "product-navigation";
-  menu.setAttribute("aria-controls", nav.id);
-  document.querySelector(".topbar").insertBefore(menu, nav);
-  function closeMenu() {
-    nav.classList.remove("menu-open");
-    menu.setAttribute("aria-expanded", "false");
-  }
-  menu.addEventListener("click", () => {
-    const open = nav.classList.toggle("menu-open");
-    menu.setAttribute("aria-expanded", String(open));
-  });
-  nav.addEventListener("click", closeMenu);
+  // The top bar (src/ui/app-nav.js) has its own menu on narrow screens, so this page adds none.
+  const closeMenu = () => {};
   // This page's sections join the search in the top bar (⌘K, src/ui/app-nav.js): every page of both
   // sections (the header shows only the current section's tabs). Signed out, the dashboard pages explain
   // how to sign in.
@@ -46,8 +26,8 @@
       },
     })),
     {
-      label: "Explore capture methods",
-      keywords: "how highlight screenshot image demo",
+      label: "Watch the capture demo",
+      keywords: "how highlight screenshot image demo capture methods",
       run: () => {
         closeMenu();
         /** @type {HTMLElement} */ (document.getElementById("tab-overview")).click();
@@ -56,196 +36,9 @@
       },
     },
   ]);
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && nav.classList.contains("menu-open")) {
-      closeMenu();
-      menu.focus();
-    }
-  });
-
-  document.querySelector(".capture-showcase").id = "product-capture";
-  document.querySelector(".account-overview").id = "product-account";
-  const sectionNav = el("nav", { className: "story-nav", "aria-label": "Product sections" });
-  const storyLinks = [];
-  [
-    { id: "product-capture", label: "Capture" },
-    { id: "product-account", label: "Your account" },
-  ].forEach(({ id, label }) => {
-    const button = el("button", { type: "button", "aria-current": "false" }, [label]);
-    button.addEventListener("click", () => {
-      const target = document.getElementById(id);
-      target.setAttribute("tabindex", "-1");
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({
-        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-        block: "start",
-      });
-    });
-    storyLinks.push({ id, button });
-    sectionNav.append(button);
-  });
-  document.querySelector(".product-hero").after(sectionNav);
-  const sectionObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-      if (!visible) return;
-      storyLinks.forEach(({ id, button }) =>
-        button.setAttribute("aria-current", id === visible.target.id ? "location" : "false")
-      );
-    },
-    { rootMargin: "-15% 0px -35% 0px", threshold: [0, 0.1, 0.3] }
-  );
-  const workflow = el("div", { className: "product-workflow", "aria-label": "Event workflow" }, [
-    el("div", {}, [el("h3", { className: "subsection-title" }, ["Capture"]), el("p", {}, ["Text, images, web pages"])]),
-    el("div", {}, [el("h3", { className: "subsection-title" }, ["Review"]), el("p", {}, ["Editable event details"])]),
-    el("div", {}, [el("h3", { className: "subsection-title" }, ["Calendar"]), el("p", {}, ["Confirm and save"])]),
-  ]);
-  sectionNav.after(workflow);
-  const methods = [
-    {
-      id: "image",
-      name: "Images",
-      asset: "demo-image.webp",
-      description: "Upload a flyer or screenshot, then review the extracted event details.",
-      action: "Import an image",
-    },
-    {
-      id: "highlight",
-      name: "Selected text",
-      asset: "demo-highlight.webp",
-      description:
-        "Highlight event text, right-click, and choose Add highlighted text to Google Calendar. The card opens to check it, or, if Settings → After a capture says so, it skips the card.",
-      action: "Try text import",
-    },
-    {
-      id: "click",
-      name: "Screenshot",
-      asset: "demo-click.webp",
-      description:
-        "Right-click, choose Add a screenshot to Google Calendar, then click an event or drag a box around it. What happens next follows Settings → After a capture.",
-      action: "View screenshot capture",
-    },
-  ];
-  const collection = el("div", {
-    className: "method-collection capture-method-details",
-    "aria-label": "Capture method details",
-  });
-  methods.forEach((method) => {
-    const details = el("details", { className: "method-details" }, [
-      el("summary", {}, [
-        el("span", {}, ["How it works"]),
-        el("span", { className: "disclosure-symbol", "aria-hidden": "true" }),
-      ]),
-      el("p", {}, [method.description]),
-    ]);
-    const item = el("article", { className: "method-item" }, [
-      el("div", { className: "method-meta" }, [el("h3", {}, [method.name])]),
-      details,
-      method.id === "click"
-        ? el(
-            "button",
-            {
-              type: "button",
-              className: "link-button",
-              onclick: () => {
-                document.querySelector('[data-demo="click"]').dispatchEvent(new MouseEvent("click"));
-                document.getElementById("capture-title").scrollIntoView({ block: "start" });
-              },
-            },
-            [method.action]
-          )
-        : el("a", { href: "../import/import.html", className: "link-button" }, [method.action]),
-    ]);
-    item.dataset.method = method.id;
-    details.addEventListener("toggle", () => {
-      if (!details.open) return;
-      const button = /** @type {HTMLElement} */ (document.querySelector(`[data-demo="${method.id}"]`));
-      if (button.getAttribute("aria-pressed") !== "true") button.click();
-      collection.querySelectorAll("details").forEach((other) => {
-        if (other !== details) other.open = false;
-      });
-    });
-    collection.append(item);
-  });
-  function updateMethodSelection() {
-    const selected = document.querySelector('.capture-modes [aria-pressed="true"]');
-    collection.querySelectorAll("article").forEach((item) => {
-      item.classList.toggle("method-selected", item.dataset.method === selected?.getAttribute("data-demo"));
-    });
-  }
-  document.querySelector(".capture-modes").addEventListener("click", () => queueMicrotask(updateMethodSelection));
-  const modeObserver = new MutationObserver(updateMethodSelection);
-  modeObserver.observe(document.querySelector(".capture-modes"), {
-    attributes: true,
-    subtree: true,
-    attributeFilter: ["aria-pressed"],
-  });
-  updateMethodSelection();
-  document.querySelector(".preview-actions").after(collection);
-  storyLinks.forEach(({ id }) => sectionObserver.observe(document.getElementById(id)));
-
-  const scene = /** @type {HTMLElement} */ (document.querySelector(".product-scene"));
-  const pointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const motionAllowed = () => !systemMotion.matches;
-  let tiltFrame = 0;
-  let tiltX = 0;
-  let tiltY = 0;
-  function resetTilt() {
-    cancelAnimationFrame(tiltFrame);
-    tiltFrame = 0;
-    scene.style.transform = "";
-  }
-  scene.addEventListener("pointermove", (event) => {
-    if (!pointer.matches || !motionAllowed() || event.pointerType !== "mouse") return;
-    const rect = scene.getBoundingClientRect();
-    tiltX = -((event.clientY - rect.top) / rect.height - 0.5) * 5;
-    tiltY = ((event.clientX - rect.left) / rect.width - 0.5) * 7;
-    if (tiltFrame) return;
-    tiltFrame = requestAnimationFrame(() => {
-      scene.style.transform = `perspective(2000px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`;
-      tiltFrame = 0;
-    });
-  });
-  scene.addEventListener("pointerleave", resetTilt);
-  systemMotion.addEventListener("change", resetTilt);
-  pointer.addEventListener("change", resetTilt);
-  document.addEventListener("visibilitychange", resetTilt);
-
-  const wordmark = el("p", { className: "footer-wordmark", "aria-hidden": "true" }, ["GCal Add Event"]);
-  document.querySelector(".product-footer").prepend(wordmark);
-  const reveal = new IntersectionObserver(
-    (entries) => {
-      entries.forEach(({ target, isIntersecting }) => {
-        if (!isIntersecting) return;
-        reveal.unobserve(target);
-        // Already on screen as the page arrives: it comes in with the page, not a second time.
-        if (!motionAllowed() || performance.now() < 1200) return;
-        [...target.children].forEach((child, index) =>
-          child.animate(
-            [
-              { opacity: 0, transform: "translateY(16px)" },
-              { opacity: 1, transform: "translateY(0)" },
-            ],
-            {
-              duration: 500,
-              delay: Math.min(index, 4) * 60,
-              easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-              fill: "backwards",
-            }
-          )
-        );
-      });
-    },
-    { threshold: 0.15 }
-  );
-  reveal.observe(collection);
-
   const search = el("input", {
     type: "search",
-    placeholder: "Search category, date or capture method",
+    placeholder: "Search title, category, date or capture method",
     "aria-label": "Search your event history",
   });
   const from = el("input", { type: "date", "aria-label": "History from date" });
@@ -262,7 +55,7 @@
   let historyLimit = 20;
   const rangeStatus = el("p", { role: "alert", className: "history-filter-error", hidden: true });
   const history = el("section", { className: "account-history" }, [
-    el("h2", { className: "section-title" }, ["Your history"]),
+    el("h2", { className: "history-title" }, ["History"]),
     el("div", { className: "history-controls filter-toolbar", role: "group", "aria-label": "Filter event history" }, [
       el("label", { className: "toolbar-field" }, [el("span", {}, ["Search history"]), search]),
       el("label", { className: "toolbar-field" }, [el("span", {}, ["From"]), from]),
@@ -278,6 +71,37 @@
   ]);
   document.getElementById("activity-view").append(history);
   let records = [];
+  // Titles, and whether events opened in a Calendar tab were saved, are added to the records by personal.js.
+  const SAVED_NOTE = { unsure: " · Opened in Calendar, not confirmed", missing: " · Not found in Google Calendar" };
+  const titleOf = (r) => r.title || "";
+  const methodOf = (r) => `${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}${SAVED_NOTE[r.saved] ?? ""}`;
+
+  /** A Delete button that asks once more before deleting the record everywhere (the Calendar event stays). */
+  function deleteButton(r) {
+    const button = el("button", { type: "button", className: "button ghost history-delete" }, ["Delete"]);
+    let armed = false;
+    button.addEventListener("click", async () => {
+      if (!armed) {
+        armed = true;
+        button.textContent = "Confirm delete";
+        button.setAttribute("aria-label", `Confirm deleting ${titleOf(r) || "this event"} from your history`);
+        return;
+      }
+      button.disabled = true;
+      try {
+        const response = await chrome.runtime.sendMessage({ type: "HISTORY_DELETE", id: r.id, eventDate: r.eventDate });
+        if (!response?.ok) throw new Error(response?.error || "Couldn't delete this entry.");
+        document.dispatchEvent(new CustomEvent("historydeleted", { detail: r.id }));
+      } catch (error) {
+        button.disabled = false;
+        armed = false;
+        button.textContent = "Delete";
+        historyCount.textContent = error.message;
+      }
+    });
+    return button;
+  }
+
   function renderHistory() {
     resetFilters.hidden = !search.value && !from.value && !until.value;
     const invalidRange = Boolean(from.value && until.value && from.value > until.value);
@@ -297,7 +121,7 @@
       (r) =>
         (!from.value || r.eventDate >= from.value) &&
         (!until.value || r.eventDate <= until.value) &&
-        `${r.eventDate} ${globalThis.SnapCal.categories.categoryLabel(r.category)} ${globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]}`
+        `${r.eventDate} ${titleOf(r)} ${globalThis.SnapCal.categories.categoryLabel(r.category)} ${methodOf(r)}`
           .toLowerCase()
           .includes(query)
     );
@@ -314,8 +138,10 @@
             .map((r) =>
               el("div", { className: "history-row", role: "listitem", tabIndex: -1 }, [
                 el("time", { dateTime: r.eventDate }, [r.eventDate]),
+                el("strong", { className: "history-title" }, [titleOf(r) || "Untitled event"]),
                 el("span", {}, [globalThis.SnapCal.categories.categoryLabel(r.category)]),
-                el("span", { className: "muted" }, [globalThis.SnapCal.analytics.INPUT_TYPE_LABELS[r.inputType]]),
+                el("span", { className: "muted" }, [methodOf(r)]),
+                deleteButton(r),
               ])
             )
         : [
@@ -354,6 +180,8 @@
     records = /** @type {CustomEvent} */ (event).detail;
     resetHistoryPage();
   });
+  // Google Calendar answered whether opened events were saved.
+  document.addEventListener("historydetails", renderHistory);
   exportButton.addEventListener("click", () => {
     if (!records.length) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(records, null, 2)], { type: "application/json" }));

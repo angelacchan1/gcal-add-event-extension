@@ -268,3 +268,44 @@ And of course we’ll have a spread of delicious FREE food — all you have to d
     assert.equal(titleFromHeadline("Presented by Cornell SA"), "");
   });
 });
+
+describe("a photographed schedule table", () => {
+  // OCR of a tilted photo of a printed table: a mangled header row, then a title that wraps around the date column.
+  const TEXT =
+    "y oa ime % Location\n--------------------------------\nS2 PT: ENHYPEN\n“Brought the Heat Sun. 11/1 3-5 PM Schwartz SB10\nBack” Workshop";
+  const SUNDAY_AFTER = new Date(2026, 10, 29, 22); // Sunday, November 29, 2026
+
+  test("skips the column headings for the title, and finds a two-letter room", () => {
+    const [event] = parseEvents(TEXT, SUNDAY_AFTER);
+    assert.equal(event.title, "S2 Pt: Enhypen");
+    assert.equal(event.location, "Schwartz SB10");
+  });
+
+  test("a weekday beside a passed date keeps its year instead of moving to next year's other weekday", () => {
+    const [event] = parseEvents(TEXT, SUNDAY_AFTER);
+    assert.deepEqual([event.date, event.startTime, event.endTime], ["2026-11-01", "15:00", "17:00"]);
+    // Without a weekday, a passed date still means next year; with one that fits, it stays this year.
+    assert.equal(parseEvent("Party Jan 5 8pm", SUNDAY_AFTER).date, "2027-01-05");
+    assert.equal(parseEvent("Party Mon. 11/30 8pm", SUNDAY_AFTER).date, "2026-11-30");
+  });
+
+  test("a line that only names columns isn't a title, but one with a number is", () => {
+    assert.equal(parseEvent("Event Date Location\nFall Mixer Oct 16 7pm", NOW).title, "Fall Mixer");
+    assert.equal(parseEvent("Event 2\nOct 16 7pm", NOW).title, "Event 2");
+  });
+});
+
+describe("a building and room after “in”", () => {
+  test("ends a sentence: it's the place, and the reader is sure of the whole event", () => {
+    const text = "Webdev’s website showcase on Tuesday, December 1st at 5:00 - 7:00 PM in CIS 142!";
+    const [event] = parseEvents(text, NOW);
+    assert.deepEqual([event.title, event.location], ["Webdev’s website showcase", "CIS 142"]);
+    assert.equal(parseEvent("Review session Friday 3pm in Gates G01.", NOW).location, "Gates G01");
+  });
+
+  test("a week, a course, or a name without a room isn't a place", () => {
+    assert.equal(parseEvent("Info session in Week 3, Oct 3 7pm", NOW).location, "");
+    assert.equal(parseEvent("Prelim in Physics 1112 lecture Oct 3 7pm", NOW).location, "");
+    assert.equal(parseEvent("Talk Oct 3 7pm in Tech Panel", NOW).location, "");
+  });
+});

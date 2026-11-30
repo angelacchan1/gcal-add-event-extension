@@ -144,6 +144,9 @@ const test = base.extend({
               }
               if (message.type === "SUGGEST_CATEGORIES") return { ok: true, categories: [] };
               if (message.type === "GET_RECENT") return { ok: true, events: [] };
+              if (message.type === "HISTORY_DETAILS") return { ok: true, details: window.__historyDetails ?? {} };
+              if (message.type === "HISTORY_CHECK") return { ok: true, checked: window.__historyChecked ?? {} };
+              if (message.type === "HISTORY_DELETE") (window.__historyDeleted ??= []).push(message.id);
               return { ok: true };
             },
           },
@@ -201,7 +204,9 @@ const test = base.extend({
             return state.user.role === "admin"
               ? Response.json({ rows: [], alerts: [], coverage: "Best-effort status counters." })
               : Response.json({ error: "Admin access required" }, { status: 403 });
-          if (String(url).includes("/v1/me/events"))
+          if (String(url).includes("/v1/me/events")) {
+            // Lets a test make the records arrive after the sign-in check, like a slow connection.
+            if (window.__eventsDelay) await new Promise((resolve) => setTimeout(resolve, window.__eventsDelay));
             return Response.json([
               {
                 id: "record-1",
@@ -211,6 +216,7 @@ const test = base.extend({
                 inputType: "screenshot",
               },
             ]);
+          }
           return Response.json({ error: "Statistics unavailable in UI fixture" }, { status: 503 });
         };
         // Test-only: expose the closed root so Playwright can inspect the real review card.

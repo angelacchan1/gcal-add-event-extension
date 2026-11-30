@@ -253,7 +253,75 @@
     return { events, usedAi: true };
   }
 
-  const api = { combine, pairEvents, vote };
+  /** Words that only say when: weekdays, months, "tomorrow", "at", "9am", "4th"… */
+  const WHEN_WORD =
+    /^(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday|jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december|today|tonight|tomorrow|tmrw|tmr|noon|midnight|morning|afternoon|evening|this|next|at|on|from|to|until|till|the|of|am|pm|a|p|\d{1,4}(?:st|nd|rd|th|am|pm|a|p)?)$/;
+  /** Words that say nothing about the event: "Reminder: office hours are Friday 3-4pm". */
+  const FILLER_WORD =
+    /^(?:reminder|note|dont|don|t|forget|is|are|will|be|join|us|we|re|our|in|for|an|please|come|there|it|s|hey|hi|yo)$/;
+  /**
+   * Title words that mean the built-in reader took more than the name: a place ("at", "in"), a choice
+   * ("or"), or a whole chatty sentence ("yo we're doing maya's bday dinner").
+   */
+  const NOT_A_NAME_WORD = /^(?:at|in|or|i|im|we|you|us|our|my|your|they|yo|hey|hi|lets|let|doing|going|gonna)$/;
+  /** Place words that are really a date: "Lucali on Oct 24 2027". */
+  const DATE_WORD =
+    /^(?:mon|monday|tue|tues|tuesday|wed|wednesday|thu|thur|thurs|thursday|fri|friday|sat|saturday|sun|sunday|jan|january|feb|february|mar|march|apr|april|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december|today|tonight|tomorrow|am|pm|\d{1,2}(?:st|nd|rd|th|am|pm)|\d{4})$/;
+  /** A clock time in the text: "9am", "8:16", "noon". */
+  const CLOCK = /\d\s*(?:a\.?m|p\.?m)\b|\d:\d\d|\bnoon\b|\bmidnight\b/i;
+
+  /** Whether an ISO date is a real calendar date (not Feb 30). */
+  function realDate(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ""));
+    if (!match) return false;
+    const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    return date.toISOString().slice(0, 10) === iso;
+  }
+
+  /**
+   * The first step of a rules-first cascade: the built-in reader reads the text, then these checks
+   * decide whether to keep its reading or escalate to an AI (Gemini, or the on-device AI). Each check
+   * that fails gives a reason to escalate; with none, the reading is kept and no AI runs.
+   *  - size: short text (300 characters, 6 lines) with one event. Images always escalate.
+   *  - date: a real calendar date, no warnings, not a repeating event.
+   *  - time: found, unless the text gives no clock time at all.
+   *  - conflict: the text mentions no other date or start time ("Monday or Tuesday"; src/lib/alternatives.js).
+   *  - title: a short name, not a place, a choice, or a chatty sentence ("yo we're doing…").
+   *  - place: none found, or one with no date in it ("Lucali on Oct 24 2027").
+   *  - leftover: every other word says when, names the place found, or is filler, so nothing is left that
+   *    could be a place, a host, or other details ("in room 201" when it found no place).
+   * "Study group / Thursday 7pm / Olin Library" passes every check; tests/accuracy.test.js checks that
+   * every labeled sample that does is read right.
+   * @param {string} text
+   * @param {any[]} builtin the built-in reader's events
+   * @param {{ alternatives?: any, now?: Date }} [options] `alternatives`: src/lib/alternatives.js (without
+   *   it, a competing date can't be ruled out, so it always escalates); `now`: the date the built-in reader read relative to
+   * @returns {{ sure: boolean, reasons: string[] }}
+   */
+  function builtinConfidence(text, builtin, { alternatives, now = new Date() } = {}) {
+    const source = String(text ?? "").trim();
+    if (!source || source.length > 300 || source.split("\n").length > 6 || builtin.length !== 1)
+      return { sure: false, reasons: ["size"] };
+    const [event] = builtin;
+    const reasons = [];
+    if (!realDate(event.date) || event.repeat || event.checks?.length) reasons.push("date");
+    if ((!event.startTime || event.allDay) && CLOCK.test(source)) reasons.push("time");
+    const others = alternatives?.alternativesFor({ ...event, details: source }, now);
+    if (!others || others.date.length || others.startTime.length) reasons.push("conflict");
+    const titleWords = comparable(event.title).split(" ").filter(Boolean);
+    if (!titleWords.length || titleWords.length > 8 || titleWords.some((word) => NOT_A_NAME_WORD.test(word)))
+      reasons.push("title");
+    const placeWords = comparable(event.location).split(" ").filter(Boolean);
+    if (placeWords.some((word) => DATE_WORD.test(word))) reasons.push("place");
+    const explained = new Set([...titleWords, ...placeWords]);
+    const leftover = comparable(source)
+      .split(" ")
+      .some((word) => word && !explained.has(word) && !WHEN_WORD.test(word) && !FILLER_WORD.test(word));
+    if (leftover) reasons.push("leftover");
+    return { sure: !reasons.length, reasons };
+  }
+
+  const api = { combine, pairEvents, vote, builtinConfidence };
   if (typeof module === "object" && module.exports) module.exports = api;
   else (global.SnapCal ??= {}).readerVote = api;
 })(globalThis);

@@ -49,7 +49,7 @@
 
     .card {
       position: fixed; top: 16px; right: 16px; z-index: 2147483647;
-      width: min(640px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+      width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
       display: flex; flex-direction: column; overflow: hidden;
       /* Frosted glass over the page, mostly black and white; Google blue only as the top stripe. */
       background: color-mix(in srgb, var(--surface) 84%, transparent); color: var(--text);

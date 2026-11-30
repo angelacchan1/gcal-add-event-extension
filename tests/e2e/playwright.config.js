@@ -1,5 +1,8 @@
 const { defineConfig } = require("@playwright/test");
 
+// E2E_PORT lets a second checkout (a git worktree) run its own server beside one already on 4173.
+const origin = `http://127.0.0.1:${Number(process.env.E2E_PORT) || 4173}`;
+
 module.exports = defineConfig({
   testDir: __dirname,
   testMatch: "**/*.spec.js",
@@ -9,7 +12,7 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL: origin,
     trace: "retain-on-failure",
     reducedMotion: "reduce",
     screenshot: "only-on-failure",
@@ -22,7 +25,7 @@ module.exports = defineConfig({
   webServer: {
     command: "node tests/e2e/server.js",
     cwd: require("node:path").resolve(__dirname, "../.."),
-    url: "http://127.0.0.1:4173/src/personal/personal.html",
+    url: `${origin}/src/personal/personal.html`,
     reuseExistingServer: !process.env.CI,
   },
 });

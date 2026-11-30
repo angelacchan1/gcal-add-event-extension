@@ -3,12 +3,15 @@ const assert = require("node:assert/strict");
 const personal = require("../src/lib/personal-dashboard.js");
 
 describe("personal preferences", () => {
-  it("validates goals and categories and bounds the display name", () => {
-    assert.deepEqual(personal.sanitize(null), { name: "", goal: 5, category: "all" });
-    assert.equal(personal.sanitize({ goal: 0, category: "invalid" }).goal, 5);
-    assert.equal(personal.sanitize({ goal: 101 }).goal, 5);
-    assert.equal(personal.sanitize({ goal: 1.5 }).goal, 5);
-    assert.equal(personal.sanitize({ name: "x".repeat(100), category: "social", goal: 10 }).name.length, 40);
+  it("validates categories and bounds the display name", () => {
+    assert.deepEqual(personal.sanitize(null), { name: "", category: "all" });
+    assert.equal(personal.sanitize({ category: "invalid" }).category, "all");
+    assert.equal(personal.sanitize({ name: "x".repeat(100), category: "social" }).name.length, 40);
+    // A weekly goal saved by an older version is dropped.
+    assert.deepEqual(personal.sanitize({ name: "Ana", goal: 10, category: "social" }), {
+      name: "Ana",
+      category: "social",
+    });
     assert.equal(personal.sanitize({ category: "social" }).category, "social");
   });
 });

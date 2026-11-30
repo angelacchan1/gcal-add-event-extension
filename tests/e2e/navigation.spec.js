@@ -17,7 +17,6 @@ test.describe("16. Search in the top bar", () => {
       "/src/import/import.html",
       "/src/settings/settings.html",
       "/src/workspace/workspace.html",
-      "/src/welcome/welcome.html",
     ]) {
       await page.goto(path);
       await page.keyboard.press("Control+K");
@@ -27,7 +26,8 @@ test.describe("16. Search in the top bar", () => {
     }
     await page.getByRole("button", { name: "Search your events and pages" }).click();
     await page.keyboard.type("drafts");
-    await expect(page.getByRole("option").first()).toContainText("Drafts & History");
+    // The search's own results, not the options of a menu on the page (Drafts & History has a sort menu).
+    await expect(page.locator(".app-palette").getByRole("option").first()).toContainText("Drafts & History");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/workspace\.html$/);
   });
@@ -127,9 +127,9 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
     await noOverflow(page);
   });
 
-  test("the welcome page follows dark mode", async ({ page }) => {
+  test("Home follows dark mode", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/src/welcome/welcome.html");
+    await page.goto("/src/personal/personal.html#overview");
     const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
     const [r, g, b] = background.match(/\d+/g).map(Number);
     expect(r + g + b).toBeLessThan(150);
@@ -150,7 +150,7 @@ test.describe("19. Saved work, welcome, and the toolbar menu", () => {
   });
 });
 
-test.describe("20. An Apple-style bar, and My dashboard as its own page", () => {
+test.describe("20. One bar on the page column, and My dashboard as its own page", () => {
   test("the logo is Home, nothing repeats it, and the places spread evenly (a menu on phones)", async ({
     page,
   }, testInfo) => {
@@ -159,7 +159,8 @@ test.describe("20. An Apple-style bar, and My dashboard as its own page", () => 
     await expect(page.locator(".app-nav-brand")).toHaveAttribute("aria-current", "page");
     await expect(page.locator("body > .topbar")).toBeHidden();
     if (testInfo.project.name === "desktop") {
-      // The name at the far left; the places, search, and the account together at the far right.
+      // One container for the bar and the page (design_handoff "Page shell"): the logo on the page's left edge,
+      // the places right after it, and search and the account on the page's right edge.
       const bar = await page.evaluate(() => {
         const box = (el) => el.getBoundingClientRect();
         const links = [...document.querySelectorAll(".app-nav-links a:not([hidden])")].map(box);
@@ -167,18 +168,22 @@ test.describe("20. An Apple-style bar, and My dashboard as its own page", () => 
         const tools = box(document.querySelector(".app-nav-tools"));
         // Measured from the bar's own edge: innerWidth also counts the scrollbar gutter (html reserves it).
         const nav = box(document.querySelector(".app-nav"));
+        const content = box(document.querySelector("#home-title").closest(".page-container"));
+        const inset = parseFloat(getComputedStyle(document.querySelector(".page-container")).paddingLeft);
         return {
-          brandLeft: brand.left,
+          brandLeft: Math.round(brand.left),
+          contentLeft: Math.round(content.left + inset),
+          toolsRight: Math.round(tools.right),
+          contentRight: Math.round(content.right - inset),
           openSpace: links[0].left - brand.right,
-          linksToTools: tools.left - links.at(-1).right,
-          rightEdge: nav.right - tools.right,
+          inBar: nav.right >= tools.right,
           gaps: links.slice(1).map((link, i) => Math.round(link.left - links[i].right)),
         };
       });
-      expect(bar.brandLeft).toBeLessThan(40);
-      expect(bar.rightEdge).toBeLessThan(40);
-      expect(bar.openSpace).toBeGreaterThan(200);
-      expect(bar.linksToTools).toBeLessThan(24);
+      expect(bar.brandLeft).toBe(bar.contentLeft);
+      expect(bar.toolsRight).toBe(bar.contentRight);
+      expect(bar.openSpace).toBeLessThan(48);
+      expect(bar.inBar).toBe(true);
       expect(new Set(bar.gaps).size).toBe(1);
     } else {
       await page.getByRole("button", { name: "Menu", exact: true }).click();
@@ -193,7 +198,7 @@ test.describe("20. An Apple-style bar, and My dashboard as its own page", () => 
     await expect(page.getByRole("heading", { name: /Your week/ })).toBeVisible();
     await expect(page.locator("#dashboard-signin-button")).toBeEnabled();
     await expect(page.locator("#overview-view")).toBeHidden();
-    await expect(page.locator("#section-title")).toHaveText("My dashboard");
+    await expect(page.locator("#dashboard-signin .page-eyebrow")).toHaveText("My dashboard");
     await expect(page.locator("#tab-planner")).toBeHidden();
     await expect(page.locator('.app-nav [data-nav="dashboard"]')).toHaveAttribute("aria-current", "page");
     await noOverflow(page);
@@ -371,7 +376,6 @@ test.describe("23. One bar, the same on every page", () => {
       "/src/import/import.html",
       "/src/workspace/workspace.html",
       "/src/settings/settings.html",
-      "/src/welcome/welcome.html",
     ]) {
       await page.goto(path);
       await expect(page.locator("#app-sign-up")).toBeVisible();
@@ -408,24 +412,25 @@ test.describe("23. One bar, the same on every page", () => {
 
   test("My dashboard has no second bar: signed in, Planner and Activity are a switch on the page", async ({ page }) => {
     await page.goto("/src/personal/personal.html#planner");
-    await expect(page.locator("body > .topbar")).toBeHidden();
+    await expect(page.locator(".product-tabs")).toBeHidden();
     await signIn(page);
-    const header = page.locator("body > .topbar");
-    await expect(header).toBeVisible();
-    await expect(page.locator("#section-title")).toBeHidden();
-    expect(await header.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    // Planner and Activity are underline tabs under the page's own header, not a second bar.
+    const tabs = page.locator("#workspace-view .product-tabs");
+    await expect(tabs).toBeVisible();
+    expect(await tabs.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    await expect(page.locator("body > .topbar")).toHaveCount(0);
     await page.locator("#tab-activity").click();
     await expect(page.locator("#activity-view")).toBeVisible();
     await expect(page.locator("#tab-activity")).toHaveAttribute("aria-selected", "true");
     await page.goto("/src/personal/personal.html#overview");
-    await expect(page.locator("body > .topbar")).toBeHidden();
+    await expect(page.locator(".product-tabs")).toBeHidden();
     await noOverflow(page);
   });
 
   test("Home's account menu has its own Personalize, and signs out", async ({ page }) => {
     await page.goto("/src/personal/personal.html#planner");
     await signIn(page);
-    await expect(page.locator(".product-footer")).not.toContainText(/Setup checklist|Preferences/);
+    await expect(page.locator(".page-footer")).not.toContainText(/Setup checklist|Preferences/);
     await page.locator("#app-account-button").click();
     const menu = page.locator("#app-account-menu");
     await expect(menu.getByRole("button", { name: "Preferences" })).toHaveCount(0);
@@ -461,15 +466,14 @@ test.describe("25. One type system", () => {
     page,
   }) => {
     const styles = [];
+    // Home's hero has its own, larger title (design 2a); every other page shares the one page header.
     const pages = [
-      "/src/personal/personal.html#overview",
       "/src/personal/personal.html#about",
       "/src/personal/personal.html#support",
       "/src/personal/personal.html#planner",
       "/src/import/import.html",
       "/src/workspace/workspace.html",
       "/src/settings/settings.html",
-      "/src/welcome/welcome.html",
     ];
     for (const path of pages) {
       await page.goto(path);
@@ -491,7 +495,7 @@ test.describe("25. One type system", () => {
           );
           return {
             title: look(".page-title"),
-            kicker: look(".page-kicker"),
+            kicker: look(".page-eyebrow, .page-kicker"),
             lead: look(".page-lead"),
             section: look(".section-title"),
             families: [...families].sort().join(","),
@@ -500,12 +504,9 @@ test.describe("25. One type system", () => {
       );
     }
     for (const key of ["title", "kicker", "lead", "section"]) {
-      // Welcome intentionally uses a smaller heading so first-install setup stays in view.
-      const comparable = key === "title" ? styles.slice(0, -1) : styles;
-      const seen = new Set(comparable.map((style) => style[key]).filter(Boolean));
+      const seen = new Set(styles.map((style) => style[key]).filter(Boolean));
       expect(seen.size, `${key}: ${[...seen].join(" | ")}`).toBe(1);
     }
-    expect(styles.at(-1).title).toMatch(/ (36|64)px 800 /);
     for (const style of styles) expect(style.families).toMatch(/^GCal Add Event (Mono,GCal Add Event )?Sans$/);
   });
 });

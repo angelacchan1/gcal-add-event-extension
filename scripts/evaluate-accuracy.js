@@ -112,4 +112,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { evaluate, tuning, holdout };
+module.exports = { evaluate, scoreField, tuning, holdout };

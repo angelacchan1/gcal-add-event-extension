@@ -436,6 +436,7 @@ be used to get around the passcode.
 | Data                                      | Contents                                                                                                                                                 |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Analytics (`analyticsRecords`)            | per event: the day added, the event's date, category, and capture type. **Never** the title, text, site, time, or images.                                |
+| History details (`historyDetails`)        | per added event, keyed by its record: the title, and whether it was only opened in a Calendar tab. Never sent to the server.                             |
 | "Already added" history                   | a salted one-way fingerprint of each added event's title and date, and the day added                                                                     |
 | Learned categories                        | fingerprints of words from titles whose category the user changed (up to 500)                                                                            |
 | Settings, admin passcode                  | the theme and the usage-count switch; the passcode as a salted PBKDF2 hash                                                                               |
@@ -721,9 +722,9 @@ for the fixtures and what still needs a real installed-extension check.
 
 ### Welcome and wrong-read reports
 
-A fresh install opens a dedicated welcome page with pinning instructions, the actual assigned shortcut, and a
-practice event for tomorrow. Practice opens the real editable card but never saves an event automatically.
-Updates do not reopen the welcome page. You can revisit `src/welcome/welcome.html` inside the extension.
+A fresh install opens Home (`src/personal/personal.html#overview`), whose Get started section has pinning
+instructions, the actual assigned shortcut, and a practice event for tomorrow. Practice opens the real editable
+card but never saves an event automatically. Updates do not reopen it.
 
 **Report a wrong read** on the review card opens a public GitHub issue draft only after consent. Users can edit
 or remove captured text before opening it. GitHub receives the approved text when the draft opens; users must
@@ -761,5 +762,5 @@ rule on a custom domain can add another layer. [Cloudflare rate-limit documentat
       decluttered navigation (account panel, phone tab bar)
 - [x] One bar on every page (Home, Add event, My dashboard, Settings, Admin), so every page leads back Home
 - [x] Ready for anyone (0.9): fast on very long text, day-first and dotted dates and times, works on sites with strict
-      or hostile CSS, accessible (WCAG 2.1 AA scan clean), a welcome page on install, abuse protection on the server
+      or hostile CSS, accessible (WCAG 2.1 AA scan clean), Home with Get started on install, abuse protection on the server
 - [ ] Chrome Web Store listing

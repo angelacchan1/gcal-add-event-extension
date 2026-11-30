@@ -1,55 +1,15 @@
 (function () {
   "use strict";
   const { el } = globalThis.SnapCal.dom;
-  const modes = document.querySelector(".capture-modes");
-  const indicator = el("span", { className: "capture-indicator", "aria-hidden": "true" });
-  modes.prepend(indicator);
-  function positionIndicator() {
-    const active = /** @type {HTMLElement} */ (modes.querySelector('[aria-pressed="true"]'));
-    if (!active || !active.getClientRects().length) return;
-    indicator.style.width = `${active.offsetWidth}px`;
-    indicator.style.height = `${active.offsetHeight}px`;
-    indicator.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
-  }
-  new MutationObserver(positionIndicator).observe(modes, {
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["aria-pressed"],
-  });
-  new ResizeObserver(positionIndicator).observe(modes);
-  document.fonts.ready.then(positionIndicator);
-  positionIndicator();
-  document.querySelectorAll(".capture-paths details").forEach((details) => {
-    details.addEventListener("toggle", () => {
-      if (!(/** @type {HTMLDetailsElement} */ (details).open)) return;
-      document.querySelectorAll(".capture-paths details").forEach((other) => {
-        if (other !== details) /** @type {HTMLDetailsElement} */ (other).open = false;
-      });
-    });
-  });
-  const header = document.querySelector(".topbar");
-  let frame = 0;
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        header.classList.toggle("is-scrolled", scrollY > 40);
-        frame = 0;
-      });
-    },
-    { passive: true }
-  );
-
   const plannerModes = el("div", {
-    className: "planner-layout-toggle segmented glass-tabs compact",
+    className: "planner-layout-toggle sh-segmented",
     role: "group",
     "aria-label": "Planner layout",
   });
-  const calendar = el("button", { type: "button", "aria-pressed": "true" }, ["Calendar"]);
+  const calendar = el("button", { type: "button", "aria-pressed": "true" }, ["Week"]);
   const list = el("button", { type: "button", "aria-pressed": "false" }, ["List"]);
   plannerModes.append(calendar, list);
-  document.querySelector("#planner-view .section-head").append(plannerModes);
+  document.querySelector("#planner-view .planner-toolbar-end").append(plannerModes);
   function layout(showCalendar) {
     document.getElementById("week-grid").hidden = !showCalendar;
     calendar.setAttribute("aria-pressed", String(showCalendar));
