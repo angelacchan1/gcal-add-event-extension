@@ -43,10 +43,16 @@
 }
 
 /* ---------- Page ---------- */
-/* One flat page color; the older layers' blue washes are replaced, so the !important is deliberate. */
-html,
-html body {
+/* A soft blue wash that deepens down the page, so white cards stand apart from the background all the way
+   down. It overrides the older layers' backgrounds, so the !important is deliberate. */
+html {
   background: var(--sh-page) !important;
+}
+html body {
+  background:
+    radial-gradient(80% 50% at 90% 0%, color-mix(in srgb, var(--sh-accent) 12%, transparent), transparent 60%),
+    radial-gradient(60% 40% at 0% 30%, color-mix(in srgb, var(--sh-accent) 6%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--sh-page), color-mix(in srgb, var(--sh-accent) 6%, var(--sh-page))) var(--sh-page) !important;
   color: var(--sh-text);
 }
 body {
@@ -94,7 +100,8 @@ a.sh-link,
 .app-nav {
   height: var(--app-nav-height);
   border-bottom: 1px solid var(--sh-line);
-  background: var(--sh-page);
+  /* Clear at the top so the page's blue wash runs behind it; .is-scrolled (app-nav.css) makes it solid. */
+  background: transparent;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
@@ -105,9 +112,18 @@ a.sh-link,
   right: 0;
   bottom: -1px;
   left: 0;
-  height: 2px;
-  background: linear-gradient(90deg, #8ab4f8 0 25%, #f28b82 25% 50%, #fdd663 50% 75%, #81c995 75% 100%);
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    light-dark(#4285f4, #8ab4f8) 0 25%,
+    light-dark(#ea4335, #f28b82) 25% 50%,
+    light-dark(#fbbc05, #fdd663) 50% 75%,
+    light-dark(#34a853, #81c995) 75% 100%
+  );
   pointer-events: none;
+  /* It fills in from the left as you scroll down the page, showing how far you've read
+     (--scroll-progress, 0–100%, set by experience-refinements.js). Empty at the top. */
+  clip-path: inset(0 calc(100% - var(--scroll-progress, 0%)) 0 0);
 }
 .app-nav-inner {
   max-width: var(--sh-max);

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.10.12 — 2026-11-30
+
+- Pages have their soft blue background again, running behind the top bar.
+- The four-color stripe under the top bar fills in from left to right as you scroll down the page.
+
+## 0.10.11 — 2026-11-30
+
+- A redesigned interface: Home, Add event, Dashboard, Drafts & History, Settings, and Support share one layout and
+  navigation. Home is the first-run introduction.
+- Simple event text (like "math lecture monday 9-10AM") is read instantly by the built-in reader, with no AI and no
+  waiting. Gemini or the on-device AI is used only when the built-in reader isn't sure.
+- Photos of schedules: column headings are no longer taken as the title, a past date with a matching weekday keeps
+  this year, and rooms like "CIS 142" or "Schwartz SB10" are read as the location.
+- When the Gemini limit is reached, the event is read on this computer instead, and the card says to check it.
+- The on-device AI is off by default. Turn it on in Settings → Reading events; nothing downloads until then.
+- History shows each event's title (kept on this computer only, never sent to the server) and can delete an entry.
+  Events only opened in a Calendar tab say so; with Google Calendar connected, they're looked up there and marked
+  "Not found in Google Calendar" when they weren't saved.
+- My dashboard no longer shows an empty calendar after a refresh.
+
+## 0.10.10 — 2026-11-29
+
+- Optional on-device AI (WebLLM on WebGPU), bundled with the extension; model weights download from huggingface.co.
+- No remote code: vendor bundles no longer contain remote code URLs.
+- Capture fixes.
+
 ## 0.10.9 — 2026-11-07
 
 - Capturing works for everyone again. Gemini reads captures only for accounts with AI preview access; for everyone

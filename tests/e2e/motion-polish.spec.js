@@ -17,7 +17,7 @@ test("tab indicator follows real selection, keyboard navigation and responsive g
     .toBeLessThan(2);
   await page.getByRole("tab", { name: "Text", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("tab", { name: "Syllabus", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Image", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => indicator.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
   await noOverflow(page);
