@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   function install() {
-    const nav = document.querySelector(".app-nav");
+    const nav = /** @type {HTMLElement | null} */ (document.querySelector(".app-nav"));
     function scroll() {
       nav?.classList.toggle("is-scrolled", scrollY > 16);
       // How far down the page you are, 0–100%: the four-color stripe under the bar fills to match.
