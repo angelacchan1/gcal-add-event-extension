@@ -3,3 +3,5 @@ vendor/
 *.zip
 test-results/
 playwright-report/
+.claude/
+design_handoff/

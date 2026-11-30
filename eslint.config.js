@@ -10,6 +10,7 @@ module.exports = [
       "site/downloads/",
       "site/assets/parser/",
       "test-results/",
+      "design_handoff/",
       "playwright-report/",
       "*.zip",
     ],

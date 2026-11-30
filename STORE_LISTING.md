@@ -1,4 +1,4 @@
-# Chrome Web Store submission — 0.10.9
+# Chrome Web Store submission — 0.10.12
 
 This is prepared submission copy, not a submitted or approved listing.
 
@@ -12,14 +12,14 @@ This is prepared submission copy, not a submitted or approved listing.
 
 Turn event information into editable Google Calendar drafts. Highlight text on a page, capture a flyer or screenshot, paste event details, or import a syllabus, PDF, or calendar file. Review dates, times and locations before saving.
 
-- Read selected images and PDFs directly with Gemini through the authenticated backend.
+- Read events on this computer with the built-in reader (and bundled OCR for images), with no sign-in. AI preview accounts can also use Gemini for harder captures.
 - Edit extracted details and resolve warnings before creating events, or right-click "straight to Google Calendar" to skip the review.
 - Open a filled-in Google Calendar tab, or optionally connect Calendar for one-click saving, calendar selection, conflict/duplicate checks, and Undo where supported.
 - Recover unfinished local drafts and review saved-work receipts.
 - Sign in with Google for your personal dashboard. Optional Remember me keeps an app session on this device; signing out ends it.
 - Control local data and anonymous usage sharing in Settings and Saved work & privacy. Delete your dashboard account from Personalize.
 
-Extraction requires Google sign-in and AI preview access. Selected text, cropped screenshots, images and PDFs are sent through our server to Gemini. There is no local OCR or automatic local-parser fallback. Calendar-file import remains structured and local. AI access must not be advertised as generally available. Extracted details can require correction; always check the review card.
+Capture needs no sign-in: events are read on this computer by the built-in reader. Only signed-in AI preview accounts send text or images through our server to Gemini, and only when the built-in reader isn't sure. An optional on-device AI is off by default. Calendar-file import remains structured and local. AI access must not be advertised as generally available. Extracted details can require correction; always check the review card.
 
 This is an independent extension and is not affiliated with Google.
 
@@ -33,7 +33,7 @@ This is an independent extension and is not affiliated with Google.
 
 - Icon: `icons/icon-128.png`
 - Screenshots: `store-assets/home.png`, `store-assets/event-review.png`, `store-assets/settings.png` (1280×800, illustrative test data only)
-- Upload: `site/downloads/gcal-add-event-extension-0.10.9-webstore.zip`, built by `npm run package:webstore`. It is the
+- Upload: `site/downloads/gcal-add-event-extension-0.10.12-webstore.zip`, built by `npm run package:webstore`. It is the
   release package with the manifest `key` removed, because the Web Store rejects packages that include one. Keep `key`
   in the repo: it pins the unpacked extension's ID for local OAuth testing.
 - These copy/assets must be checked in the Store draft against its actual package and available features before submission.
@@ -56,7 +56,7 @@ This is an independent extension and is not affiliated with Google.
 3. Try Image and Syllabus with a non-private test file. For AI preview accounts, selected image/PDF data is sent through the Worker to Gemini; for other accounts images are read on the device with the bundled OCR.
 4. For dashboard/Calendar testing, complete Google OAuth using an account permitted by the project's current publishing status. Do not include owner passwords or credentials in this repository. Production OAuth approval remains an owner action.
 5. Check Settings, Saved work & privacy, sign-out and typed account deletion using a disposable test account. Do not delete a real user's account as a review shortcut.
-6. Gemini is a limited preview. For other accounts, every capture is read on the device, with no AI request: by the built-in reader, checked against the on-device AI once its model has downloaded. After install the extension downloads the on-device model (2.3 GB, Qwen3 4B, Apache-2.0) once from huggingface.co by itself, on computers with WebGPU and at least 8 GB of memory; Settings → Reading events shows its progress, and Off stops it. Model weights are data; the code that runs them (WebLLM and the compiled model code in `vendor/webllm/`) is bundled, and no remote code is loaded.
+6. Gemini is a limited preview. For other accounts, every capture is read on the device, with no AI request: by the built-in reader. The on-device AI is off by default; choosing it in Settings → Reading events downloads its model (2.3 GB, Qwen3 4B, Apache-2.0) once from huggingface.co, on computers with WebGPU and at least 8 GB of memory, and shows the progress there. Model weights are data; the code that runs them (WebLLM and the compiled model code in `vendor/webllm/`) is bundled, and no remote code is loaded.
 
 ## Owner-only submission steps
 

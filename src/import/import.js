@@ -98,7 +98,7 @@
     if (retryImage) readImage(retryImage);
   });
 
-  const TABS = ["image", "text", "syllabus", "ics", "ai"];
+  const TABS = ["text", "image", "syllabus", "ics", "ai"];
 
   /** @param {"image"|"text"|"syllabus"|"ics"|"ai"} name */
   function selectTab(name) {

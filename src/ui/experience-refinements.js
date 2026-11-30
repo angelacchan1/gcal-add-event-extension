@@ -2,11 +2,16 @@
 (function () {
   "use strict";
   function install() {
-    const nav = document.querySelector(".app-nav");
+    const nav = /** @type {HTMLElement | null} */ (document.querySelector(".app-nav"));
     function scroll() {
       nav?.classList.toggle("is-scrolled", scrollY > 16);
+      // How far down the page you are, 0–100%: the four-color stripe under the bar fills to match.
+      const room = document.documentElement.scrollHeight - innerHeight;
+      const progress = room > 0 ? Math.max(0, Math.min(1, scrollY / room)) : 0;
+      nav?.style.setProperty("--scroll-progress", `${(progress * 100).toFixed(2)}%`);
     }
     window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("resize", scroll, { passive: true });
     scroll();
     document.addEventListener("change", (event) => {
       const field = event.target;

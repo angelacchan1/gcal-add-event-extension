@@ -46,10 +46,10 @@
       <div class="workspace">
         <section class="input-panel" aria-label="What to read">
           <div class="segmented glass-tabs" role="tablist" aria-label="Input type">
-            <button id="tab-image" role="tab" type="button" aria-selected="true" aria-controls="image-pane">
+            <button id="tab-text" role="tab" type="button" aria-selected="true" aria-controls="text-pane">Text</button>
+            <button id="tab-image" role="tab" type="button" aria-selected="false" aria-controls="image-pane">
               Image
             </button>
-            <button id="tab-text" role="tab" type="button" aria-selected="false" aria-controls="text-pane">Text</button>
             <button id="tab-syllabus" role="tab" type="button" aria-selected="false" aria-controls="syllabus-pane">
               Syllabus
             </button>
@@ -61,7 +61,7 @@
             </button>
           </div>
 
-          <div id="image-pane" role="tabpanel" aria-labelledby="tab-image">
+          <div id="image-pane" role="tabpanel" aria-labelledby="tab-image" hidden>
             <label id="drop-zone" class="drop-zone" tabindex="0">
               <input id="file-input" type="file" accept="image/*" hidden />
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -100,7 +100,7 @@
             <button id="read-prepared" type="button" class="button primary" hidden>Extract details</button>
           </div>
 
-          <div id="text-pane" role="tabpanel" aria-labelledby="tab-text" hidden>
+          <div id="text-pane" role="tabpanel" aria-labelledby="tab-text">
             <form id="text-form" class="text-form" novalidate>
               <div class="field-head">
                 <label for="text-input">Event details</label>

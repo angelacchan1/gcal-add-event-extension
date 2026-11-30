@@ -16,7 +16,7 @@ test("choosing a syllabus through the visible upload area opens the picker and s
 });
 
 test("image import sends the image to Gemini and never requests OCR", async ({ page }) => {
-  await page.goto("/src/import/import.html");
+  await page.goto("/src/import/import.html#image");
   await page.locator("#file-input").setInputFiles(require.resolve("../../site/assets/demo-image.webp"));
   await page.getByRole("button", { name: "Extract details", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Visual event");
