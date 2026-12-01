@@ -201,3 +201,19 @@ test("partial Calendar tab failure retries only events not yet opened", async ({
   expect(opened).toHaveLength(10);
   expect(new Set(opened).size).toBe(10);
 });
+
+test("without Gemini, a pasted syllabus is read on this computer instead of failing", async ({ page }) => {
+  await page.goto("/src/import/import.html");
+  await page.evaluate(() => {
+    window.__aiAvailable = false;
+  });
+  await page.locator("#tab-syllabus").click();
+  await page.locator("#syllabus-text").fill("CS 2110\nMidterm Oct 14 2027 7:30pm\nFinal exam Dec 12 2027 9am");
+  await page.getByRole("button", { name: "Extract details" }).click();
+  await expect(page.locator("#syllabus-status")).toContainText("Found 2 dates.");
+  await expect(page.locator("#syllabus-review")).toBeVisible();
+  await expect(page.locator("#course-input")).toHaveValue("CS 2110");
+  expect(await page.evaluate(() => window.__mock.messages.some((message) => message.type === "AI_EXTRACT"))).toBe(
+    false
+  );
+});

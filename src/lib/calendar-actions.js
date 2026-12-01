@@ -668,6 +668,7 @@
     mediaFromDataUrl,
     mediaFromFile,
     readWithGemini,
+    geminiAvailable,
     GEMINI_MAX_EVENTS,
     saveDraft,
     completeDraft,

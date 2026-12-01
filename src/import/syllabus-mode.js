@@ -282,49 +282,115 @@
     renderSummary();
   }
 
-  /** Lists the items found in a syllabus's text. */
-  async function show(text, media, revision = ++extractionRevision) {
-    const result = await Promise.all([
-      calendarActions.calendarStatus(),
-      calendarActions.readWithGemini(text, { media }),
-    ]).catch((error) => {
+  const GEMINI_PROMPT =
+    "Extract every explicitly dated event, deadline, break and class meeting from this syllabus, up to 150 events. Retain supplied dates and times; do not invent missing times.";
+  const MAX_OCR_PAGES = 5;
+  /** Some operating systems leave a PDF's type blank; then its name says what it is. */
+  const isPdfFile = (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
+
+  /**
+   * The syllabus's text, read on this computer: typed text as is, a PDF's text layer (scanned pages
+   * through OCR), or an image through OCR.
+   * @param {string} text @param {(Blob & { type: string, name?: string }) | undefined} file
+   */
+  async function localText(text, file) {
+    if (!file) return text;
+    if (!isPdfFile(file)) {
+      setStatus("Reading the text in the image…", { busy: true });
+      return calendarActions.readTextInImage(await SnapCal.imageInput.toDataUrl(file), 20);
+    }
+    setStatus("Reading the PDF…", { busy: true });
+    let ocrPages = 0;
+    const { text: pdf } = await SnapCal.pdfText.readPdf(file, {
+      onScannedPage: async (dataUrl, page) => {
+        if (++ocrPages > MAX_OCR_PAGES)
+          throw new Error(
+            `This PDF has more than ${MAX_OCR_PAGES} scanned pages. Split it into smaller files so no events are missed.`
+          );
+        setStatus(`Page ${page} is a scan. Reading it…`, { busy: true });
+        return calendarActions.readTextInImage(dataUrl, 20);
+      },
+    });
+    return pdf;
+  }
+
+  /**
+   * The syllabus's events: Gemini's when the account has it, otherwise (or once its limit is reached)
+   * the built-in syllabus reader's, read on this computer.
+   * @returns {Promise<{ events: any[], source: string, local: boolean }>}
+   */
+  async function readSyllabus(text, file, locale) {
+    if (await calendarActions.geminiAvailable()) {
+      try {
+        const media = file
+          ? isPdfFile(file)
+            ? await calendarActions.mediaFromFile(file)
+            : calendarActions.mediaFromDataUrl(await SnapCal.imageInput.toDataUrl(file))
+          : undefined;
+        const ai = await calendarActions.readWithGemini(file ? GEMINI_PROMPT : text, { media });
+        return { events: ai.events, source: text, local: false };
+      } catch (error) {
+        if (error.code !== "ai-limit") throw error;
+      }
+    }
+    const source = await localText(text, file);
+    const found = SnapCal.dateParser.withDateOrder(locale?.dateOrder || "auto", () => syllabus.findItems(source));
+    return { events: found, source, local: true };
+  }
+
+  /**
+   * Lists the items found in a syllabus.
+   * @param {string} text pasted text ("" for a file)
+   * @param {(Blob & { type: string, name?: string })} [file] a PDF or an image
+   */
+  async function show(text, file, revision = ++extractionRevision) {
+    const result = await (async () => {
+      const nextStatus = await calendarActions.calendarStatus();
+      return [nextStatus, await readSyllabus(text, file, nextStatus.locale)];
+    })().catch((error) => {
       if (revision === extractionRevision) throw error;
       return null;
     });
     if (!result) return;
-    const [nextStatus, ai] = result;
+    const [nextStatus, read] = result;
     if (revision !== extractionRevision) return;
     status = nextStatus;
     draftId = crypto.randomUUID();
     recoveryRequired = false;
     const today = SnapCal.dateParser.formatIsoDate(new Date());
-    items = (ai.events ?? []).map((draft) => {
-      const kind = syllabus.kindOf(`${draft.title} ${draft.details || ""}`);
-      return {
-        ...draft,
-        id: crypto.randomUUID(),
-        title: draft.title,
-        date: draft.date,
-        endDate: draft.endDate || draft.date,
-        startTime: draft.startTime || "",
-        endTime: draft.endTime || "",
-        allDay: Boolean(draft.allDay),
-        kind: kind.kind,
-        kindLabel: kind.label,
-        line: draft.details || draft.title,
-        past: (draft.endDate || draft.date) < today,
-        selected: true,
-        aiDraft: draft,
-      };
-    });
+    if (read.local) items = read.events.map((item) => ({ ...item }));
+    else
+      items = read.events.map((draft) => {
+        const kind = syllabus.kindOf(`${draft.title} ${draft.details || ""}`);
+        return {
+          ...draft,
+          id: crypto.randomUUID(),
+          title: draft.title,
+          date: draft.date,
+          endDate: draft.endDate || draft.date,
+          startTime: draft.startTime || "",
+          endTime: draft.endTime || "",
+          allDay: Boolean(draft.allDay),
+          kind: kind.kind,
+          kindLabel: kind.label,
+          line: draft.details || draft.title,
+          past: (draft.endDate || draft.date) < today,
+          selected: true,
+          aiDraft: draft,
+        };
+      });
     if (items.length === 0) {
       setStatus("No dates found. Check that the schedule has days like “Oct 14” or “10/14”.");
       return;
     }
-    if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(text);
+    if (!$("course-input").value) $("course-input").value = syllabus.guessCourse(read.source);
     filter = "all";
     const count = `${items.length} ${items.length === 1 ? "date" : "dates"}`;
-    setStatus(`Gemini proposed ${count}. Review the details and choose which to add.`);
+    setStatus(
+      read.local
+        ? `Found ${count}. Pick the ones you want on the right.`
+        : `Gemini proposed ${count}. Review the details and choose which to add.`
+    );
     hooks.onShow();
     $("syllabus-review").hidden = false;
     render();
@@ -335,17 +401,8 @@
     const revision = ++extractionRevision;
     try {
       setStatus("Extracting details…", { busy: true });
-      const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
-      if (isPdf || globalThis.SnapCal.imageInput.isImageFile(file)) {
-        const media = isPdf
-          ? await calendarActions.mediaFromFile(file)
-          : calendarActions.mediaFromDataUrl(await globalThis.SnapCal.imageInput.toDataUrl(file));
-        if (revision !== extractionRevision) return;
-        await show(
-          "Extract every explicitly dated event, deadline, break and class meeting from this syllabus, up to 150 events. Retain supplied dates and times; do not invent missing times.",
-          media,
-          revision
-        );
+      if (isPdfFile(file) || SnapCal.imageInput.isImageFile(file)) {
+        await show("", file, revision);
       } else setStatus("Choose a PDF or image of the syllabus.");
     } catch (error) {
       if (revision === extractionRevision) setStatus(error.message);
